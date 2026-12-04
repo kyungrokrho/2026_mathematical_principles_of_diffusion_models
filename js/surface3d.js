@@ -64,7 +64,7 @@ export function pushSurfSegment(out, t1, x1, t2, x2) {
 
 // container: the plot div. controls: { slider (t), tValue, play, readout, x, xValue, views },
 // where x is the position slider, xValue / tValue show the two slider values, and views holds
-// the camera buttons (button[data-view="top" | "oblique"]).
+// the camera preset buttons (button[data-view="top" | "oblique"]).
 // play: { from, to, duration } in t. onT(t): update overlays for time t, return the readout
 // text. onX(x): the position slider moved (called at most once per animation frame).
 export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX }) {
@@ -84,31 +84,26 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   const sun = new THREE.DirectionalLight(0xffffff, 0.9);
   sun.position.set(0.5, 2, 1.2);
   scene.add(sun);
-  // Light from below for the Top view, which sees the surface's underside (it only reaches
-  // back faces, so the oblique view is unchanged).
-  const under = new THREE.DirectionalLight(0xffffff, 0.9);
-  under.position.set(0.3, -2, 0.4);
-  scene.add(under);
 
-  // Two camera views. Oblique: the default 3D view. Top: the x-t plane with t to the right and
-  // +x up. With t = +X and x = +Z in the scene, a camera ABOVE the surface would show +x
-  // pointing down (X cross Z = -Y), so the Top camera looks UP from just below the floor;
-  // the surface is double-sided and writes no depth, so paths and dots still draw on it.
-  // A small field of view makes it look nearly orthographic.
+  // Two camera presets. Oblique: the default 3D view. Top: straight down on the x-t plane,
+  // t to the right. Seen from above with t to the right, +x points DOWN the screen; that is
+  // also where +x points in the oblique view (toward the viewer), so tilting the oblique view
+  // up to vertical, by drag or by the button, keeps the same orientation and orbiting from
+  // Top behaves normally. A small field of view makes Top look nearly orthographic.
   const REF_ASPECT = 704 / HEIGHT;   // the oblique view is framed for a 704 px column
   const VIEWS = {
-    oblique: { target: new THREE.Vector3(0.05, 0.12, 0), fov: 30, maxPolar: Math.PI / 2 - 0.05,
+    oblique: { target: new THREE.Vector3(0.05, 0.12, 0), fov: 30,
       dir: new THREE.Vector3(0.85, 1.05, 1.75), dist: 1.75 * Math.hypot(0.85, 1.05, 1.75),
       fit: (aspect) => Math.max(1, REF_ASPECT / aspect) },
-    top: { target: new THREE.Vector3(0, LZ / 2, 0), fov: 10, maxPolar: Math.PI - 1e-4,
-      dir: new THREE.Vector3(0, -1, 0.002), dist: 1,
+    top: { target: new THREE.Vector3(0, 0.2, 0), fov: 10,
+      dir: new THREE.Vector3(0, 1, 0.002), dist: 1,
       // visible box: LT + room for the x labels across, LX + room for the t labels down
       fit: (aspect) => Math.max(1.5 / 2, (LT + 0.45) / 2 / aspect) / Math.tan((10 / 2) * Math.PI / 180) },
   };
   const camera = new THREE.PerspectiveCamera(VIEWS.oblique.fov, 1, 0.1, 50);
   const orbit = new OrbitControls(camera, renderer.domElement);
-  Object.assign(orbit, { enableZoom: false, enablePan: false, minPolarAngle: 0.15, maxPolarAngle: VIEWS.oblique.maxPolar });
-  let view = 'oblique';   // the view the camera was last sent to ('' after a drag)
+  Object.assign(orbit, { enableZoom: false, enablePan: false, minPolarAngle: 0, maxPolarAngle: Math.PI / 2 - 0.05 });
+  let view = 'oblique';   // the last preset (frames the camera on resize)
   const viewPose = (name, aspect) => {   // camera position and target of a view at this aspect
     const v = VIEWS[name];
     return { target: v.target, pos: v.dir.clone().setLength(v.dist * v.fit(aspect)).add(v.target), fov: v.fov };
@@ -193,18 +188,21 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   label('p<sub>t</sub>(x)', toScene(-4.5 * dt, 4, 0.35), title);
   label('target p<sub>data</sub>', toScene(0.02, -4, 0.5), 'font-size: 13px; color: #555;');
   label('prior ≈ N(0,1)', toScene(0.98, -4, 0.5), 'font-size: 13px; color: #555;');
-  // Top view: t ticks along the bottom (x = -4 edge), x ticks on the left (t = 0 edge), no p axis.
+  // Top view (+x points down the screen): t ticks along the bottom (x = +4 edge), x ticks on
+  // the left (t = 0 edge), titles above (x = -4 edge), no p axis.
   const T = ['top'], tdx = 0.32, tdt = 0.035;
-  for (const tv of [0, 0.5, 1]) label(String(tv), toScene(tv, -4 - tdx, 0), '', T);
+  for (const tv of [0, 0.5, 1]) label(String(tv), toScene(tv, 4 + tdx, 0), '', T);
   for (const xv of [-4, -2, 0, 2, 4]) label(String(xv), toScene(-tdt, xv, 0), '', T);
-  label('t', toScene(0.5, -4 - 2.2 * tdx, 0), title, T);
+  label('t', toScene(0.5, 4 + 2.2 * tdx, 0), title, T);
   label('x', toScene(-2.4 * tdt, 0, 0), title, T);
-  label('target p<sub>data</sub>', toScene(0.06, 4 + tdx, 0), 'font-size: 13px; color: #555;', T);
-  label('prior ≈ N(0,1)', toScene(0.94, 4 + tdx, 0), 'font-size: 13px; color: #555;', T);
+  label('target p<sub>data</sub>', toScene(0.06, -4 - tdx, 0), 'font-size: 13px; color: #555;', T);
+  label('prior ≈ N(0,1)', toScene(0.94, -4 - tdx, 0), 'font-size: 13px; color: #555;', T);
+  let shownLabels = '';
   function showLabels(name) {
+    if (name === shownLabels) return;
+    shownLabels = name;
     for (const v in viewLabels) for (const o of viewLabels[v]) o.visible = v === name;
   }
-  showLabels('oblique');
 
   // ---------------------------------------------------------------- overlay helpers
   const lineMat = (color, width, opacity, dashed = false) => new LineMaterial({
@@ -242,20 +240,26 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   // the surface); as opaque objects they were drawn first and the semi-transparent surface
   // was then blended over their lower half.
   // above: draw after everything else and ignore depth, so the sphere is never hidden by the
-  // surface or the lines (used for the start / end markers).
+  // surface or the lines (used for the start / end markers). Their scale follows the camera
+  // (see render) so they keep the on-screen size they have in the oblique view.
+  const aboveDots = [];
+  let aboveScale = 1;
   function addDots(n, color, radius, { opacity = 1, outline = false, above = false } = {}) {
     const depthTest = !above;
     const meshes = [onTop(new THREE.InstancedMesh(new THREE.SphereGeometry(radius, 20, 12),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest }), n), above ? 7 : 2)];
     if (outline) meshes.push(onTop(new THREE.InstancedMesh(new THREE.SphereGeometry(radius * 1.18, 20, 12),
       new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.BackSide, transparent: true, depthTest }), n), above ? 6 : 2));
-    const m = new THREE.Matrix4();
+    const m = new THREE.Matrix4(), at = [];
     for (const mesh of meshes) mesh.visible = true;
+    const write = (k) => {
+      const c = above ? aboveScale : 1;
+      m.makeScale(c, c, c).setPosition(...at[k]);
+      for (const mesh of meshes) { mesh.setMatrixAt(k, m); mesh.instanceMatrix.needsUpdate = true; }
+    };
+    if (above) aboveDots.push(() => at.forEach((_, k) => write(k)));
     return {
-      set(k, t, x) {
-        m.makeTranslation(...onSurf(t, x));
-        for (const mesh of meshes) { mesh.setMatrixAt(k, m); mesh.instanceMatrix.needsUpdate = true; }
-      },
+      set(k, t, x) { at[k] = onSurf(t, x); write(k); },
       visible(v) { for (const mesh of meshes) mesh.visible = v; },
     };
   }
@@ -284,8 +288,16 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
 
   // ---------------------------------------------------------------- rendering on demand
   let frame = 0;
+  const offset = new THREE.Vector3();
   function render() {
     frame = 0;
+    // Labels follow the camera: looking (nearly) straight down -> Top labels, else oblique.
+    offset.subVectors(camera.position, orbit.target);
+    showLabels(offset.angleTo(camera.up) < 0.35 ? 'top' : 'oblique');
+    // Markers: scale with the visible half-height at the target, relative to the oblique preset.
+    const o = VIEWS.oblique, half = (fov) => Math.tan(fov / 2 * Math.PI / 180);
+    const c = offset.length() * half(camera.fov) / (o.dist * o.fit(camera.aspect) * half(o.fov));
+    if (Math.abs(c - aboveScale) > 1e-3) { aboveScale = c; aboveDots.forEach((f) => f()); }
     renderer.render(scene, camera);
     labels.render(scene, camera);
   }
@@ -299,7 +311,7 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
     camera.aspect = w / HEIGHT;
     camera.updateProjectionMatrix();
     // narrower than the reference column: back the camera off so the box still fits
-    const v = VIEWS[view || 'oblique'];
+    const v = VIEWS[view];
     camera.position.sub(orbit.target).setLength(v.dist * v.fit(camera.aspect)).add(orbit.target);
     orbit.update();
     requestRender();
@@ -308,8 +320,6 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   // ---------------------------------------------------------------- current t
   // Fixed end curves: target p_data (solid) and the true p_1 (dashed), which is close to
   // N(0,1) (sup-norm difference 0.013 with alpha_1 = 0.08).
-  // (opacity just under 1: drawn after the surface, which would otherwise be blended over
-  // them in the Top view, where the camera looks up through the surface)
   addLine(T0_COLOR, 3, 0.999).set(XS, XS.map(() => T_MIN));
   addLine(T1_COLOR, 3, 0.999, { dashed: true }).set(XS, XS.map(() => 1));
   // The moving slice: ramp color at the current t, over a thin white halo.
@@ -346,22 +356,18 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   showX();
   ui.slider.addEventListener('input', () => { stop(); setT(+ui.slider.value); });
 
-  // Camera views: tween target, spherical offset and fov over 400 ms (render on demand).
-  const viewBtns = [...ui.views.querySelectorAll('button[data-view]')];
-  const pressView = (name) => viewBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
+  // Camera presets: each press tweens target, spherical offset and fov to the preset over
+  // 400 ms (render on demand). Pressing again from the preset is a no-op tween.
   let tween = 0;
   function goTo(name) {
     cancelAnimationFrame(tween);
     view = name;
-    pressView(name);
-    showLabels(name);
     const to = viewPose(name, camera.aspect);
     const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
     const s1 = new THREE.Spherical().setFromVector3(to.pos.clone().sub(to.target));
     let dTheta = s1.theta - s0.theta;   // shortest way round
     dTheta -= 2 * Math.PI * Math.round(dTheta / (2 * Math.PI));
     const t0 = orbit.target.clone(), f0 = camera.fov, start = performance.now(), s = new THREE.Spherical();
-    orbit.maxPolarAngle = VIEWS.top.maxPolar;   // free while moving
     const step = (now) => {
       const u = Math.min(1, (now - start) / 400), e = u * u * (3 - 2 * u);   // smoothstep
       s.set(s0.radius + e * (s1.radius - s0.radius), s0.phi + e * (s1.phi - s0.phi), s0.theta + e * dTheta);
@@ -371,15 +377,12 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
       camera.updateProjectionMatrix();
       orbit.update();
       requestRender();
-      if (u < 1) tween = requestAnimationFrame(step);
-      else { tween = 0; orbit.maxPolarAngle = VIEWS[name].maxPolar; }
+      tween = u < 1 ? requestAnimationFrame(step) : 0;
     };
     tween = requestAnimationFrame(step);
   }
-  viewBtns.forEach((b) => b.addEventListener('click', () => goTo(b.dataset.view)));
-  // A user drag leaves the named views: clear the pressed state (labels stay as they are).
-  orbit.addEventListener('start', () => { cancelAnimationFrame(tween); tween = 0; view = ''; pressView(''); });
-  pressView('oblique');
+  ui.views.querySelectorAll('button[data-view]').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.view)));
+  orbit.addEventListener('start', () => { cancelAnimationFrame(tween); tween = 0; });   // a drag wins over a tween
 
   let anim = 0;
   function stop() { cancelAnimationFrame(anim); anim = 0; ui.play.textContent = 'Play'; }

@@ -2,7 +2,9 @@
 // point x1 at t = 1 down to t = T_MIN, drawn on the p_t(x) surface, one color per run.
 // Fresh noise enters at every step, so runs from the same start end at different data
 // points. ES module; needs core.js (globals).
-import { createSurfaceDemo, pushSurfSegment, DARK } from './surface3d.js';
+// Local modules are loaded with this module's own ?v= query (set once in index.html), so a
+// release never mixes new and cached files.
+const { createSurfaceDemo, pushSurfSegment, DARK } = await import('./surface3d.js' + new URL(import.meta.url).search);
 
 const $ = (id) => document.getElementById(id);
 
@@ -57,8 +59,8 @@ const demo = createSurfaceDemo({
 
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
 const dots = COLORS.map((c) => demo.addDots(1, c, 0.013));
-const ends = COLORS.map((c) => demo.addDots(1, c, 0.045, { outline: true, above: true }));
-const marker = demo.marker(DARK, 0.05);
+const ends = COLORS.map((c) => demo.addDots(1, c, 0.08, { outline: true, above: true }));
+const marker = demo.marker(DARK, 0.08);
 
 // done[k][m]: segments of run k drawn when the first m steps are revealed (a long jump is
 // split into several pieces on the surface, so this is not simply m).

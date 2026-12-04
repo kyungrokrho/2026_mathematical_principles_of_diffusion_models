@@ -1,7 +1,9 @@
 // demo2.js (section 2, training): one data point x0 is noised along K random forward
 // paths on the p_t(x) surface; a blue tint shows q(x_t | x0) = N(alpha_t x0, sigma_t^2).
 // ES module; needs core.js (globals).
-import { createSurfaceDemo, pushSurfSegment, BLUE, DARK } from './surface3d.js';
+// Local modules are loaded with this module's own ?v= query (set once in index.html), so a
+// release never mixes new and cached files.
+const { createSurfaceDemo, pushSurfSegment, BLUE, DARK } = await import('./surface3d.js' + new URL(import.meta.url).search);
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,7 +38,7 @@ const demo = createSurfaceDemo({
 const paths = demo.addSegments(BLUE, 1.5, 0.6);
 const bandHi = demo.addLine(BLUE, 1.5, 0.9), bandLo = demo.addLine(BLUE, 1.5, 0.9);   // alpha_t x0 +- 2 sigma_t
 const band = demo.addTint(BLUE);
-const marker = demo.marker(DARK, 0.05);
+const marker = demo.marker(DARK, 0.08);
 const dots = demo.addDots(K, BLUE, 0.012, { opacity: 0.8 });
 
 // sigma is floored at the x grid spacing so the band stays visible near t = 0.
