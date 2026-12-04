@@ -243,7 +243,8 @@
       <dl class="key">
         <dt>Line</dt><dd>one DDPM run from x<sub>1</sub>, as in section 1.</dd>
         <dt>Faded dot</dt><dd>the current prediction x&#770;<sub>0</sub> = E[x<sub>0</sub> | x<sub>t</sub>], at t = 0; dashed: from the run to its prediction.</dd>
-        <dt>Curve at t = 0</dt><dd>p(x<sub>0</sub> | x<sub>t</sub>): where the run's data point may be, given where it is now. x&#770;<sub>0</sub> is its mean.</dd>
+        <dt>Curve at t = 0</dt><dd>p(x<sub>0</sub> | x<sub>t</sub>): where the run's data point may be, given where it is now.</dd>
+        <dt>Vertical dashed</dt><dd>its mean x&#770;<sub>0</sub>, the only thing the network learns. Early on it falls between the peaks.</dd>
         <dt>Controls</dt><dd>x<sub>1</sub>: start point · t / Play: time (Play runs t = 1 → 0) · New noise: rerun · drag: rotate.</dd>
       </dl>
       <div class="details">
@@ -274,11 +275,11 @@
 
 <!-- Cache busting: bump ?v= on every release, in all four tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=12" charset="utf-8"></script>
-<script src="js/setup.js?v=12"></script>
-<script type="module" src="js/demo1.js?v=12"></script>
-<script type="module" src="js/demo2.js?v=12"></script>
-<script type="module" src="js/demo3.js?v=12"></script>
+<script src="js/core.js?v=13" charset="utf-8"></script>
+<script src="js/setup.js?v=13"></script>
+<script type="module" src="js/demo1.js?v=13"></script>
+<script type="module" src="js/demo2.js?v=13"></script>
+<script type="module" src="js/demo3.js?v=13"></script>
 
 </body>
 </html>
