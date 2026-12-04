@@ -40,6 +40,19 @@
   figcaption dl.key { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 10px 0 0; }
   figcaption dl.key dt { font-weight: normal; }
   figcaption dl.key dd { margin: 0; }
+  /* Camera view toggle, right-aligned in the button row. */
+  .demo-controls .views { margin-left: auto; display: inline-flex; }
+  .demo-controls .views button { font-size: 13px; padding: 1px 10px; border: 1px solid #bbb; background: #fff; color: #555; }
+  .demo-controls .views button + button { border-left: none; }
+  .demo-controls .views button:first-child { border-radius: 4px 0 0 4px; }
+  .demo-controls .views button:last-child { border-radius: 0 4px 4px 0; }
+  .demo-controls .views button[aria-pressed="true"] { background: #e4e6ea; color: #222; box-shadow: inset 0 1px 2px rgba(0,0,0,0.18); }
+  /* Details block under a caption key: same small caption text. */
+  figcaption .details { margin: 10px 0 0; }
+  figcaption .details-head { color: inherit; }
+  figcaption .details ul { margin: 2px 0 0; padding-left: 1.2em; }
+  figcaption .details li { margin-bottom: 2px; }
+  figcaption .details d-math[block] { margin: 4px 0; overflow-x: auto; }
 </style>
 </head>
 <body>
@@ -130,6 +143,9 @@
       <button id="demo1-play">Play</button>
       <button id="demo1-noise">New noise</button>
       <span id="demo1-readout" class="demo-readout"></span>
+      <span id="demo1-views" class="views" role="group" aria-label="camera view">
+        <button data-view="top" aria-pressed="false">Top</button><button data-view="oblique" aria-pressed="true">Oblique</button>
+      </span>
     </div>
     <figcaption>
       <dl class="key">
@@ -137,6 +153,17 @@
         <dt>Colored lines</dt><dd>4 sampling runs from the same start x<sub>1</sub>; fresh noise is added at every step.</dd>
         <dt>Controls</dt><dd>x<sub>1</sub>: start point · t / Play: time (Play runs t = 1 → 0) · New noise: rerun · drag: rotate.</dd>
       </dl>
+      <div class="details">
+        <span class="details-head">Details</span>
+        <ul>
+          <li>Sampler: DDPM ancestral sampling, 500 steps, uniform in log-SNR <d-math>\lambda = \log(\alpha_t / \sigma_t)</d-math>.</li>
+          <li>One step <d-math>t \to s</d-math> (<d-math>s < t</d-math>):
+            <d-math block>x_s = \frac{\alpha_s \sigma_{t|s}^2}{\sigma_t^2}\, \hat{x}_0 + \frac{\alpha_{t|s} \sigma_s^2}{\sigma_t^2}\, x_t + \sqrt{\frac{\sigma_{t|s}^2 \sigma_s^2}{\sigma_t^2}}\; z, \qquad z \sim \mathcal{N}(0, 1),</d-math>
+            where <d-math>\alpha_{t|s} = \alpha_t / \alpha_s</d-math> and <d-math>\sigma_{t|s}^2 = \sigma_t^2 - \alpha_{t|s}^2 \sigma_s^2</d-math>.</li>
+          <li>Denoiser: <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math>, computed exactly for the Gaussian mixture; it stands in for a trained network.</li>
+          <li>The 4 runs share <d-math>x_1</d-math> and differ only in the noise <d-math>z</d-math>.</li>
+        </ul>
+      </div>
     </figcaption>
   </figure>
 
@@ -162,6 +189,9 @@
       <button id="demo2-play">Play</button>
       <button id="demo2-noise">New noise</button>
       <span id="demo2-readout" class="demo-readout"></span>
+      <span id="demo2-views" class="views" role="group" aria-label="camera view">
+        <button data-view="top" aria-pressed="false">Top</button><button data-view="oblique" aria-pressed="true">Oblique</button>
+      </span>
     </div>
     <figcaption>
       <dl class="key">

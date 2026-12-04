@@ -27,7 +27,7 @@ function simulateNoise(seed) {
 let x0 = 2.2, seed = 1;
 const demo = createSurfaceDemo({
   container: $('demo2-plot'),
-  controls: { slider: $('demo2-t'), tValue: $('demo2-tval'), play: $('demo2-play'), readout: $('demo2-readout'), x: $('demo2-x'), xValue: $('demo2-xval') },
+  controls: { slider: $('demo2-t'), tValue: $('demo2-tval'), play: $('demo2-play'), readout: $('demo2-readout'), x: $('demo2-x'), xValue: $('demo2-xval'), views: $('demo2-views') },
   play: { from: T_MIN, to: 1, duration: 4000 },   // noising: data -> noise
   onT,
   onX: setX0,
@@ -36,7 +36,7 @@ const demo = createSurfaceDemo({
 const paths = demo.addSegments(BLUE, 1.5, 0.6);
 const bandHi = demo.addLine(BLUE, 1.5, 0.9), bandLo = demo.addLine(BLUE, 1.5, 0.9);   // alpha_t x0 +- 2 sigma_t
 const band = demo.addTint(BLUE);
-const marker = demo.marker(DARK, 0.022);
+const marker = demo.marker(DARK, 0.05);
 const dots = demo.addDots(K, BLUE, 0.012, { opacity: 0.8 });
 
 // sigma is floored at the x grid spacing so the band stays visible near t = 0.

@@ -49,7 +49,7 @@ function sample(x1, seed) {
 let x1 = 0.5, seed = 1;
 const demo = createSurfaceDemo({
   container: $('demo1-plot'),
-  controls: { slider: $('demo1-t'), tValue: $('demo1-tval'), play: $('demo1-play'), readout: $('demo1-readout'), x: $('demo1-x'), xValue: $('demo1-xval') },
+  controls: { slider: $('demo1-t'), tValue: $('demo1-tval'), play: $('demo1-play'), readout: $('demo1-readout'), x: $('demo1-x'), xValue: $('demo1-xval'), views: $('demo1-views') },
   play: { from: 1, to: T_MIN, duration: 5000 },   // generation: noise -> data
   onT,
   onX: (v) => setStart(v, seed + 1),   // every move of x1 is a fresh set of runs
@@ -57,8 +57,8 @@ const demo = createSurfaceDemo({
 
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
 const dots = COLORS.map((c) => demo.addDots(1, c, 0.013));
-const ends = COLORS.map((c) => demo.addDots(1, c, 0.03, { outline: true }));
-const marker = demo.marker(DARK, 0.022);
+const ends = COLORS.map((c) => demo.addDots(1, c, 0.045, { outline: true, above: true }));
+const marker = demo.marker(DARK, 0.05);
 
 // done[k][m]: segments of run k drawn when the first m steps are revealed (a long jump is
 // split into several pieces on the surface, so this is not simply m).
