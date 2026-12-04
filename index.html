@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampling a Diffusion Model Is Solving an ODE</title>
+<script src="https://distill.pub/template.v2.js"></script>
+<style>
+  /* Distill's byline shows journal fields (DOI, publication date) that do not apply here. */
+  d-byline { display: none; }
+</style>
+</head>
+<body>
+
+<d-front-matter>
+  <script type="text/json">{
+    "title": "Sampling a Diffusion Model Is Solving an ODE",
+    "description": "An interactive walk from the probability flow ODE to DDIM, DEIS and DPM-Solver, on a 1D Gaussian mixture where everything is exact.",
+    "authors": []
+  }</script>
+</d-front-matter>
+
+<d-title>
+  <h1>Sampling a Diffusion Model Is Solving an ODE</h1>
+  <p>An interactive walk from the probability flow ODE to DDIM, DEIS and DPM-Solver,
+    on a one-dimensional Gaussian mixture where every quantity can be computed exactly.</p>
+</d-title>
+
+<d-article>
+
+  <d-contents>
+    <nav class="l-text toc figcaption">
+      <h3>Contents</h3>
+      <div><a href="#introduction">Introduction</a></div>
+      <div><a href="#part1">Part 1 · Foundations</a></div>
+    </nav>
+  </d-contents>
+
+  <h2 id="introduction">Introduction</h2>
+  <p>Once a diffusion model is trained, drawing a sample means solving a differential equation:
+    start from pure noise and follow the <em>probability flow ODE</em> back to the data
+    <d-cite key="song2021sde"></d-cite>. The equation has no closed-form solution,
+    so it is solved numerically, one step at a time, and every step costs one evaluation
+    of a large neural network. The number of these evaluations (NFE) is what makes sampling slow.</p>
+  <p>This article follows the training-free answer to that problem: keep the trained model as it is and
+    design a better numerical solver. We will see why DDIM <d-cite key="song2021ddim"></d-cite>
+    is an exponential Euler method, and how DEIS <d-cite key="zhang2023deis"></d-cite> and
+    DPM-Solver <d-cite key="lu2022dpmsolver,lu2022dpmsolverpp"></d-cite> reach good samples in 10&ndash;20 steps
+    instead of hundreds. The presentation follows Chapter 9 of <em>The Principles of Diffusion Models</em>
+    <d-cite key="lai2025principles"></d-cite>.</p>
+  <p>Throughout, the data distribution is a one-dimensional Gaussian mixture. For this toy distribution the noisy
+    marginals, the optimal denoiser and the exact solution of the ODE are all available in closed form. We use these
+    exact quantities in place of a trained network, so every error you see in the figures comes from the numerical
+    solver alone.</p>
+
+  <h2 id="part1">Part 1 · Foundations</h2>
+  <p><em>In progress.</em> This part introduces the four ingredients the rest of the article builds on:
+    the forward noising process, what a diffusion model learns, the probability flow ODE, and the basics of
+    numerical ODE solvers.</p>
+
+</d-article>
+
+<d-appendix>
+  <h3>About this project</h3>
+  <p>Final project for <em>Mathematical Principles of Diffusion Models</em> (Special Topics in System Software),
+    Fall 2026. The source code is available on
+    <a href="https://github.com/kyungrokrho/2026_mathematical_principles_of_diffusion_models">GitHub</a>.
+    Page layout uses the <a href="https://github.com/distillpub/template">Distill template</a> (Apache-2.0).</p>
+  <d-footnote-list></d-footnote-list>
+  <d-citation-list></d-citation-list>
+</d-appendix>
+
+<d-bibliography>
+  <script type="text/bibtex">
+@article{lai2025principles,
+  title={The Principles of Diffusion Models},
+  author={Lai, Chieh-Hsin and Song, Yang and Kim, Dongjun and Mitsufuji, Yuki and Ermon, Stefano},
+  journal={arXiv preprint arXiv:2510.21890},
+  year={2025},
+  url={https://arxiv.org/abs/2510.21890}
+}
+@inproceedings{song2021sde,
+  title={Score-Based Generative Modeling through Stochastic Differential Equations},
+  author={Song, Yang and Sohl-Dickstein, Jascha and Kingma, Diederik P. and Kumar, Abhishek and Ermon, Stefano and Poole, Ben},
+  booktitle={International Conference on Learning Representations},
+  year={2021},
+  url={https://arxiv.org/abs/2011.13456}
+}
+@inproceedings{song2021ddim,
+  title={Denoising Diffusion Implicit Models},
+  author={Song, Jiaming and Meng, Chenlin and Ermon, Stefano},
+  booktitle={International Conference on Learning Representations},
+  year={2021},
+  url={https://arxiv.org/abs/2010.02502}
+}
+@inproceedings{zhang2023deis,
+  title={Fast Sampling of Diffusion Models with Exponential Integrator},
+  author={Zhang, Qinsheng and Chen, Yongxin},
+  booktitle={International Conference on Learning Representations},
+  year={2023},
+  url={https://arxiv.org/abs/2204.13902}
+}
+@inproceedings{lu2022dpmsolver,
+  title={DPM-Solver: A Fast ODE Solver for Diffusion Probabilistic Model Sampling in Around 10 Steps},
+  author={Lu, Cheng and Zhou, Yuhao and Bao, Fan and Chen, Jianfei and Li, Chongxuan and Zhu, Jun},
+  booktitle={Advances in Neural Information Processing Systems},
+  year={2022},
+  url={https://arxiv.org/abs/2206.00927}
+}
+@article{lu2022dpmsolverpp,
+  title={DPM-Solver++: Fast Solver for Guided Sampling of Diffusion Probabilistic Models},
+  author={Lu, Cheng and Zhou, Yuhao and Bao, Fan and Chen, Jianfei and Li, Chongxuan and Zhu, Jun},
+  journal={arXiv preprint arXiv:2211.01095},
+  year={2022},
+  url={https://arxiv.org/abs/2211.01095}
+}
+  </script>
+</d-bibliography>
+
+</body>
+</html>
