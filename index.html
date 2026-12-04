@@ -9,7 +9,6 @@
   /* Distill's byline shows journal fields (DOI, publication date) that do not apply here. */
   d-byline { display: none; }
   d-title { padding-bottom: 1.2rem; }
-  d-article ul { margin-top: .4rem; }
 </style>
 </head>
 <body>
@@ -28,14 +27,40 @@
 </d-title>
 
 <d-article>
-  <ul>
-    <li>Sampling = solving the <b>probability flow ODE</b> from noise to data.</li>
-    <li>Cost = number of network calls (<b>NFE</b>). Goal: good samples with few NFE.</li>
-    <li>Toy data: a <b>1D Gaussian mixture</b>. Everything is exact, so every error you see comes from the solver.</li>
-  </ul>
+  <p>Diffusion models are now the backbone of many generative systems, from images to robot actions.
+    A <b>generative model</b> sees a <b>target distribution</b>, such as real images or demonstrated robot motions,
+    only through samples, and learns to produce new samples like them.
+    A diffusion model learns to reverse a process that corrupts data step by step into pure noise,
+    then generates by starting from noise and running the reversal.</p>
 
-  <h2 id="part1">1 · Foundations</h2>
-  <p><em>Coming next.</em></p>
+  <p>This page covers what the model learns and how it generates, focusing on <b>sampling</b>.
+    Sampling means numerically solving an <b>ordinary differential equation (ODE)</b> step by step, from noise to data.
+    Each step calls the network once, so the cost is the number of function evaluations (<b>NFE</b>).
+    Different sampling methods need very different numbers of steps for the same accuracy,
+    so the same trained model can be fast or slow depending only on the sampler.</p>
+
+  <p>For intuition, the data is a one-dimensional Gaussian mixture.
+    Its noisy distributions, optimal denoiser, and exact ODE trajectories are all known in closed form,
+    so every error in the figures comes from the sampler alone.
+    The demos show the resulting <b>speed–accuracy trade-off</b>: fewer steps are faster but less accurate,
+    and plain Euler, DDIM, and DPM-Solver differ in how much accuracy each keeps as the step budget shrinks.</p>
+
+  <h3>Contents</h3>
+  <ol>
+    <li><a href="#adding-noise">Adding noise</a></li>
+    <li><a href="#what-the-model-predicts">What the model predicts</a></li>
+    <li><a href="#sampling-ode">Sampling = following an ODE</a></li>
+    <li><a href="#few-steps">Few steps, large errors</a></li>
+    <li><a href="#ddim">DDIM: solve the linear part exactly</a></li>
+    <li><a href="#higher-order">Higher order in log-SNR time</a></li>
+  </ol>
+
+  <h2 id="adding-noise">1 · Adding noise</h2>
+  <h2 id="what-the-model-predicts">2 · What the model predicts</h2>
+  <h2 id="sampling-ode">3 · Sampling = following an ODE</h2>
+  <h2 id="few-steps">4 · Few steps, large errors</h2>
+  <h2 id="ddim">5 · DDIM: solve the linear part exactly</h2>
+  <h2 id="higher-order">6 · Higher order in log-SNR time</h2>
 </d-article>
 
 <d-appendix>
