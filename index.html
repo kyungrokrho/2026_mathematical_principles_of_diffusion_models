@@ -372,7 +372,94 @@
     </figcaption>
   </figure>
   <h2 id="one-step-three-ways">6. One step, three ways</h2>
+  <p>In log-SNR <d-math>\lambda = \log(\alpha/\sigma)</d-math> the linear part of the ODE is solved exactly, so the samplers differ only in how they <b>approximate ε̂</b> over a step.</p>
+  <figure class="l-body">
+    <div id="demo6-plot"></div>
+    <div class="slider-row">
+      <span class="lbl">x<sub>1</sub></span>
+      <span class="end left">−3.5</span>
+      <input id="demo6-x" type="range" min="-3.5" max="3.5" step="0.01" value="0.5" aria-label="x1 (start point)">
+      <span class="end">3.5</span>
+      <span id="demo6-xval" class="val"></span>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">N</span>
+      <span class="end left">2 steps</span>
+      <input id="demo6-n" type="range" min="0" max="8" step="1" value="6" aria-label="number of steps">
+      <span class="end">20 steps</span>
+      <span id="demo6-nval" class="val"></span>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">k</span>
+      <span class="end left">first step</span>
+      <input id="demo6-k" type="range" min="1" max="10" step="1" value="4" aria-label="which step">
+      <span class="end">last step</span>
+      <span id="demo6-kval" class="val"></span>
+    </div>
+    <div class="demo-controls">
+      <span id="demo6-readout" class="demo-readout"></span>
+    </div>
+    <figcaption>
+      <dl class="key">
+        <dt>Black curve</dt><dd>exact ε̂ along the exact ODE path through x<sub>t</sub>; gray band: the step [λ<sub>t</sub>, λ<sub>s</sub>].</dd>
+        <dt>Blue</dt><dd>DDIM: ε̂ held at its value at λ<sub>t</sub>.</dd>
+        <dt>Green</dt><dd>DEIS-3: the parabola through ε̂ at λ<sub>t</sub> and the two earlier grid points (dots), extended over the step; dashed: the fitted part. At steps 1 and 2 it has fewer points (step 1: the same as DDIM).</dd>
+        <dt>Vermillion</dt><dd>DPM-Solver-2: ε̂ from one extra evaluation at the midpoint λ<sub>m</sub> (dot), held over the step.</dd>
+        <dt>Shading</dt><dd>gap between each approximation and the exact ε̂.</dd>
+        <dt>Lower panel</dt><dd>where each solver lands, x<sub>s</sub>, and its error against the exact x<sub>s</sub>.</dd>
+        <dt>Controls</dt><dd>x<sub>1</sub>: start point · N: steps (uniform in λ) · k: which step is shown.</dd>
+      </dl>
+      <div class="details">
+        <span class="details-head">Details</span>
+        <ul>
+          <li>With <d-math>\hat{x}_0 = (x - \sigma \hat{\varepsilon})/\alpha</d-math> and <d-math>\frac{d\lambda}{dt} = \frac{\alpha'}{\alpha} - \frac{\sigma'}{\sigma}</d-math>, the ODE of section 5 becomes <d-math>\frac{d}{d\lambda}\big(\frac{x}{\alpha}\big) = -e^{-\lambda}\, \hat{\varepsilon}(x, \lambda)</d-math>, so a step <d-math>t \to s</d-math>, <d-math>h = \lambda_s - \lambda_t > 0</d-math>, is exactly
+            <d-math block>x_s = \frac{\alpha_s}{\alpha_t} x_t - \alpha_s \int_{\lambda_t}^{\lambda_s} e^{-\lambda}\, \hat{\varepsilon}(x_\lambda, \lambda)\, d\lambda.</d-math></li>
+          <li>DDIM (order 1, 1 NFE per step): <d-math>\hat{\varepsilon} \approx \hat{\varepsilon}(x_t, t)</d-math> gives <d-math>x_s = \frac{\alpha_s}{\alpha_t} x_t - \sigma_s (e^{h} - 1)\, \hat{\varepsilon}(x_t, t) = \alpha_s \hat{x}_0 + \sigma_s \hat{\varepsilon}</d-math>.</li>
+          <li>DEIS-<d-math>q</d-math> (order <d-math>q</d-math>, 1 NFE per step, it reuses the earlier values): <d-math>\hat{\varepsilon}</d-math> is the Lagrange polynomial in <d-math>\lambda</d-math> through the last <d-math>q</d-math> values <d-math>\hat{\varepsilon}_i</d-math> at <d-math>\lambda_i \le \lambda_t</d-math>, integrated exactly: with <d-math>\tau = \lambda - \lambda_t</d-math> and Lagrange basis <d-math>L_i(\tau)</d-math>,
+            <d-math block>x_s = \frac{\alpha_s}{\alpha_t} x_t - \alpha_s e^{-\lambda_t} \sum_i w_i\, \hat{\varepsilon}_i, \qquad w_i = \int_0^h e^{-\tau} L_i(\tau)\, d\tau.</d-math>
+            The first steps have fewer earlier values and use a lower order.</li>
+          <li>DPM-Solver-2 (order 2, 2 NFE per step): with <d-math>\lambda_m = \lambda_t + h/2</d-math>, <d-math>u = \frac{\alpha_m}{\alpha_t} x_t - \sigma_m (e^{h/2} - 1)\, \hat{\varepsilon}(x_t, t)</d-math> and <d-math>x_s = \frac{\alpha_s}{\alpha_t} x_t - \sigma_s (e^{h} - 1)\, \hat{\varepsilon}(u, m)</d-math>.</li>
+          <li>For a fair single step, all three start from the same exact <d-math>x_t</d-math>, and DEIS's earlier values are the exact <d-math>\hat{\varepsilon}</d-math> on the exact path. All take the same step here, so DPM-Solver-2 spends 2 NFE on it; at equal NFE (section 7) its steps are twice as long.</li>
+          <li>The error is exactly <d-math>x_s^{\text{solver}} - x_s = -\alpha_s \int_{\lambda_t}^{\lambda_s} e^{-\lambda} (\tilde{\varepsilon} - \hat{\varepsilon})\, d\lambda</d-math>, with <d-math>\tilde{\varepsilon}</d-math> the approximation. The weight <d-math>e^{-\lambda}</d-math> falls by <d-math>e^{-h}</d-math> over the step, so the shaded area is not the error itself: gaps near <d-math>\lambda_t</d-math> count more, and gaps of opposite sign cancel.</li>
+          <li>A single step can favor any solver; for example, DEIS's extrapolation overshoots where ε̂ bends. Section 7 averages over many starts.</li>
+        </ul>
+      </div>
+    </figcaption>
+  </figure>
   <h2 id="speed-vs-accuracy">7. Speed vs accuracy</h2>
+  <p>At equal NFE, <b>DEIS</b> is the most accurate here at every NFE; DPM-Solver-2 overshoots with few, large steps and beats DDIM only from about 15 NFE.</p>
+  <figure class="l-body">
+    <div id="demo7-plot"></div>
+    <div class="slider-row" style="grid-template-columns: 2.6em 6.6em 1fr 6.6em 5ch;">
+      <span class="lbl">NFE</span>
+      <span class="end left">3</span>
+      <input id="demo7-n" type="range" min="0" max="10" step="1" value="5" aria-label="NFE">
+      <span class="end">100</span>
+      <span id="demo7-nval" class="val"></span>
+    </div>
+    <div class="demo-controls">
+      <span id="demo7-readout" class="demo-readout"></span>
+    </div>
+    <div id="demo7-hist"></div>
+    <figcaption>
+      <dl class="key">
+        <dt>Chart</dt><dd>mean distance of each solver's x<sub>0</sub> from the exact ODE's x<sub>0</sub>, against the number of denoiser calls (NFE), log-log. Dashed gray: slopes of order 1 and 2.</dd>
+        <dt>Lower panels</dt><dd>endpoints of 2000 samples at the chosen NFE; dark curve: p<sub>data</sub>.</dd>
+        <dt>W<sub>1</sub></dt><dd>distance from the samples to p<sub>data</sub> (lower is better).</dd>
+        <dt>Controls</dt><dd>NFE slider, or click the chart.</dd>
+      </dl>
+      <div class="details">
+        <span class="details-head">Details</span>
+        <ul>
+          <li>Starts: <d-math>x_1 = \Phi^{-1}\big((i + \tfrac12)/2000\big)</d-math> for <d-math>i = 0</d-math> to 1999, the quantiles of <d-math>\mathcal{N}(0, 1)</d-math>, the same for every solver and NFE. Exact endpoint: <d-math>x_0 = F_0^{-1}(F_1(x_1))</d-math> (section 5). Error: the mean of <d-math>|x_0^{\text{solver}} - x_0|</d-math> over the 2000 starts.</li>
+          <li><d-math>W_1 = \int |F_n(x) - F(x)|\, dx</d-math> with the exact cdf <d-math>F</d-math> of <d-math>p_{\text{data}}</d-math>. The exact ODE from these starts has <d-math>W_1</d-math> = <span id="demo7-w1exact"></span>, because <d-math>p_1</d-math> is close to, but not exactly, <d-math>\mathcal{N}(0, 1)</d-math>; a solver with <d-math>W_1</d-math> near that value is as good as the exact ODE.</li>
+          <li>NFE accounting, all on grids uniform in <d-math>\lambda</d-math>: DDIM and DEIS take NFE steps of 1 call each (DEIS reuses earlier values). DPM-Solver-2 takes NFE/2 steps of 2 calls; an odd NFE adds one final DDIM step.</li>
+          <li>For large NFE the slopes approach the orders: about 1 for DDIM, 2 for DEIS-2 and DPM-Solver-2, and 3 for DEIS-3.</li>
+          <li>With NFE <d-math>\le 6</d-math>, DPM-Solver-2's steps are huge (<d-math>h \approx 2.5</d-math>&ndash;<d-math>4</d-math>). The weight <d-math>e^{-\lambda}</d-math> then sits near <d-math>\lambda_t</d-math>, yet it applies the midpoint's ε̂, taken from an inaccurate half step, to the whole step, and overshoots. Its order-2 behavior shows from about 10 NFE.</li>
+        </ul>
+      </div>
+    </figcaption>
+  </figure>
 </d-article>
 
 <d-appendix>
@@ -385,14 +472,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=17" charset="utf-8"></script>
-<script src="js/solvers.js?v=17"></script>
-<script src="js/setup.js?v=17"></script>
-<script type="module" src="js/demo1.js?v=17"></script>
-<script type="module" src="js/demo2.js?v=17"></script>
-<script type="module" src="js/demo3.js?v=17"></script>
-<script type="module" src="js/demo4.js?v=17"></script>
-<script type="module" src="js/demo5.js?v=17"></script>
+<script src="js/core.js?v=18" charset="utf-8"></script>
+<script src="js/solvers.js?v=18"></script>
+<script src="js/setup.js?v=18"></script>
+<script type="module" src="js/demo1.js?v=18"></script>
+<script type="module" src="js/demo2.js?v=18"></script>
+<script type="module" src="js/demo3.js?v=18"></script>
+<script type="module" src="js/demo4.js?v=18"></script>
+<script type="module" src="js/demo5.js?v=18"></script>
+<script src="js/demo6.js?v=18"></script>
+<script src="js/demo7.js?v=18"></script>
 
 </body>
 </html>

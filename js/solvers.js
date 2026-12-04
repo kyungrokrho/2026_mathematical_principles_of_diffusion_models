@@ -184,6 +184,60 @@ function deis(x1, nfe, order = 3) {
   return path;
 }
 
+// ---------------------------------------------------------------- endpoints of many starts
+// The same three solvers for many starts at once (section 7): the grid, the step
+// coefficients and the DEIS weights are computed once per step instead of once per start.
+// Same arithmetic as ddim / dpmSolver2 / deis above (checked equal in node). Returns a
+// Float64Array of x at T_MIN.
+const svEps = (x, t) => SV.model.denoise(x, t).eps;
+function ddimEndpoints(x1s, nfe) {
+  const G = SV.logSnrGrid(nfe), out = Float64Array.from(x1s);
+  for (let n = 0; n < nfe; n++) {
+    const t = G[n], s = G[n + 1], as = svAlpha(s), ss = svSigma(s);
+    for (let i = 0; i < out.length; i++) { const d = SV.model.denoise(out[i], t); out[i] = as * d.x0 + ss * d.eps; }
+  }
+  return out;
+}
+function dpmSolver2Endpoints(x1s, nfe) {
+  const n2 = Math.floor(nfe / 2), steps = n2 + (nfe % 2);
+  const G = SV.logSnrGrid(steps), out = Float64Array.from(x1s);
+  for (let n = 0; n < steps; n++) {
+    const t = G[n], s = G[n + 1];
+    if (n >= n2) {
+      const as = svAlpha(s), ss = svSigma(s);
+      for (let i = 0; i < out.length; i++) { const d = SV.model.denoise(out[i], t); out[i] = as * d.x0 + ss * d.eps; }
+      continue;
+    }
+    const lt = svLambda(t), ls = svLambda(s), h = ls - lt, m = svTOfLambda(lt + h / 2);
+    const at = svAlpha(t), am = svAlpha(m), sm = svSigma(m), as = svAlpha(s), ss = svSigma(s);
+    const cm = sm * Math.expm1(h / 2), cs = ss * Math.expm1(h);
+    for (let i = 0; i < out.length; i++) {
+      const x = out[i], u = (am / at) * x - cm * svEps(x, t);
+      out[i] = (as / at) * x - cs * svEps(u, m);
+    }
+  }
+  return out;
+}
+function deisEndpoints(x1s, nfe, order = 3) {
+  const G = SV.logSnrGrid(nfe), out = Float64Array.from(x1s), M = out.length;
+  const hist = [];   // { l: lambda, e: Float64Array of eps per start }, most recent first
+  for (let n = 0; n < nfe; n++) {
+    const t = G[n], s = G[n + 1], lt = svLambda(t), h = svLambda(s) - lt;
+    const e = new Float64Array(M);
+    for (let i = 0; i < M; i++) e[i] = svEps(out[i], t);
+    hist.unshift({ l: lt, e });
+    if (hist.length > order) hist.pop();
+    const w = deisWeights(hist.map((p) => p.l - lt), h);
+    const at = svAlpha(t), as = svAlpha(s), c = as * Math.exp(-lt);
+    for (let i = 0; i < M; i++) {
+      let acc = 0;
+      for (let j = 0; j < hist.length; j++) acc += w[j] * hist[j].e[i];
+      out[i] = (as / at) * out[i] - c * acc;
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- distribution error
 // W1 between samples and p_data with the exact cdf: Int |F_n(x) - F(x)| dx (trapezoid on a
 // fine grid over [-6, 6]; samples outside are clamped to the ends, never the case here).
@@ -203,5 +257,6 @@ function w1ToData(samples, lo = -6, hi = 6, n = 6001) {
 
 if (typeof module !== 'undefined') {
   module.exports = { exactOde, ddpm, ddpmStep, ddpmEndpoints, ddim, ddimStep, dpmSolver2, deis, deisWeights,
+    ddimEndpoints, dpmSolver2Endpoints, deisEndpoints,
     w1ToData, svLambda, svTOfLambda, svPsi };
 }
