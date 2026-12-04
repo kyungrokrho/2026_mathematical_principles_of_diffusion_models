@@ -15,12 +15,17 @@
   /* Distill's byline shows journal fields (DOI, publication date) that do not apply here. */
   d-byline { display: none; }
   d-title { padding-bottom: 1.2rem; }
-  .demo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0 0; font-size: 14px; }
+  /* Slider rows: label | left end | slider | right end | value, in fixed columns so the
+     sliders of both rows start and end at the same x. */
+  .slider-row { display: grid; grid-template-columns: 1.8em 6.6em 1fr 6.6em 5ch; align-items: center;
+    column-gap: 10px; margin: 4px 0 0; font-size: 14px; }
+  .slider-row input[type=range] { width: 100%; margin: 0; box-sizing: border-box; accent-color: #333; }
+  .slider-row .lbl { font-style: italic; color: #444; }
+  .slider-row .end { color: #777; font-size: 13px; white-space: nowrap; }
+  .slider-row .end.left { text-align: right; }
+  .slider-row .val { font-family: monospace; text-align: right; }
+  .demo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; font-size: 14px; }
   .demo-controls button { font: inherit; padding: 2px 12px; cursor: pointer; }
-  .demo-controls input[type=range] { flex: 1; accent-color: #333; }
-  .demo-controls .end { color: #777; }
-  .demo-controls .lbl { width: 2.2em; font-style: italic; color: #444; }
-  .demo-controls .val { font-family: monospace; width: 5ch; text-align: right; }
   .demo-readout { font-family: monospace; white-space: pre; }
   /* t slider: track shows the 3D surface's t color ramp (data #3d4452 -> noise #8a929c). */
   .t-range { -webkit-appearance: none; appearance: none; height: 8px; border-radius: 4px;
@@ -30,10 +35,11 @@
     background: #333; border: 2px solid #fff; box-shadow: 0 0 0 1px #333; cursor: pointer; }
   .t-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%;
     background: #333; border: 2px solid #fff; box-shadow: 0 0 0 1px #333; cursor: pointer; }
-  #demo1-x { accent-color: #e8710a; }
   #demo2-x { accent-color: #2b6cb0; }
-  figcaption ul { margin: 8px 0 0; padding-left: 1.2em; }
-  figcaption li { margin-bottom: 2px; }
+  /* Caption key: term | description. */
+  figcaption dl.key { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 10px 0 0; }
+  figcaption dl.key dt { font-weight: normal; }
+  figcaption dl.key dd { margin: 0; }
 </style>
 </head>
 <body>
@@ -106,16 +112,19 @@
   <p>A diffusion model generates data by removing noise step by step, starting from pure noise.</p>
   <figure class="l-body">
     <div id="demo1-plot"></div>
-    <div class="demo-controls">
+    <div class="slider-row">
       <span class="lbl">x<sub>1</sub></span>
+      <span class="end left">−3.5</span>
       <input id="demo1-x" type="range" min="-3.5" max="3.5" step="0.01" value="0.5" aria-label="x1 (start noise)">
+      <span class="end">3.5</span>
       <span id="demo1-xval" class="val"></span>
     </div>
-    <div class="demo-controls">
+    <div class="slider-row">
       <span class="lbl">t</span>
-      <span class="end">data (0)</span>
+      <span class="end left">data (t = 0)</span>
       <input id="demo1-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.001" aria-label="t">
-      <span class="end">noise (1)</span>
+      <span class="end">noise (t = 1)</span>
+      <span id="demo1-tval" class="val"></span>
     </div>
     <div class="demo-controls">
       <button id="demo1-play">Play</button>
@@ -123,11 +132,11 @@
       <span id="demo1-readout" class="demo-readout"></span>
     </div>
     <figcaption>
-      <ul>
-        <li>Axes: t (0 = data, 1 = noise), x, and height p<sub>t</sub>(x).</li>
-        <li>Use the x<sub>1</sub> slider to pick a starting noise x<sub>1</sub>. Each orange path is one run of the sampler: fresh noise is added at every step, so runs from the same start end at different data points.</li>
-        <li>Drag to rotate; Play runs generation from t = 1 to 0.</li>
-      </ul>
+      <dl class="key">
+        <dt>Surface</dt><dd>p<sub>t</sub>(x) over time; data at t = 0 (solid curve), noise at t = 1 (dashed).</dd>
+        <dt>Colored lines</dt><dd>4 sampling runs from the same start x<sub>1</sub>; fresh noise is added at every step.</dd>
+        <dt>Controls</dt><dd>x<sub>1</sub>: start point · t / Play: time (Play runs t = 1 → 0) · New noise: rerun · drag: rotate.</dd>
+      </dl>
     </figcaption>
   </figure>
 
@@ -135,16 +144,19 @@
   <p>Training corrupts each data point x<sub>0</sub> with random noise.</p>
   <figure class="l-body">
     <div id="demo2-plot"></div>
-    <div class="demo-controls">
+    <div class="slider-row">
       <span class="lbl">x<sub>0</sub></span>
+      <span class="end left">−3.5</span>
       <input id="demo2-x" type="range" min="-3.5" max="3.5" step="0.01" value="2.2" aria-label="x0 (data point)">
+      <span class="end">3.5</span>
       <span id="demo2-xval" class="val"></span>
     </div>
-    <div class="demo-controls">
+    <div class="slider-row">
       <span class="lbl">t</span>
-      <span class="end">data (0)</span>
+      <span class="end left">data (t = 0)</span>
       <input id="demo2-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.3" aria-label="t">
-      <span class="end">noise (1)</span>
+      <span class="end">noise (t = 1)</span>
+      <span id="demo2-tval" class="val"></span>
     </div>
     <div class="demo-controls">
       <button id="demo2-play">Play</button>
@@ -152,11 +164,12 @@
       <span id="demo2-readout" class="demo-readout"></span>
     </div>
     <figcaption>
-      <ul>
-        <li>Axes: t (0 = data, 1 = noise), x, and height p<sub>t</sub>(x).</li>
-        <li>Use the x<sub>0</sub> slider to pick a data point x<sub>0</sub>. Blue lines are noise paths from x<sub>0</sub>; the blue area is where x<sub>t</sub> can land, N(α<sub>t</sub>x<sub>0</sub>, σ<sub>t</sub><sup>2</sup>).</li>
-        <li>Drag to rotate; Play runs noising from t = 0 to 1.</li>
-      </ul>
+      <dl class="key">
+        <dt>Surface</dt><dd>p<sub>t</sub>(x) over time; data at t = 0 (solid curve), noise at t = 1 (dashed).</dd>
+        <dt>Blue lines</dt><dd>noising paths from the same data point x<sub>0</sub>.</dd>
+        <dt>Blue area</dt><dd>where x<sub>t</sub> can land: N(α<sub>t</sub>x<sub>0</sub>, σ<sub>t</sub><sup>2</sup>).</dd>
+        <dt>Controls</dt><dd>x<sub>0</sub>: data point · t / Play: time (Play runs t = 0 → 1) · New noise: new paths · drag: rotate.</dd>
+      </dl>
     </figcaption>
   </figure>
   <h2 id="how-we-sample">3. How we sample</h2>

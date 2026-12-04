@@ -27,7 +27,7 @@ function simulateNoise(seed) {
 let x0 = 2.2, seed = 1;
 const demo = createSurfaceDemo({
   container: $('demo2-plot'),
-  controls: { slider: $('demo2-t'), play: $('demo2-play'), readout: $('demo2-readout'), x: $('demo2-x'), xValue: $('demo2-xval') },
+  controls: { slider: $('demo2-t'), tValue: $('demo2-tval'), play: $('demo2-play'), readout: $('demo2-readout'), x: $('demo2-x'), xValue: $('demo2-xval') },
   play: { from: T_MIN, to: 1, duration: 4000 },   // noising: data -> noise
   onT,
   onX: setX0,
@@ -64,7 +64,7 @@ function onT(t) {
   const i = Math.min(NP - 2, Math.floor(u)), f = u - i;
   const a = model.sch.alpha(t), s = model.sch.sigma(t);
   noise.forEach((n, k) => dots.set(k, t, a * x0 + n[i] + f * (n[i + 1] - n[i])));
-  return `t = ${t.toFixed(2)}   x_t = ${a.toFixed(2)}·(${x0.toFixed(2)}) + ${s.toFixed(2)}·ε`;
+  return `x_t = ${a.toFixed(2)}·(${x0.toFixed(2)}) + ${s.toFixed(2)}·ε`;
 }
 
 $('demo2-noise').addEventListener('click', () => { simulateNoise(++seed); setX0(x0); });

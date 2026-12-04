@@ -48,10 +48,10 @@ export function pushSurfSegment(out, t1, x1, t2, x2) {
   return n;
 }
 
-// container: the plot div. controls: { slider (t), play, readout, x, xValue }, where x is
-// the position slider and xValue the element that shows its value.
+// container: the plot div. controls: { slider (t), tValue, play, readout, x, xValue }, where
+// x is the position slider and xValue / tValue show the two slider values.
 // play: { from, to, duration } in t. onT(t): update overlays for time t, return the readout
-// text. onX(x): the position slider moved.
+// text. onX(x): the position slider moved (called at most once per animation frame).
 export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX }) {
   // ---------------------------------------------------------------- scene
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -249,6 +249,7 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   function setT(v) {
     t = v;
     ui.slider.value = v;
+    ui.tValue.textContent = t.toFixed(2);
     const ts = XS.map(() => t);
     halo.set(XS, ts);
     slice.set(XS, ts);
@@ -259,7 +260,11 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
 
   // ---------------------------------------------------------------- interaction
   const showX = () => { ui.xValue.textContent = (+ui.x.value).toFixed(2); };
-  ui.x.addEventListener('input', () => { showX(); onX(+ui.x.value); });
+  let xReq = 0;   // throttle: one onX per animation frame while dragging
+  ui.x.addEventListener('input', () => {
+    showX();
+    if (!xReq) xReq = requestAnimationFrame(() => { xReq = 0; onX(+ui.x.value); });
+  });
   showX();
   ui.slider.addEventListener('input', () => { stop(); setT(+ui.slider.value); });
 
