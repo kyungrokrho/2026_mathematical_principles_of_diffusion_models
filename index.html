@@ -9,12 +9,6 @@
   /* Distill's byline shows journal fields (DOI, publication date) that do not apply here. */
   d-byline { display: none; }
   d-title { padding-bottom: 1.2rem; }
-  /* Let the title and subtitle use the full page width instead of the narrow text column. */
-  d-title h1, d-title p { grid-column: text-start / page-end; }
-  /* Shrink slightly on narrower screens (e.g. a 1024px projector) so each stays on one line. */
-  d-title h1 { font-size: clamp(32px, 4.3vw, 50px); }
-  d-title p { font-size: clamp(15px, 1.75vw, 21px); }
-  @media (max-width: 1180px) { d-title h1, d-title p { grid-column: page; } }
 </style>
 </head>
 <body>
@@ -22,14 +16,14 @@
 <d-front-matter>
   <script type="text/json">{
     "title": "Fast Sampling of Diffusion Models",
-    "description": "Sampling as solving an ODE: from DDPM to DDIM, DEIS, and DPM-Solver, in interactive demos.",
+    "description": "Sampling as solving an ODE: from DDPM to DDIM, DEIS, and DPM-Solver.",
     "authors": []
   }</script>
 </d-front-matter>
 
 <d-title>
-  <h1>Fast Sampling of Diffusion Models</h1>
-  <p>Sampling as solving an ODE: from DDPM to DDIM, DEIS, and DPM-Solver, in interactive demos.</p>
+  <h1>Fast Sampling<br>of Diffusion Models</h1>
+  <p>Sampling as solving an ODE:<br>from DDPM to DDIM, DEIS, and DPM-Solver</p>
 </d-title>
 
 <d-article>
@@ -64,17 +58,17 @@
   <ol start="4">
     <li><a href="#fewer-steps">What if we take fewer steps?</a></li>
     <li><a href="#sampling-ode">Sampling is solving an ODE</a></li>
-    <li><a href="#one-step-three-ways">One step, three ways: DDIM, DEIS, DPM-Solver</a></li>
+    <li><a href="#one-step-three-ways">One step, three ways</a></li>
     <li><a href="#speed-vs-accuracy">Speed vs accuracy</a></li>
   </ol>
 
-  <h2 id="what-is-diffusion">1 · What is a diffusion model?</h2>
-  <h2 id="how-we-train">2 · How we train</h2>
-  <h2 id="how-we-sample">3 · How we sample</h2>
-  <h2 id="fewer-steps">4 · What if we take fewer steps?</h2>
-  <h2 id="sampling-ode">5 · Sampling is solving an ODE</h2>
-  <h2 id="one-step-three-ways">6 · One step, three ways: DDIM, DEIS, DPM-Solver</h2>
-  <h2 id="speed-vs-accuracy">7 · Speed vs accuracy</h2>
+  <h2 id="what-is-diffusion">1. What is a diffusion model?</h2>
+  <h2 id="how-we-train">2. How we train</h2>
+  <h2 id="how-we-sample">3. How we sample</h2>
+  <h2 id="fewer-steps">4. What if we take fewer steps?</h2>
+  <h2 id="sampling-ode">5. Sampling is solving an ODE</h2>
+  <h2 id="one-step-three-ways">6. One step, three ways</h2>
+  <h2 id="speed-vs-accuracy">7. Speed vs accuracy</h2>
 </d-article>
 
 <d-appendix>
