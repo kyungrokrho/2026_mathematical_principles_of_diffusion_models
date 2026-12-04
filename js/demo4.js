@@ -1,6 +1,7 @@
 // demo4.js (section 4, fewer steps): DDPM with N steps (N from a slider). Top: 4 runs from
 // one start x1 on the p_t(x) surface, each step a jump along the surface. Bottom: a histogram
-// of the endpoints of 4000 DDPM samples from x1 ~ N(0, 1), against p_data, with W1.
+// of the endpoints of 4000 DDPM samples from x1 ~ p_1 (the exact marginal at t = 1), against
+// p_data, with W1.
 // ES module; needs core.js and solvers.js (globals).
 // Local modules are loaded with this module's own ?v= query (set once in index.html), so a
 // release never mixes new and cached files.
@@ -14,11 +15,12 @@ const STEPS = [1, 2, 3, 5, 10, 20, 50, 500];
 const MAXDOTS = 20;   // step dots are drawn up to this many steps
 
 // ---------------------------------------------------------------- endpoint histograms
-// 4000 samples per step count, x1 ~ N(0, 1) from fixed seeds, in 8 chunks of 500 (each chunk
+// 4000 samples per step count, x1 ~ p_1 by inverse cdf of seeded uniforms (p_1 is close to, not
+// exactly, N(0, 1); drawing from it keeps the comparison with section 7 fair), in 8 chunks of 500 (each chunk
 // has its own noise seed). All step counts but 500 are computed at load (~50 ms); the 500-step
 // run (~0.2 s) is computed a chunk at a time in the background, or at once if shown first.
 const NS_ = 4000, CHUNK = 500, NCH = NS_ / CHUNK;
-const X1S = (() => { const g = gaussRng(7); return Float64Array.from({ length: NS_ }, () => g()); })();
+const X1S = (() => { const u = uniformRng(7); return Float64Array.from({ length: NS_ }, () => model.quantile(u(), 1)); })();
 const HLO = -4, HHI = 4, NB = 80, BW = (HHI - HLO) / NB;
 const store = STEPS.map(() => ({ ends: new Float64Array(NS_), chunks: 0, hist: null, w1: NaN }));
 function computeChunk(i) {
@@ -50,6 +52,7 @@ const demo = createSurfaceDemo({
 });
 
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
+const partial = COLORS.map((c) => demo.addSegments(c, 2, 0.9));   // the current jump, up to the moving dot
 const stepDots = COLORS.map((c) => demo.addDots(MAXDOTS, c, 0.02, { outline: true }));
 const dots = COLORS.map((c) => demo.addDots(1, c, 0.035, { outline: true, above: true }));
 const ends = COLORS.map((c) => demo.addDots(1, c, 0.045, { outline: true, above: true }));
@@ -85,6 +88,8 @@ function onT(t) {
   runs.forEach((x, k) => {
     const xt = m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N];
     paths[k].show(done[k][m]);
+    if (m < N && t < G[m]) { const flat = [], c = pushSurfSegment(flat, G[m], x[m], t, xt); partial[k].set(flat); partial[k].show(c); }
+    else partial[k].show(0);
     dots[k].set(0, t, xt);
     dots[k].visible(m < N);
     ends[k].visible(m === N);
@@ -110,7 +115,7 @@ $('demo4-noise').addEventListener('click', () => setStart(x1, seed + 1));
 // when the step count, x1 or the column width changes.
 function createHistPanel(el) {
   const NS = 'http://www.w3.org/2000/svg';
-  const PH = 150, TOP = 30, LEFT = 44, RIGHT = 16, H = TOP + PH + 46;
+  const PH = 150, TOP = 42, LEFT = 44, RIGHT = 16, H = TOP + PH + 46;
   const svg = document.createElementNS(NS, 'svg');
   svg.style.cssText = 'display: block; font: 12px sans-serif; margin-top: 8px;';
   svg.setAttribute('height', H);
@@ -134,8 +139,8 @@ function createHistPanel(el) {
     PW = W - LEFT - RIGHT;
     svg.setAttribute('width', W);
     svg.replaceChildren();
-    add(svg, 'text', { x: LEFT, y: 14, fill: '#444', 'font-size': 13 }, `Endpoints of 4000 DDPM samples from ${sub('x', '1')} ~ N(0,1) (not only the ${sub('x', '1')} above)`);
-    w1Text = add(svg, 'text', { x: LEFT + PW, y: TOP - 4, 'text-anchor': 'end', fill: '#444' });
+    add(svg, 'text', { x: LEFT, y: 14, fill: '#444', 'font-size': 13 }, `Endpoints of 4000 samples (${sub('x', '1')} ~ ${sub('p', '1')})`);
+    w1Text = add(svg, 'text', { x: LEFT, y: 31, fill: '#444' });
     add(svg, 'line', { x1: sx(HLO), y1: TOP + PH, x2: sx(HHI), y2: TOP + PH, stroke: '#ccc' });
     add(svg, 'line', { x1: sx(HLO), y1: TOP, x2: sx(HLO), y2: TOP + PH, stroke: '#ccc' });
     for (const v of [-4, -2, 0, 2, 4]) add(svg, 'text', { x: sx(v), y: TOP + PH + 15, 'text-anchor': 'middle', fill: '#777' }, String(v));

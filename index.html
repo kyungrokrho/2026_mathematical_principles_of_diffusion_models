@@ -106,7 +106,7 @@
   <h2 id="setup">0. Setup</h2>
   <ul>
     <li>Target: <d-math>p_{\text{data}}(x) = 0.6 \mathcal{N}(-1.8, 0.35^2)</d-math> <d-math>+\, 0.25 \mathcal{N}(0.3, 0.2^2)</d-math> <d-math>+\, 0.15 \mathcal{N}(2.2, 0.1^2)</d-math></li>
-    <li>Prior: <d-math>\mathcal{N}(0, 1)</d-math>; the forward process ends at <d-math>p_1 \approx \mathcal{N}(0, 1)</d-math></li>
+    <li>Prior: <d-math>\mathcal{N}(0, 1)</d-math>; the forward process ends at <d-math>p_1 \approx \mathcal{N}(0, 1)</d-math>; the samplers of sections 4 and 7 start from the exact <d-math>p_1</d-math></li>
     <li>Noising: <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math>, <d-math>t \in [0, 1]</d-math>, with <d-math>\alpha_t^2 + \sigma_t^2 = 1</d-math></li>
     <li>Schedule (cosine, truncated so that <d-math>\alpha_1 = 0.08</d-math>): <d-math>\alpha_t = \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{u+s}{1+s}\big) \big/ \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{s}{1+s}\big)</d-math>, <d-math>u = t\, u_{\max}</d-math>, <d-math>s = 0.008</d-math>, <d-math>u_{\max} \approx 0.949</d-math></li>
     <li>Exact: <d-math>p_t(x) = \sum_k w_k\, \mathcal{N}(x;\, \alpha_t \mu_k,\, \alpha_t^2 \tau_k^2 + \sigma_t^2)</d-math>, where <d-math>(w_k, \mu_k, \tau_k)</d-math> are the weights, means, and stds of the target. Every quantity on this page is computed exactly, with no trained network.</li>
@@ -252,8 +252,7 @@
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>The network from section 2 predicts the noise; the clean-data prediction follows from <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>:
-            <d-math block>\hat{x}_0 = \frac{x_t - \sigma_t\, \hat{\varepsilon}_\theta(x_t, t)}{\alpha_t}.</d-math></li>
+          <li>The network from section 2 predicts the clean data, <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math> (a noise prediction <d-math>\hat{\varepsilon}</d-math> is equivalent, section 2); a step needs nothing else.</li>
           <li>One step <d-math>t \to s</d-math> mixes three terms (section 1): <d-math>x_s = a\, \hat{x}_0 + b\, x_t + c\, z</d-math>. With 500 steps, <d-math>a \approx 0.002\text{–}0.03</d-math> and <d-math>b \approx 0.97\text{–}0.98</d-math>: each step moves only a few percent toward <d-math>\hat{x}_0</d-math>.</li>
           <li>Early on, <d-math>p(x_0 \mid x_t)</d-math> is spread over several modes and <d-math>\hat{x}_0</d-math>, its mean, can fall between them, where <d-math>p_{\text{data}}</d-math> is low. As <d-math>t \to 0</d-math> the posterior narrows to one mode and the prediction becomes sharp.</li>
           <li>Posterior of the mixture: weights <d-math>r_k = P(k \mid x_t)</d-math>, means <d-math>\mu_k + \alpha_t \tau_k^2 (x_t - \alpha_t \mu_k)/v_k</d-math>, variances <d-math>\tau_k^2 \sigma_t^2 / v_k</d-math>, with <d-math>v_k = \alpha_t^2 \tau_k^2 + \sigma_t^2</d-math>. When it is too sharp to fit, the curve is scaled down.</li>
@@ -275,9 +274,9 @@
     </div>
     <div class="slider-row">
       <span class="lbl">N</span>
-      <span class="end left">1 step</span>
+      <span class="end left">1</span>
       <input id="demo4-n" type="range" min="0" max="7" step="1" value="3" aria-label="number of steps">
-      <span class="end">500 steps</span>
+      <span class="end">500</span>
       <span id="demo4-nval" class="val"></span>
     </div>
     <div class="slider-row">
@@ -300,15 +299,16 @@
     <figcaption>
       <dl class="key">
         <dt>Colored lines</dt><dd>4 DDPM runs from the same start x<sub>1</sub> with N steps; each step is one jump, dots mark where it lands (up to 20 steps).</dd>
-        <dt>Lower panel</dt><dd>endpoints of 4000 DDPM samples with N steps, each from its own x<sub>1</sub> ~ N(0,1), not only the x<sub>1</sub> above; dark curve: p<sub>data</sub>. Colored dots: the 4 runs above.</dd>
+        <dt>Lower panel</dt><dd>endpoints of 4000 DDPM samples with N steps, each from its own x<sub>1</sub> ~ p<sub>1</sub>, not only the x<sub>1</sub> above; dark curve: p<sub>data</sub>. Colored dots: the 4 runs above.</dd>
         <dt>W<sub>1</sub></dt><dd>distance from the samples to p<sub>data</sub> (lower is better).</dd>
-        <dt>Controls</dt><dd>x<sub>1</sub>: start point · N: number of steps · t / Play: time (Play runs t = 1 → 0) · New noise: rerun · drag: rotate.</dd>
+        <dt>Controls</dt><dd>x<sub>1</sub>: start point · N: number of steps (1, 2, 3, 5, 10, 20, 50, 500) · t / Play: time (Play runs t = 1 → 0) · New noise: rerun · drag: rotate.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
           <li>Each step is the DDPM step of section 1, <d-math>x_s = a\, \hat{x}_0 + b\, x_t + c\, z</d-math>, on N steps uniform in log-SNR.</li>
-          <li>With a big step <d-math>t \to s</d-math> and small <d-math>\sigma_s</d-math>, <d-math>a \approx \alpha_s</d-math> while <d-math>b</d-math> and <d-math>c</d-math> are small: the run lands near the current prediction <d-math>\hat{x}_0(x_t, t)</d-math> plus a little noise. Early on <d-math>\hat{x}_0</d-math> is a mean over several modes (section 3), so the samples pile up between them. With one step, each sample lands at <d-math>\hat{x}_0(x_1, 1)</d-math>, which lies between <d-math>-1.0</d-math> and <d-math>-0.3</d-math> for <d-math>|x_1| \le 2</d-math>.</li>
+          <li>With a big step <d-math>t \to s</d-math> and small <d-math>\sigma_s</d-math>, <d-math>a \approx \alpha_s</d-math> while <d-math>b</d-math> and <d-math>c</d-math> are small: the run lands near the current prediction <d-math>\hat{x}_0(x_t, t)</d-math> plus a little noise. Early on <d-math>\hat{x}_0</d-math> is a mean over several modes (section 3), so the samples pile up between them. With one step, each sample lands at <d-math>\hat{x}_0(x_1, 1)</d-math>, which lies between <d-math>-1.0</d-math> and <d-math>-0.3</d-math> for 95% of the starts.</li>
+          <li>Starts: <d-math>x_1 \sim p_1</d-math>, the exact marginal at <d-math>t = 1</d-math> (close to <d-math>\mathcal{N}(0, 1)</d-math>), drawn by inverse cdf, as in section 7.</li>
           <li><d-math>W_1 = \int |F_n(x) - F(x)|\, dx</d-math>, where <d-math>F_n</d-math> is the empirical cdf of the 4000 samples and <d-math>F</d-math> the exact cdf of <d-math>p_{\text{data}}</d-math>. Even 4000 exact samples give <d-math>W_1</d-math> of about 0.01&ndash;0.05, from sampling noise alone.</li>
         </ul>
       </div>
@@ -367,6 +367,7 @@
             <d-math block>x_t = F_t^{-1}\big(F_1(x_1)\big).</d-math>
             This is how the exact paths are computed.</li>
           <li>DDIM (<d-math>\eta = 0</d-math>), one step <d-math>t \to s</d-math>: <d-math>x_s = \alpha_s\, \hat{x}_0 + \sigma_s\, \hat{\varepsilon}</d-math>, with both predictions at <d-math>(x_t, t)</d-math>. It holds <d-math>\hat{\varepsilon}</d-math> fixed over the step, a first-order ODE solver. Steps are uniform in log-SNR.</li>
+          <li>With few steps DDIM can land in the wrong mode, so its error need not fall steadily with N.</li>
         </ul>
       </div>
     </figcaption>
@@ -402,10 +403,10 @@
     <figcaption>
       <dl class="key">
         <dt>Black curve</dt><dd>exact ε̂ along the exact ODE path through x<sub>t</sub>; gray band: the step [λ<sub>t</sub>, λ<sub>s</sub>].</dd>
-        <dt>Blue</dt><dd>DDIM: ε̂ held at its value at λ<sub>t</sub>.</dd>
+        <dt>Blue</dt><dd>DDIM: ε̂ held at its value at λ<sub>t</sub> (drawn wider, so it shows where another line covers it).</dd>
         <dt>Green</dt><dd>DEIS-3: the parabola through ε̂ at λ<sub>t</sub> and the two earlier grid points (dots), extended over the step; dashed: the fitted part. At steps 1 and 2 it has fewer points (step 1: the same as DDIM).</dd>
-        <dt>Vermillion</dt><dd>DPM-Solver-2: ε̂ from one extra evaluation at the midpoint λ<sub>m</sub> (dot), held over the step.</dd>
-        <dt>Shading</dt><dd>gap between each approximation and the exact ε̂.</dd>
+        <dt>Vermillion</dt><dd>DPM-Solver-2: ε̂ from one extra evaluation at the midpoint λ<sub>m</sub> (dot), held over the step. It uses 2 model calls on this step, the others 1; that is why it often wins a single step. Section 7 compares at equal calls.</dd>
+        <dt>Shading</dt><dd>gap between one solver's ε̂ and the exact ε̂; click a legend entry to choose the solver.</dd>
         <dt>Lower panel</dt><dd>where each solver lands, x<sub>s</sub>, and its error against the exact x<sub>s</sub>.</dd>
         <dt>Controls</dt><dd>x<sub>1</sub>: start point · N: steps (uniform in λ) · k: which step is shown.</dd>
       </dl>
@@ -438,24 +439,24 @@
       <span id="demo7-nval" class="val"></span>
     </div>
     <div class="demo-controls">
-      <span id="demo7-readout" class="demo-readout"></span>
+      <span id="demo7-readout" class="demo-readout" style="white-space: normal;"></span>
     </div>
     <div id="demo7-hist"></div>
     <figcaption>
       <dl class="key">
-        <dt>Chart</dt><dd>mean distance of each solver's x<sub>0</sub> from the exact ODE's x<sub>0</sub>, against the number of denoiser calls (NFE), log-log. Dashed gray: slopes of order 1 and 2.</dd>
-        <dt>Lower panels</dt><dd>endpoints of 2000 samples at the chosen NFE; dark curve: p<sub>data</sub>.</dd>
+        <dt>Chart</dt><dd>mean distance of each solver's x<sub>0</sub> from the exact ODE's x<sub>0</sub>, against the number of denoiser calls (NFE), log-log. Dashed gray: slopes of order 1, 2 and 3.</dd>
+        <dt>Lower panels</dt><dd>endpoints of 2000 samples at the chosen NFE; dark curve: p<sub>data</sub>. Gray counts at the ends: samples outside [−4, 4].</dd>
         <dt>W<sub>1</sub></dt><dd>distance from the samples to p<sub>data</sub> (lower is better).</dd>
         <dt>Controls</dt><dd>NFE slider, or click the chart.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>Starts: <d-math>x_1 = \Phi^{-1}\big((i + \tfrac12)/2000\big)</d-math> for <d-math>i = 0</d-math> to 1999, the quantiles of <d-math>\mathcal{N}(0, 1)</d-math>, the same for every solver and NFE. Exact endpoint: <d-math>x_0 = F_0^{-1}(F_1(x_1))</d-math> (section 5). Error: the mean of <d-math>|x_0^{\text{solver}} - x_0|</d-math> over the 2000 starts.</li>
-          <li><d-math>W_1 = \int |F_n(x) - F(x)|\, dx</d-math> with the exact cdf <d-math>F</d-math> of <d-math>p_{\text{data}}</d-math>. The exact ODE from these starts has <d-math>W_1</d-math> = <span id="demo7-w1exact"></span>, because <d-math>p_1</d-math> is close to, but not exactly, <d-math>\mathcal{N}(0, 1)</d-math>; a solver with <d-math>W_1</d-math> near that value is as good as the exact ODE.</li>
-          <li>NFE accounting, all on grids uniform in <d-math>\lambda</d-math>: DDIM and DEIS take NFE steps of 1 call each (DEIS reuses earlier values). DPM-Solver-2 takes NFE/2 steps of 2 calls; an odd NFE adds one final DDIM step.</li>
-          <li>For large NFE the slopes approach the orders: about 1 for DDIM, 2 for DEIS-2 and DPM-Solver-2, and 3 for DEIS-3.</li>
-          <li>With NFE <d-math>\le 6</d-math>, DPM-Solver-2's steps are huge (<d-math>h \approx 2.5</d-math>&ndash;<d-math>4</d-math>). The weight <d-math>e^{-\lambda}</d-math> then sits near <d-math>\lambda_t</d-math>, yet it applies the midpoint's ε̂, taken from an inaccurate half step, to the whole step, and overshoots. Its order-2 behavior shows from about 10 NFE.</li>
+          <li>Starts: <d-math>x_1 \sim p_1</d-math>, the exact marginal at <d-math>t = 1</d-math> (close to <d-math>\mathcal{N}(0, 1)</d-math>): <d-math>x_1 = F_1^{-1}\big((i + \tfrac12)/2000\big)</d-math> for <d-math>i = 0</d-math> to 1999, the same for every solver and NFE. Exact endpoint: <d-math>x_0 = F_0^{-1}(F_1(x_1))</d-math> (section 5). Error: the mean of <d-math>|x_0^{\text{solver}} - x_0|</d-math> over the 2000 starts.</li>
+          <li><d-math>W_1 = \int |F_n(x) - F(x)|\, dx</d-math> with the exact cdf <d-math>F</d-math> of <d-math>p_{\text{data}}</d-math>. The exact ODE from these starts has <d-math>W_1</d-math> = <span id="demo7-w1exact"></span>, so <d-math>W_1</d-math> shows the solver's error alone.</li>
+          <li>NFE accounting, all on grids uniform in <d-math>\lambda</d-math>: DDIM and DEIS take NFE steps of 1 call each (DEIS reuses earlier values). Our DEIS fits its polynomial in <d-math>\lambda</d-math>, not in <d-math>t</d-math> as the original tAB-DEIS does. DPM-Solver-2 takes NFE/2 steps of 2 calls; an odd NFE adds one final DDIM step.</li>
+          <li>Measured slopes from 50 to 100 NFE: about 1.0 for DDIM, 2.4 for DEIS-2, 1.8 for DPM-Solver-2, and ≈2.7 for DEIS-3 (not 3: its first, low-order steps cap it in the limit).</li>
+          <li>With NFE <d-math>\le 6</d-math>, DPM-Solver-2's steps are huge (<d-math>h \approx 2.5</d-math>&ndash;<d-math>4</d-math>). The weight <d-math>e^{-\lambda}</d-math> then sits near <d-math>\lambda_t</d-math>, yet it applies the midpoint's ε̂, taken from an inaccurate half step, to the whole step, and overshoots; its error is not even monotone there. Its order-2 behavior shows from about 10 NFE. The blow-up comes from the ε-prediction form with huge steps; the later DPM-Solver++ (x&#770;<sub>0</sub>-prediction) addresses it, but is out of scope here.</li>
         </ul>
       </div>
     </figcaption>
@@ -472,16 +473,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=19" charset="utf-8"></script>
-<script src="js/solvers.js?v=19"></script>
-<script src="js/setup.js?v=19"></script>
-<script type="module" src="js/demo1.js?v=19"></script>
-<script type="module" src="js/demo2.js?v=19"></script>
-<script type="module" src="js/demo3.js?v=19"></script>
-<script type="module" src="js/demo4.js?v=19"></script>
-<script type="module" src="js/demo5.js?v=19"></script>
-<script src="js/demo6.js?v=19"></script>
-<script src="js/demo7.js?v=19"></script>
+<script src="js/core.js?v=20" charset="utf-8"></script>
+<script src="js/solvers.js?v=20"></script>
+<script src="js/setup.js?v=20"></script>
+<script type="module" src="js/demo1.js?v=20"></script>
+<script type="module" src="js/demo2.js?v=20"></script>
+<script type="module" src="js/demo3.js?v=20"></script>
+<script type="module" src="js/demo4.js?v=20"></script>
+<script type="module" src="js/demo5.js?v=20"></script>
+<script src="js/demo6.js?v=20"></script>
+<script src="js/demo7.js?v=20"></script>
 
 </body>
 </html>

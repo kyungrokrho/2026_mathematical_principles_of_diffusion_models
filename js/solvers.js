@@ -239,12 +239,14 @@ function deisEndpoints(x1s, nfe, order = 3) {
 }
 
 // ---------------------------------------------------------------- distribution error
-// W1 between samples and p_data with the exact cdf: Int |F_n(x) - F(x)| dx (trapezoid on a
-// fine grid over [-6, 6]; samples outside are clamped to the ends, never the case here).
-function w1ToData(samples, lo = -6, hi = 6, n = 6001) {
+// W1 between samples and p_data with the exact cdf: Int |F_n(x) - F(x)| dx, trapezoid with
+// dx <= 0.002 over [min, max] of the samples and of p_data's support (taken as [-6, 6]; p_data
+// has mass < 1e-20 outside), so far-out samples (few-step DPM-Solver-2 reaches |x| ~ 13) count fully.
+function w1ToData(samples) {
   const xs = Float64Array.from(samples).sort();
+  const lo = Math.min(-6, xs[0]), hi = Math.max(6, xs[xs.length - 1]);
+  const n = Math.ceil((hi - lo) / 0.002) + 1, dx = (hi - lo) / (n - 1);
   let k = 0, sum = 0, prev = 0;
-  const dx = (hi - lo) / (n - 1);
   for (let i = 0; i < n; i++) {
     const x = lo + i * dx;
     while (k < xs.length && xs[k] <= x) k++;

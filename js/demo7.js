@@ -1,8 +1,9 @@
 // demo7.js (section 7, speed vs accuracy): mean endpoint error against the exact ODE vs NFE
 // (log-log) for DDIM, DEIS-2, DEIS-3 and DPM-Solver-2; below, at the chosen NFE, endpoint
 // histograms of DDIM, DEIS-3 and DPM-Solver-2 against p_data, with W1.
-// The starts are the 2000 quantiles (i + 1/2) / 2000 of N(0, 1): deterministic, so nothing
-// flickers. Each NFE takes ~10-60 ms; all are computed in the background after load (the
+// The starts are the 2000 quantiles (i + 1/2) / 2000 of the exact p_1 (close to, not exactly,
+// N(0, 1)), so the exact ODE lands on p_data's quantiles (W1 ~ 0.001) and the W1 shown is the
+// solver's error alone; deterministic, so nothing flickers. Each NFE takes ~10-60 ms; all are computed in the background after load (the
 // shown one at once). Plain SVG; classic script, needs core.js and solvers.js (globals).
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -19,8 +20,7 @@
 
   // ---------------------------------------------------------------- data
   const M = 2000;
-  const invNorm = (u) => { let lo = -10, hi = 10; for (let i = 0; i < 80; i++) { const m = 0.5 * (lo + hi); if (normCdf(m) < u) lo = m; else hi = m; } return 0.5 * (lo + hi); };
-  const X1 = Float64Array.from({ length: M }, (_, i) => invNorm((i + 0.5) / M));
+  const X1 = Float64Array.from(quantileSamples(model, M, 1));
   const EX = X1.map((x) => model.quantile(model.cdf(x, 1), T_MIN));   // exact ODE endpoints
   const HLO = -4, HHI = 4, NB = 80, BW = (HHI - HLO) / NB;
   const W1_EXACT = w1ToData(EX);
@@ -35,9 +35,9 @@
       err[s.key] = e / M;
       if (s.hist) {
         const h = new Float64Array(NB);
-        let out = 0;
-        for (const x of ends) { const b = Math.floor((x - HLO) / BW); if (b >= 0 && b < NB) h[b] += 1 / (M * BW); else out++; }
-        hist[s.key] = { h, w1: w1ToData(ends), out };
+        let outL = 0, outR = 0;
+        for (const x of ends) { const b = Math.floor((x - HLO) / BW); if (b < 0) outL++; else if (b >= NB) outR++; else h[b] += 1 / (M * BW); }
+        hist[s.key] = { h, w1: w1ToData(ends), outL, outR };
       }
     }
     return (store[i] = { err, hist });
@@ -60,7 +60,7 @@
   const el = $('demo7-plot');
   const svg = add(el, 'svg', {});
   svg.style.cssText = 'display: block; font: 12px sans-serif; cursor: pointer;';
-  const TOP = 30, PH = 240, LEFT = 46, RIGHT = 16, H = TOP + PH + 40;
+  const TOP = 46, PH = 240, LEFT = 46, RIGHT = 50, H = TOP + PH + 40;
   const XL = [2.8, 110], YL = [4e-5, 4];
   let PW = 0;
   const sx = (n) => LEFT + Math.log(n / XL[0]) / Math.log(XL[1] / XL[0]) * PW;
@@ -89,12 +89,14 @@
       add(svg, 'text', { x: LEFT - 6, y: sy(e) + 4, 'text-anchor': 'end', fill: '#777' }, lab);
     }
     add(svg, 'text', { x: LEFT + PW, y: TOP + PH + 32, 'text-anchor': 'end', fill: '#444', 'font-size': 13 }, 'NFE');
-    add(svg, 'text', { x: LEFT + PW, y: 14, 'text-anchor': 'end', fill: '#444' }, `error: mean |${sub('x', '0')} − exact ${sub('x', '0')}|`);
-    // slope guides from (15, 1): error ~ NFE^-1 and NFE^-2
-    for (const [p, lab] of [[1, 'order 1'], [2, 'order 2']]) {
-      const e100 = Math.pow(15 / 100, p);
-      add(svg, 'line', { x1: sx(15), y1: sy(1), x2: sx(100), y2: sy(e100), stroke: '#aaa', 'stroke-dasharray': '4 4' });
-      add(svg, 'text', { x: sx(100) - 4, y: sy(e100) - 6, 'text-anchor': 'end', fill: '#999' }, lab);
+    add(svg, 'text', { x: LEFT, y: 34, fill: '#444' }, `error: mean |${sub('x', '0')} − exact ${sub('x', '0')}|`);
+    // slope guides, error ~ NFE^-p from NFE 30 to 100, each through its solver's error at NFE 30
+    // and drawn just above it (x 1.6) so the two do not merge
+    const i30 = NFES.indexOf(30);
+    if (store[i30]) for (const [p, key, lab] of [[1, 'ddim', 'order 1'], [2, 'deis2', 'order 2'], [3, 'deis3', 'order 3']]) {
+      const e30 = 1.6 * store[i30].err[key], e100 = e30 * Math.pow(30 / 100, p);
+      add(svg, 'line', { x1: sx(30), y1: sy(e30), x2: sx(100), y2: sy(e100), stroke: '#bbb', 'stroke-dasharray': '3 4' });
+      add(svg, 'text', { x: sx(100) + 8, y: sy(e100) + 4, fill: '#aaa', 'font-size': 11 }, lab);
     }
     // current NFE
     add(svg, 'line', { x1: sx(NFES[idx]), y1: TOP, x2: sx(NFES[idx]), y2: TOP + PH, stroke: '#bbb' });
@@ -122,7 +124,7 @@
   const hel = $('demo7-hist');
   const hsvg = add(hel, 'svg', {});
   hsvg.style.cssText = 'display: block; font: 12px sans-serif; margin-top: 10px;';
-  const HTOP = 34, HPH = 110, GAP = 32, HH = HTOP + HPH + 22;
+  const HTOP = 40, HPH = 110, GAP = 32, HH = HTOP + HPH + 34;
   const CX = linspace(HLO, HHI, 241), PD = CX.map((x) => model.pdf(x, 0));
   function drawHist() {
     const W = hel.clientWidth;
@@ -137,14 +139,17 @@
       const x0 = i * (BWp + GAP), hx = (x) => x0 + (x - HLO) / (HHI - HLO) * BWp, hy = (y) => HTOP + HPH - y / ymax * HPH;
       const r = st.hist[s.key];
       add(hsvg, 'text', { x: x0, y: 12, fill: '#444', 'font-size': 13 }, s.name);
-      add(hsvg, 'text', { x: x0 + BWp, y: 12, 'text-anchor': 'end', fill: '#444' }, `${sub('W', '1')} ${r.w1.toFixed(3)}`);
-      if (r.out) add(hsvg, 'text', { x: x0 + BWp, y: 30, 'text-anchor': 'end', fill: '#777' }, `${r.out} outside [−4, 4]`);
+      add(hsvg, 'text', { x: x0, y: 29, fill: '#444' }, `${sub('W', '1')} ${r.w1.toFixed(3)}`);
       let d = `M${hx(HLO).toFixed(1)},${hy(0).toFixed(1)}`;
       r.h.forEach((h, b) => { d += `V${hy(h).toFixed(1)}H${hx(HLO + (b + 1) * BW).toFixed(1)}`; });
       add(hsvg, 'path', { d: d + `V${hy(0).toFixed(1)}Z`, fill: s.color, 'fill-opacity': 0.45, stroke: 'none' });
       add(hsvg, 'path', { d: CX.map((x, j) => (j ? 'L' : 'M') + hx(x).toFixed(1) + ',' + hy(PD[j]).toFixed(1)).join(''), fill: 'none', stroke: '#3d4452', 'stroke-width': 1.5 });
       add(hsvg, 'line', { x1: hx(HLO), y1: hy(0), x2: hx(HHI), y2: hy(0), stroke: '#ccc' });
       for (const v of [-2, 0, 2]) add(hsvg, 'text', { x: hx(v), y: hy(0) + 15, 'text-anchor': 'middle', fill: '#777' }, String(v).replace('-', '−'));
+      // samples beyond the panel: a small gray count at each end, a row under the tick labels
+      const sm = { fill: '#999', 'font-size': 10 };
+      if (r.outL) add(hsvg, 'text', { x: hx(HLO), y: hy(0) + 29, ...sm }, `◂ ${r.outL}`);
+      if (r.outR) add(hsvg, 'text', { x: hx(HHI), y: hy(0) + 29, 'text-anchor': 'end', ...sm }, `${r.outR} ▸`);
     });
   }
 

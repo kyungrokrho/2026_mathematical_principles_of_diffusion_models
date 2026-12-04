@@ -202,16 +202,19 @@ function eulerFlow(model, xStart, grid) {
   });
 }
 
-// Seeded standard-normal generator (mulberry32 + Box-Muller), so the demos'
-// random paths are reproducible.
-function gaussRng(seed) {
+// Seeded uniform generator on [0, 1) (mulberry32), so the demos' random draws are reproducible.
+function uniformRng(seed) {
   let a = seed >>> 0;
-  const u = () => {
+  return () => {
     a = (a + 0x6D2B79F5) >>> 0;
     let r = Math.imul(a ^ (a >>> 15), 1 | a);
     r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
     return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
   };
+}
+// Seeded standard-normal generator (uniformRng + Box-Muller).
+function gaussRng(seed) {
+  const u = uniformRng(seed);
   return () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
 }
 
@@ -221,7 +224,7 @@ function linspace(a, b, n) {
   return out;
 }
 
-// Stratified "samples" from p_T: the (i+0.5)/n quantiles. Deterministic, so the
+// Stratified "samples" from p_t: the (i+0.5)/n quantiles. Deterministic, so the
 // pictures do not flicker between redraws.
 function quantileSamples(model, n, t) {
   const out = new Array(n);
@@ -229,7 +232,7 @@ function quantileSamples(model, n, t) {
   return out;
 }
 
-// Shared exact model: DATA under the VP schedule (linear beta 0.1 -> 20).
+// Shared exact model: DATA under the truncated cosine VP schedule.
 const model = new GMMDiffusion(SCHEDULES.cosine, DATA_COMPS);
 
 // Time grid of n steps from t = 1 down to T_MIN (n + 1 points, decreasing), uniform in
@@ -251,5 +254,5 @@ function logSnrGrid(n, sch = model.sch) {
 
 if (typeof module !== 'undefined') {
   module.exports = { erf, normCdf, normPdf, SCHEDULES, DATA, DATA_COMPS, GMMDiffusion, model,
-    T_MAX, T_MIN, rk4Step, referenceFlow, eulerFlow, gaussRng, linspace, logSnrGrid, quantileSamples };
+    T_MAX, T_MIN, rk4Step, referenceFlow, eulerFlow, uniformRng, gaussRng, linspace, logSnrGrid, quantileSamples };
 }

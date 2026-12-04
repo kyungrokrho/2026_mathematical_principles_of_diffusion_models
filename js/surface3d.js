@@ -200,7 +200,8 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   for (const pv of [0, 0.4, 0.8]) label(pv.toFixed(1), toScene(-1.5 * dt, 4, pv));
   label('t', toScene(0.5, 4 + 2.2 * dx, -0.03), title);
   label('x', toScene(1 + 2.6 * dt, 0, 0), title);
-  label('p<sub>t</sub>(x)', toScene(-4.5 * dt, 4, 0.4), title);
+  // axis title above the top tick (a title left of the ticks was cut off in narrow columns)
+  label('p<sub>t</sub>(x)', toScene(-1.5 * dt, 4, 0.93), title);
   // target label above the box: the peak at x = -1.8 (0.68) would cover it lower down
   label('target p<sub>data</sub>', toScene(0.02, -4, 0.9), 'font-size: 13px; color: #555;');
   label('prior ≈ N(0,1)', toScene(0.98, -4, 0.57), 'font-size: 13px; color: #555;');
