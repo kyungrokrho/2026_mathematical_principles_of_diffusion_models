@@ -5,10 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fast Sampling of Diffusion Models</title>
 <script src="https://distill.pub/template.v2.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 <style>
   /* Distill's byline shows journal fields (DOI, publication date) that do not apply here. */
   d-byline { display: none; }
   d-title { padding-bottom: 1.2rem; }
+  .demo-controls { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; font-size: 14px; }
+  .demo-controls button { font: inherit; padding: 2px 12px; cursor: pointer; }
+  .demo-controls input[type=range] { flex: 1; accent-color: #e8710a; }
+  .demo-controls .end { color: #777; }
+  .demo-readout { font-family: monospace; white-space: pre; min-width: 19ch; }
 </style>
 </head>
 <body>
@@ -30,14 +36,14 @@
   <h2 id="introduction">Introduction</h2>
   <p>Generative models are now used in many areas, from images and language to robot actions.
     Diffusion models are a representative example.
-    A diffusion model connects a simple prior distribution (pure noise) to a target distribution, such as real images.
+    A diffusion model connects a simple <b>prior distribution</b> (pure noise) to a <b>target distribution</b>, such as real images.
     The model turns a sample from the prior into a sample from the target, a little at a time.</p>
 
-  <p>Diffusion is often described as adding noise and then removing noise.
+  <p>Diffusion is often described as <b>adding noise and then removing noise</b>.
     During training, real data is corrupted with noise at many levels, from slight to almost pure noise.
     A denoising network learns to recover the clean data from each noisy version.
     At inference, sampling starts from pure noise, and the network denoises step by step until a clean sample emerges.
-    Sampling usually takes many steps, often around 1,000, with one network call per step.
+    Sampling usually takes many steps, often <b>around 1,000</b>, with one network call per step.
     Using every step gives high quality but is slow.
     Using fewer steps is faster, but quality drops.</p>
 
@@ -63,6 +69,17 @@
   </ol>
 
   <h2 id="what-is-diffusion">1. What is a diffusion model?</h2>
+  <p>Each slice is the distribution p<sub>t</sub> at time t. Click near the noise end to see where a sample goes.</p>
+  <figure class="l-page">
+    <div id="demo1-plot"></div>
+    <div class="demo-controls">
+      <button id="demo1-play">Play</button>
+      <span class="end">data</span>
+      <input id="demo1-t" type="range" min="0.001" max="1" step="0.001" value="1" aria-label="t">
+      <span class="end">noise</span>
+      <span id="demo1-readout" class="demo-readout"></span>
+    </div>
+  </figure>
   <h2 id="how-we-train">2. How we train</h2>
   <h2 id="how-we-sample">3. How we sample</h2>
   <h2 id="fewer-steps">4. What if we take fewer steps?</h2>
@@ -78,6 +95,9 @@
     <a href="https://github.com/kyungrokrho/2026_mathematical_principles_of_diffusion_models">Source code</a> ·
     Layout: <a href="https://github.com/distillpub/template">Distill template</a>.</p>
 </d-appendix>
+
+<script src="js/core.js" charset="utf-8"></script>
+<script src="js/demo1.js"></script>
 
 </body>
 </html>
