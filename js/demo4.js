@@ -80,7 +80,8 @@ function onT(t) {
   const N = STEPS[idx];
   let lo = 0, hi = N;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] >= t) lo = mid; else hi = mid - 1; }
-  const m = t <= T_MIN ? N : lo, f = m < N ? (G[m] - t) / (G[m] - G[m + 1]) : 0;
+  const m = t <= T_MIN + 1e-9 ? N : lo,   // Play ends at T_MIN plus float rounding
+    f = m < N ? (G[m] - t) / (G[m] - G[m + 1]) : 0;
   runs.forEach((x, k) => {
     const xt = m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N];
     paths[k].show(done[k][m]);

@@ -29,7 +29,7 @@ const demo = createSurfaceDemo({
 // Flow lines: the exact paths of the quantiles u = 0.1 ... 0.9, computed once.
 for (let i = 1; i <= 9; i++) {
   const u = i / 10;
-  demo.addLine(DARK, 1, 0.45).set(TE.map((t) => model.quantile(u, t)), TE);
+  demo.addLine('#555', 1.5, 0.7).set(TE.map((t) => model.quantile(u, t)), TE);
 }
 
 const runPaths = RUN_COLORS.map((c) => demo.addSegments(c, 1.5, 0.75));
@@ -56,7 +56,7 @@ function locate(G, t) {
   const N = G.length - 1;
   let lo = 0, hi = N;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] >= t) lo = mid; else hi = mid - 1; }
-  const m = t <= T_MIN ? N : lo;
+  const m = t <= T_MIN + 1e-9 ? N : lo;   // Play ends at T_MIN plus float rounding
   return { m, f: m < N ? (G[m] - t) / (G[m] - G[m + 1]) : 0 };
 }
 const at = (xs, { m, f }) => (m < xs.length - 1 ? xs[m] + f * (xs[m + 1] - xs[m]) : xs[m]);
@@ -90,7 +90,7 @@ function setStart(v) {
 const GR = logSnrGrid(NR);
 function onT(t) {
   const N = STEPS[idx];
-  const le = locate(TE, t), ld = locate(GD, t), end = t <= T_MIN;
+  const le = locate(TE, t), ld = locate(GD, t), end = t <= T_MIN + 1e-9;
   exactPath.show(exactDone[le.m]);
   exactDot.set(0, t, at(exact, le));
   ddimPath.show(ddimDone[ld.m]);

@@ -47,7 +47,8 @@
     L.curve((x) => model.pdf(x, 0), xs, { stroke: '#3d4452', 'stroke-width': 2.5 });
     L.curve((x) => normPdf(x, 0, 1), xs, { stroke: '#8a929c', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
     add('text', { x: L.sx(2.45), y: L.sy(0.6), fill: '#3d4452' }, sub('p', 'data'));
-    add('text', { x: L.sx(0), y: L.sy(0.5), 'text-anchor': 'middle', fill: '#8a929c' }, 'N(0,1)');
+    // above the middle peak (0.5 at x = 0.3) and the N(0,1) top (0.4); the side gaps are too narrow
+    add('text', { x: L.sx(-0.3), y: L.sy(0.6), 'text-anchor': 'middle', fill: '#8a929c' }, 'N(0,1)');
 
     // Right: alpha_t (blue, the forward process) and sigma_t (dark), labeled at their right ends.
     const ts = linspace(0, 1, 201);

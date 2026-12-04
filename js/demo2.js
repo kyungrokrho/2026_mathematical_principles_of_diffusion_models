@@ -57,7 +57,7 @@ let bandX = NaN;
 function setBand() {
   band.setAlpha((t, x) => {
     const s = Math.max(model.sch.sigma(t), SMIN);
-    return 0.3 * Math.exp(-((x - model.sch.alpha(t) * x0) ** 2) / (2 * s * s));
+    return 0.45 * Math.exp(-((x - model.sch.alpha(t) * x0) ** 2) / (2 * s * s));
   });
   bandHi.set(G.map((t, n) => AG[n] * x0 + 2 * SG[n]), G);
   bandLo.set(G.map((t, n) => AG[n] * x0 - 2 * SG[n]), G);
@@ -89,7 +89,8 @@ function onT(t) {
   // steps taken by time t: m = last grid index with G[m] <= t (G increases; binary search)
   let lo = 0, hi = N;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] <= t) lo = mid; else hi = mid - 1; }
-  const m = t >= 1 ? N : lo, f = m < N ? (t - G[m]) / (G[m + 1] - G[m]) : 0;
+  const m = t >= 1 - 1e-9 ? N : lo,   // Play ends at 1 up to float rounding
+    f = m < N ? (t - G[m]) / (G[m + 1] - G[m]) : 0;
   const xts = runs.map((x, k) => {
     const xt = m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N];
     paths[k].show(done[k][m]);
@@ -109,7 +110,7 @@ function onT(t) {
 // Plain SVG; the per-frame work is 400 cx updates and one 321-point path.
 function createPairsPanel(el) {
   const NS = 'http://www.w3.org/2000/svg';
-  const XR = [-4, 4], YR = [-3.5, 3.5];
+  const XR = [-4, 4], YR = [-4, 4];   // y covers the x0 slider (+-3.5) with a margin
   const PH = 240, TOP = 30, LEFT = 44, H = TOP + PH + 40;   // plot height, margins
   const PW = PH * (XR[1] - XR[0]) / (YR[1] - YR[0]);           // equal scaling in x and y
   const COMP = ['#6b84a3', '#a08c74', '#8f8f8f'];              // mixture components (muted)

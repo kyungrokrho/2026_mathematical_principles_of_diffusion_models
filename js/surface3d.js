@@ -19,7 +19,8 @@ export const BLUE = '#2b6cb0', ORANGE = '#e8710a', DARK = '#222';
 export const T0_COLOR = '#3d4452', T1_COLOR = '#8a929c';
 const SURF_LIGHTEN = 0.45;   // the surface body is the ramp color mixed this much toward white
 
-const HEIGHT = 480;
+// Canvas height follows the column width (a fixed 480 px left wide blank bands at narrow widths).
+const heightFor = (w) => Math.round(Math.min(480, Math.max(300, w * 480 / 704)));
 const LT = 1.7, LX = 1.1, LZ = 0.8, PMAX = 0.8;   // scene size of the t, x, p axes (tallest peak of p_data: 0.68)
 const LIFT = 0.006;                               // overlays sit slightly above the surface
 const TS = linspace(T_MIN, 1, 100);
@@ -72,6 +73,7 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   el.style.position = 'relative';
+  let HEIGHT = heightFor(el.clientWidth || 704);
   el.style.height = HEIGHT + 'px';
   el.appendChild(renderer.domElement);
 
@@ -90,7 +92,7 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   // also where +x points in the oblique view (toward the viewer), so tilting the oblique view
   // up to vertical, by drag or by the button, keeps the same orientation and orbiting from
   // Top behaves normally. A small field of view makes Top look nearly orthographic.
-  const REF_ASPECT = 704 / HEIGHT;   // the oblique view is framed for a 704 px column
+  const REF_ASPECT = 704 / 480;   // the oblique view is framed for a 704 x 480 px canvas
   const VIEWS = {
     oblique: { target: new THREE.Vector3(0.05, 0.12, 0), fov: 30,
       dir: new THREE.Vector3(0.85, 1.05, 1.75), dist: 1.75 * Math.hypot(0.85, 1.05, 1.75),
@@ -107,7 +109,15 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   };
   const camera = new THREE.PerspectiveCamera(VIEWS.oblique.fov, 1, 0.1, 50);
   const orbit = new OrbitControls(camera, renderer.domElement);
-  Object.assign(orbit, { enableZoom: false, enablePan: false, minPolarAngle: 0, maxPolarAngle: Math.PI / 2 - 0.05 });
+  // Drag-rotate: slower than the default, and the azimuth (around the vertical, atan2(x, z))
+  // limited to +-70 deg around the oblique preset (26 deg). OrbitControls.update() clamps every
+  // camera move, the preset tweens included, so the range must also hold Top (0 deg) and
+  // Front (90 deg); +-70 deg around 26 deg already does, the min / max below make sure.
+  const az = (d) => Math.atan2(d.x, d.z), AZ = 70 * Math.PI / 180, PAD = 5 * Math.PI / 180;
+  const azs = Object.values(VIEWS).map((v) => az(v.dir)), az0 = az(VIEWS.oblique.dir);
+  Object.assign(orbit, { enableZoom: false, enablePan: false, minPolarAngle: 0, maxPolarAngle: Math.PI / 2 - 0.05,
+    rotateSpeed: 0.5, minAzimuthAngle: Math.min(az0 - AZ, ...azs.map((a) => a - PAD)),
+    maxAzimuthAngle: Math.max(az0 + AZ, ...azs.map((a) => a + PAD)) });
   let view = 'oblique';   // the last preset (frames the camera on resize)
   const viewPose = (name, aspect) => {   // camera position and target of a view at this aspect
     const v = VIEWS[name];
@@ -196,11 +206,11 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   label('prior ≈ N(0,1)', toScene(0.98, -4, 0.57), 'font-size: 13px; color: #555;');
   // Top view (+x points down the screen): t ticks along the bottom (x = +4 edge), x ticks on
   // the left (t = 0 edge), titles above (x = -4 edge), no p axis.
-  const T = ['top'], tdx = 0.32, tdt = 0.035;
+  const T = ['top'], tdx = 0.32, tdt = 0.07;   // tdt: clear of the p_data profile at t = 0
   for (const tv of [0, 0.5, 1]) label(String(tv), toScene(tv, 4 + tdx, 0), '', T);
   for (const xv of [-4, -2, 0, 2, 4]) label(String(xv), toScene(-tdt, xv, 0), '', T);
   label('t', toScene(0.5, 4 + 2.2 * tdx, 0), title, T);
-  label('x', toScene(-2.4 * tdt, 0, 0), title, T);
+  label('x', toScene(-1.9 * tdt, 0, 0), title, T);
   label('target p<sub>data</sub>', toScene(0.06, -4 - tdx, 0), 'font-size: 13px; color: #555;', T);
   label('prior ≈ N(0,1)', toScene(0.94, -4 - tdx, 0), 'font-size: 13px; color: #555;', T);
   let shownLabels = '';
@@ -279,6 +289,36 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
       visible(v) { for (const mesh of meshes) mesh.visible = v; },
     };
   }
+  // A translucent fill standing in a constant-t plane, between p = 0 and the curve zs over xs:
+  // set(xs, t, zs), visible(v). The buffers are reused while the point count stays the same.
+  function addFill(color, opacity, { order = 2 } = {}) {
+    const mesh = onTop(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+    })), order);
+    return {
+      set(xs, t, zs) {
+        const n = xs.length;
+        if (mesh.userData.n !== n) {
+          mesh.geometry.dispose();
+          mesh.geometry = new THREE.BufferGeometry();
+          mesh.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6 * n), 3));
+          const ix = [];
+          for (let i = 0; i < n - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+          mesh.geometry.setIndex(ix);
+          mesh.userData.n = n;
+        }
+        const p = mesh.geometry.attributes.position;
+        for (let i = 0; i < n; i++) {
+          p.array.set(toScene(t, clampX(xs[i]), 0), 6 * i);
+          p.array.set(toScene(t, clampX(xs[i]), zs[i]), 6 * i + 3);
+        }
+        p.needsUpdate = true;
+        mesh.geometry.computeBoundingSphere();
+        mesh.visible = true;
+      },
+      visible(v) { mesh.visible = v; },
+    };
+  }
   // A tint over the surface (same vertices, lifted a hair): setAlpha((t, x) => a in [0, 1]).
   function addTint(color) {
     const p = pos.slice();
@@ -322,6 +362,8 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
 
   new ResizeObserver(() => {
     const w = el.clientWidth;
+    HEIGHT = heightFor(w);
+    el.style.height = HEIGHT + 'px';
     renderer.setSize(w, HEIGHT);
     labels.setSize(w, HEIGHT);
     camera.aspect = w / HEIGHT;
@@ -399,6 +441,7 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   }
   ui.views.querySelectorAll('button[data-view]').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.view)));
   orbit.addEventListener('start', () => { cancelAnimationFrame(tween); tween = 0; });   // a drag wins over a tween
+  renderer.domElement.addEventListener('dblclick', () => goTo('oblique'));
 
   let anim = 0;
   function stop() { cancelAnimationFrame(anim); anim = 0; ui.play.textContent = 'Play'; }
@@ -415,7 +458,7 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   });
 
   return {
-    addLine, addSegments, addDots, addTint, requestRender, setT,
+    addLine, addSegments, addDots, addTint, addFill, requestRender, setT,
     get t() { return t; },
     get x() { return +ui.x.value; },
     marker(color, radius) {   // a single outlined sphere drawn on top of everything: set(t, x)

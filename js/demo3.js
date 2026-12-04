@@ -38,7 +38,7 @@ function sample(x1, seed) {
 // means mu_k + a tau_k^2 (x - a mu_k) / v_k and variances tau_k^2 sigma^2 / v_k,
 // where v_k = a^2 tau_k^2 + sigma^2.
 const PX = linspace(-4, 4, 801);
-const PMAX = 0.62;   // tallest drawn height; a sharper posterior is scaled down to fit
+const PMAX = 0.75;   // tallest drawn height; a sharper posterior is scaled down to fit
 function posterior(x, t) {
   const d = model.denoise(x, t), a = d.a, s = d.s;
   const parts = model.c.map((c, k) => {
@@ -59,6 +59,7 @@ const demo = createSurfaceDemo({
   onX: (v) => setStart(v, seed + 1),
 });
 
+const postFill = demo.addFill(COLORS[FOCUS], 0.18);   // light fill under the posterior
 const post = demo.addLine(COLORS[FOCUS], 2, 0.9, { order: 5 });
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
 const guides = COLORS.map((c) => demo.addLine(c, 1.5, 0.8, { dashed: true }));
@@ -96,7 +97,8 @@ function guide(line, t, x, xh) {
 function onT(t) {
   let lo = 0, hi = N;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] >= t) lo = mid; else hi = mid - 1; }
-  const m = t <= T_MIN ? N : lo, f = m < N ? (G[m] - t) / (G[m] - G[m + 1]) : 0;
+  const m = t <= T_MIN + 1e-9 ? N : lo,   // Play ends at T_MIN plus float rounding
+    f = m < N ? (G[m] - t) / (G[m] - G[m + 1]) : 0;
   const live = m < N && t > 0.01;   // near t = 0 the prediction sits on the run itself
   runs.forEach((x, k) => {
     const xt = m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N];
@@ -110,8 +112,11 @@ function onT(t) {
     if (live) guide(guides[k], t, xt, xh);
     guides[k].visible(live);
     if (k === FOCUS) {
-      post.set(PX, PX.map(() => T_MIN), posterior(xt, t));
+      const pz = posterior(xt, t);
+      post.set(PX, PX.map(() => T_MIN), pz);
+      postFill.set(PX, T_MIN, pz);
       post.visible(m < N);
+      postFill.visible(m < N);
     }
   });
   return `step ${m} / ${N}`;

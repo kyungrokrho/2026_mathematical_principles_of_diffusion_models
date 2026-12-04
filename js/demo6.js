@@ -70,7 +70,7 @@
   const fmt = (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
   const fmtS = (v, d) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
 
-  const TOP = 34, PH = 220, LEFT = 46, RIGHT = 16, LANE = 22, LTOP = TOP + PH + 50, H = LTOP + 3 * LANE + 34;
+  const TOP = 34, PH = 220, LEFT = 46, RIGHT = 16, LANE = 22, LTOP = TOP + PH + 66, H = LTOP + 3 * LANE + 34;
   const NAMES = [['ddim', 'DDIM'], ['deis', 'DEIS-3'], ['dpm', 'DPM-Solver-2']];
 
   function draw() {
