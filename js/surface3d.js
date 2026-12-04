@@ -20,7 +20,7 @@ export const T0_COLOR = '#3d4452', T1_COLOR = '#8a929c';
 const SURF_LIGHTEN = 0.45;   // the surface body is the ramp color mixed this much toward white
 
 const HEIGHT = 480;
-const LT = 1.7, LX = 1.1, LZ = 0.8, PMAX = 0.7;   // scene size of the t, x, p axes
+const LT = 1.7, LX = 1.1, LZ = 0.8, PMAX = 0.8;   // scene size of the t, x, p axes (tallest peak of p_data: 0.68)
 const LIFT = 0.006;                               // overlays sit slightly above the surface
 const TS = linspace(T_MIN, 1, 100);
 const XS = linspace(-4, 4, 201);
@@ -187,12 +187,13 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   const dx = off * 8 / LX, dt = off / LT;   // label offsets in data units
   for (const tv of [0, 0.5, 1]) label(String(tv), toScene(tv, 4 + dx, -0.03));
   for (const xv of [-4, -2, 0, 2, 4]) label(String(xv), toScene(1 + dt, xv, 0));
-  for (const pv of [0, 0.3, 0.6]) label(pv.toFixed(1), toScene(-1.5 * dt, 4, pv));
+  for (const pv of [0, 0.4, 0.8]) label(pv.toFixed(1), toScene(-1.5 * dt, 4, pv));
   label('t', toScene(0.5, 4 + 2.2 * dx, -0.03), title);
   label('x', toScene(1 + 2.6 * dt, 0, 0), title);
-  label('p<sub>t</sub>(x)', toScene(-4.5 * dt, 4, 0.35), title);
-  label('target p<sub>data</sub>', toScene(0.02, -4, 0.5), 'font-size: 13px; color: #555;');
-  label('prior ≈ N(0,1)', toScene(0.98, -4, 0.5), 'font-size: 13px; color: #555;');
+  label('p<sub>t</sub>(x)', toScene(-4.5 * dt, 4, 0.4), title);
+  // target label above the box: the peak at x = -1.8 (0.68) would cover it lower down
+  label('target p<sub>data</sub>', toScene(0.02, -4, 0.9), 'font-size: 13px; color: #555;');
+  label('prior ≈ N(0,1)', toScene(0.98, -4, 0.57), 'font-size: 13px; color: #555;');
   // Top view (+x points down the screen): t ticks along the bottom (x = +4 edge), x ticks on
   // the left (t = 0 edge), titles above (x = -4 edge), no p axis.
   const T = ['top'], tdx = 0.32, tdt = 0.035;

@@ -105,7 +105,7 @@
 
   <h2 id="setup">0. Setup</h2>
   <ul>
-    <li>Target: <d-math>p_{\text{data}}(x) = 0.6 \mathcal{N}(-1.8, 0.55^2)</d-math> <d-math>+\, 0.25 \mathcal{N}(0.3, 0.25^2)</d-math> <d-math>+\, 0.15 \mathcal{N}(2.2, 0.1^2)</d-math></li>
+    <li>Target: <d-math>p_{\text{data}}(x) = 0.6 \mathcal{N}(-1.8, 0.35^2)</d-math> <d-math>+\, 0.25 \mathcal{N}(0.3, 0.2^2)</d-math> <d-math>+\, 0.15 \mathcal{N}(2.2, 0.1^2)</d-math></li>
     <li>Prior: <d-math>\mathcal{N}(0, 1)</d-math>; the forward process ends at <d-math>p_1 \approx \mathcal{N}(0, 1)</d-math></li>
     <li>Noising: <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math>, <d-math>t \in [0, 1]</d-math>, with <d-math>\alpha_t^2 + \sigma_t^2 = 1</d-math></li>
     <li>Schedule (cosine, truncated so that <d-math>\alpha_1 = 0.08</d-math>): <d-math>\alpha_t = \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{u+s}{1+s}\big) \big/ \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{s}{1+s}\big)</d-math>, <d-math>u = t\, u_{\max}</d-math>, <d-math>s = 0.008</d-math>, <d-math>u_{\max} \approx 0.949</d-math></li>
@@ -164,9 +164,10 @@
   </figure>
 
   <h2 id="how-we-train">2. How we train</h2>
-  <p>Training corrupts each data point x<sub>0</sub> with random noise.</p>
+  <p>Training corrupts each data point x<sub>0</sub> with random noise, and a network learns to <b>predict x<sub>0</sub></b> back from the noisy x<sub>t</sub>.</p>
   <figure class="l-body">
     <div id="demo2-plot"></div>
+    <div id="demo2-pairs"></div>
     <div class="slider-row">
       <span class="lbl">x<sub>0</sub></span>
       <span class="end left">−3.5</span>
@@ -196,6 +197,8 @@
         <dt>Surface</dt><dd>p<sub>t</sub>(x) over time; data at t = 0 (solid curve), noise at t = 1 (dashed).</dd>
         <dt>Colored lines</dt><dd>4 noising runs from the same data point x<sub>0</sub>; fresh noise is added at every step.</dd>
         <dt>Dark area</dt><dd>where x<sub>t</sub> can land: N(α<sub>t</sub>x<sub>0</sub>, σ<sub>t</sub><sup>2</sup>), ±2σ<sub>t</sub>.</dd>
+        <dt>Lower panel</dt><dd>400 training pairs (x<sub>t</sub>, x<sub>0</sub>) at the current t, each with its own fixed noise; shade: mixture component. Colored dots: the 4 runs above.</dd>
+        <dt>Dark curve</dt><dd>E[x<sub>0</sub> | x<sub>t</sub>]: the best a network trained with squared error can do.</dd>
         <dt>Controls</dt><dd>x<sub>0</sub>: data point · t / Play: time (Play runs t = 0 → 1) · New noise: rerun · drag: rotate.</dd>
       </dl>
       <div class="details">
@@ -205,7 +208,7 @@
           <li>Paths: exact transitions
             <d-math block>x_t = \frac{\alpha_t}{\alpha_s}\, x_s + \sqrt{\sigma_t^2 - \left(\frac{\alpha_t}{\alpha_s}\right)^{2} \sigma_s^2}\; z, \qquad z \sim \mathcal{N}(0, 1),</d-math>
             on 500 steps uniform in log-SNR.</li>
-          <li>Training: a network <d-math>\hat{\varepsilon}_\theta(x_t, t)</d-math> minimizes <d-math>\mathbb{E}\,\lVert \hat{\varepsilon}_\theta(x_t, t) - \varepsilon \rVert^2</d-math> over <d-math>x_0 \sim p_{\text{data}}</d-math>, <d-math>t</d-math>, and <d-math>\varepsilon</d-math>. The minimizer gives <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math>, the exact denoiser used in section 1.</li>
+          <li>Training is regression of <d-math>x_0</d-math> from the noisy <d-math>x_t</d-math>, over <d-math>x_0 \sim p_{\text{data}}</d-math>, <d-math>t</d-math>, and <d-math>\varepsilon</d-math>. Predicting <d-math>\varepsilon</d-math> instead is equivalent, via <d-math>\hat{x}_0 = (x_t - \sigma_t \hat{\varepsilon})/\alpha_t</d-math>. The minimizer of <d-math>\mathbb{E}\,\lVert \hat{x}_0(x_t, t) - x_0 \rVert^2</d-math> is the conditional mean <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>, the <d-math>\hat{x}_0</d-math> used in sections 1 and 3.</li>
           <li>Training needs only one <d-math>x_t</d-math> per <d-math>(x_0, t)</d-math>, drawn straight from the dark area. The paths are only for illustration.</li>
         </ul>
       </div>
@@ -274,11 +277,11 @@
 
 <!-- Cache busting: bump ?v= on every release, in all four tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=15" charset="utf-8"></script>
-<script src="js/setup.js?v=15"></script>
-<script type="module" src="js/demo1.js?v=15"></script>
-<script type="module" src="js/demo2.js?v=15"></script>
-<script type="module" src="js/demo3.js?v=15"></script>
+<script src="js/core.js?v=16" charset="utf-8"></script>
+<script src="js/setup.js?v=16"></script>
+<script type="module" src="js/demo1.js?v=16"></script>
+<script type="module" src="js/demo2.js?v=16"></script>
+<script type="module" src="js/demo3.js?v=16"></script>
 
 </body>
 </html>

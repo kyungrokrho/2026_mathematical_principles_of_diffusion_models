@@ -43,7 +43,7 @@
 
     // Left: p_data (solid) and N(0,1) (dashed), in the 3D demos' t = 0 and t = 1 colors.
     const xs = linspace(-4, 4, 401);
-    const L = panel(40, [-4, 4], [0, 0.7], [-4, -2, 0, 2, 4], [0, 0.7], 'x');
+    const L = panel(40, [-4, 4], [0, 0.8], [-4, -2, 0, 2, 4], [0, 0.8], 'x');
     L.curve((x) => model.pdf(x, 0), xs, { stroke: '#3d4452', 'stroke-width': 2.5 });
     L.curve((x) => normPdf(x, 0, 1), xs, { stroke: '#8a929c', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
     add('text', { x: L.sx(2.45), y: L.sy(0.6), fill: '#3d4452' }, sub('p', 'data'));

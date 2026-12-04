@@ -68,13 +68,13 @@ const SCHEDULES = {
 
 // ---------------------------------------------------------------- data
 // The one data distribution used by every demo on this page:
-// p_0(x) = 0.6 N(-1.8, 0.55^2) + 0.25 N(0.3, 0.25^2) + 0.15 N(2.2, 0.1^2):
-// a wide heavy mode on the left, a medium one in the middle, a narrow light one on the right.
+// p_0(x) = 0.6 N(-1.8, 0.35^2) + 0.25 N(0.3, 0.2^2) + 0.15 N(2.2, 0.1^2):
+// a heavy mode on the left, a medium one in the middle, a narrow light one on the right.
 // Every demo uses the truncated cosine VP schedule (alpha_1 = 0.08), so p_1 is close to N(0, 1).
 const DATA = {
   weights: [0.6, 0.25, 0.15],
   means: [-1.8, 0.3, 2.2],
-  stds: [0.55, 0.25, 0.1],
+  stds: [0.35, 0.2, 0.1],
 };
 const DATA_COMPS = DATA.weights.map((w, k) => ({ w, mu: DATA.means[k], s: DATA.stds[k] }));
 

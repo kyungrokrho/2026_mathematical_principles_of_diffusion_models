@@ -33,6 +33,7 @@ function sample(x0, seed) {
 }
 
 let x0 = 2.2, seed = 1;
+const pairs = createPairsPanel($('demo2-pairs'));   // the 2D panel below the 3D plot
 const demo = createSurfaceDemo({
   container: $('demo2-plot'),
   controls: { slider: $('demo2-t'), tValue: $('demo2-tval'), play: $('demo2-play'), readout: $('demo2-readout'), x: $('demo2-x'), xValue: $('demo2-xval'), views: $('demo2-views') },
@@ -89,13 +90,100 @@ function onT(t) {
   let lo = 0, hi = N;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] <= t) lo = mid; else hi = mid - 1; }
   const m = t >= 1 ? N : lo, f = m < N ? (t - G[m]) / (G[m + 1] - G[m]) : 0;
-  runs.forEach((x, k) => {
+  const xts = runs.map((x, k) => {
+    const xt = m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N];
     paths[k].show(done[k][m]);
-    dots[k].set(0, t, m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N]);
+    dots[k].set(0, t, xt);
     dots[k].visible(m < N);
     ends[k].visible(m === N);
+    return xt;
   });
+  pairs.update(t, xts, x0);
   return `step ${m} / ${N}`;
+}
+
+// ---------------------------------------------------------------- 2D panel: training pairs
+// Scatter of fixed training pairs (x_t, x0) at the current t, with x_t = a_t x0 + sigma_t eps
+// and (x0, eps) fixed per pair, so the cloud moves smoothly with t. Dark curve: the exact
+// regression E[x0 | x_t] (model.denoise). Colored dots: the 4 runs above at (x_t, x0).
+// Plain SVG; the per-frame work is 400 cx updates and one 321-point path.
+function createPairsPanel(el) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const XR = [-4, 4], YR = [-3.5, 3.5];
+  const PH = 240, TOP = 30, LEFT = 44, H = TOP + PH + 40;   // plot height, margins
+  const PW = PH * (XR[1] - XR[0]) / (YR[1] - YR[0]);           // equal scaling in x and y
+  const COMP = ['#6b84a3', '#a08c74', '#8f8f8f'];              // mixture components (muted)
+  const NP = 400;
+
+  // Training pairs: x0 stratified over the mixture (counts proportional to w_k), z and eps
+  // from fixed seeds.
+  const P0 = [], PE = [], PK = [];
+  {
+    const gz = gaussRng(101), ge = gaussRng(202);
+    let n = 0;
+    model.c.forEach((c, k) => {
+      const nk = k === model.c.length - 1 ? NP - n : Math.round(c.w * NP);
+      for (let i = 0; i < nk; i++) { P0.push(c.mu + c.s * gz()); PE.push(ge()); PK.push(k); }
+      n += nk;
+    });
+  }
+  const CX = linspace(XR[0], XR[1], 321);
+
+  const svg = document.createElementNS(NS, 'svg');
+  svg.style.cssText = 'display: block; font: 12px sans-serif; margin-top: 8px;';
+  svg.setAttribute('height', H);
+  el.appendChild(svg);
+  const add = (parent, tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.innerHTML = text;
+    parent.appendChild(e);
+    return e;
+  };
+  const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="9">${b}</tspan>`;
+
+  let ox = 0;   // left edge of the plot box, set from the column width (box is centered)
+  const sx = (x) => ox + (x - XR[0]) / (XR[1] - XR[0]) * PW;
+  const sy = (y) => TOP + PH - (y - YR[0]) / (YR[1] - YR[0]) * PH;
+
+  let pts = [], curve, level, runDots = [], curveLbl, last = null;
+  function build() {
+    const W = el.clientWidth;
+    ox = Math.max(LEFT, Math.round((W - PW) / 2));
+    svg.setAttribute('width', W);
+    svg.replaceChildren();
+    const clipId = 'demo2-pairs-clip';
+    add(add(svg, 'clipPath', { id: clipId }), 'rect', { x: sx(XR[0]), y: sy(YR[1]), width: PW, height: PH });
+    add(svg, 'text', { x: sx(XR[0]), y: 14, fill: '#444', 'font-size': 13 }, 'Training pairs at time t');
+    add(svg, 'rect', { x: sx(XR[0]), y: sy(YR[1]), width: PW, height: PH, fill: 'none', stroke: '#ccc' });
+    for (const v of [-4, -2, 0, 2, 4]) add(svg, 'text', { x: sx(v), y: sy(YR[0]) + 15, 'text-anchor': 'middle', fill: '#777' }, String(v));
+    for (const v of [-2, 0, 2]) add(svg, 'text', { x: sx(XR[0]) - 6, y: sy(v) + 4, 'text-anchor': 'end', fill: '#777' }, String(v));
+    add(svg, 'text', { x: sx(XR[1]), y: sy(YR[0]) + 32, 'text-anchor': 'end', fill: '#444', 'font-style': 'italic', 'font-size': 13 }, sub('x', 't'));
+    add(svg, 'text', { x: sx(XR[0]) - 26, y: sy(YR[1]) + 10, 'text-anchor': 'end', fill: '#444', 'font-style': 'italic', 'font-size': 13 }, sub('x', '0'));
+    const g = add(svg, 'g', { 'clip-path': `url(#${clipId})` });
+    pts = P0.map((y, i) => add(g, 'circle', { cy: sy(y).toFixed(1), r: 2.2, fill: COMP[PK[i]], 'fill-opacity': 0.35 }));
+    level = add(g, 'line', { x1: sx(XR[0]), x2: sx(XR[1]), stroke: '#bbb', 'stroke-dasharray': '3 3' });
+    curve = add(g, 'path', { fill: 'none', stroke: DARK, 'stroke-width': 2 });
+    runDots = COLORS.map((c) => add(g, 'circle', { r: 4.5, fill: c, stroke: '#fff', 'stroke-width': 1.2 }));
+    curveLbl = add(svg, 'text', { x: sx(XR[1]) + 6, fill: DARK }, `E[${sub('x', '0')} | ${sub('x', 't')}]`);
+    if (last) update(...last);
+  }
+
+  function update(t, xts, xd) {
+    last = [t, xts, xd];
+    const a = model.sch.alpha(t), s = model.sch.sigma(t);
+    for (let i = 0; i < NP; i++) pts[i].setAttribute('cx', sx(a * P0[i] + s * PE[i]).toFixed(1));
+    const ys = CX.map((x) => model.denoise(x, t).x0);
+    curve.setAttribute('d', CX.map((x, i) => (i ? 'L' : 'M') + sx(x).toFixed(1) + ',' + sy(ys[i]).toFixed(1)).join(''));
+    curveLbl.setAttribute('y', (sy(ys[ys.length - 1]) + 4).toFixed(1));
+    level.setAttribute('y1', sy(xd)); level.setAttribute('y2', sy(xd));
+    runDots.forEach((d, k) => { d.setAttribute('cx', sx(xts[k]).toFixed(1)); d.setAttribute('cy', sy(xd).toFixed(1)); });
+  }
+
+  let lastW = 0;
+  new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; build(); } }).observe(el);
+  build();
+  return { update };
 }
 
 $('demo2-noise').addEventListener('click', () => setStart(x0, seed + 1));
