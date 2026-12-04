@@ -54,7 +54,7 @@ let x1 = 0.5, seed = 1;
 const demo = createSurfaceDemo({
   container: $('demo3-plot'),
   controls: { slider: $('demo3-t'), tValue: $('demo3-tval'), play: $('demo3-play'), readout: $('demo3-readout'), x: $('demo3-x'), xValue: $('demo3-xval'), views: $('demo3-views') },
-  play: { from: 1, to: T_MIN, duration: 8000 },   // slower than section 1: watch the predictions
+  play: { from: 1, to: T_MIN, duration: 12000 },   // slower than section 1: watch the predictions
   onT,
   onX: (v) => setStart(v, seed + 1),
 });

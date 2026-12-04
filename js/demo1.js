@@ -40,7 +40,7 @@ let x1 = 0.5, seed = 1;
 const demo = createSurfaceDemo({
   container: $('demo1-plot'),
   controls: { slider: $('demo1-t'), tValue: $('demo1-tval'), play: $('demo1-play'), readout: $('demo1-readout'), x: $('demo1-x'), xValue: $('demo1-xval'), views: $('demo1-views') },
-  play: { from: 1, to: T_MIN, duration: 5000 },   // generation: noise -> data
+  play: { from: 1, to: T_MIN, duration: 8000 },   // generation: noise -> data
   onT,
   onX: (v) => setStart(v, seed + 1),   // every move of x1 is a fresh set of runs
 });
