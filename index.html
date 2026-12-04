@@ -210,6 +210,51 @@
     </figcaption>
   </figure>
   <h2 id="how-we-sample">3. How we sample</h2>
+  <p>At every step the model <b>predicts the clean data</b> x&#770;<sub>0</sub>, then moves a little toward it and adds fresh noise.</p>
+  <figure class="l-body">
+    <div id="demo3-plot"></div>
+    <div class="slider-row">
+      <span class="lbl">x<sub>1</sub></span>
+      <span class="end left">−3.5</span>
+      <input id="demo3-x" type="range" min="-3.5" max="3.5" step="0.01" value="0.5" aria-label="x1 (start point)">
+      <span class="end">3.5</span>
+      <span id="demo3-xval" class="val"></span>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">t</span>
+      <span class="end left">data (t = 0)</span>
+      <input id="demo3-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="1" aria-label="t">
+      <span class="end">noise (t = 1)</span>
+      <span id="demo3-tval" class="val"></span>
+    </div>
+    <div class="demo-controls">
+      <button id="demo3-play">Play</button>
+      <button id="demo3-noise">New noise</button>
+      <span id="demo3-readout" class="demo-readout"></span>
+      <span id="demo3-views" class="views" role="group" aria-label="camera view">
+        <button data-view="top">Top</button>
+        <button data-view="oblique">Oblique</button>
+      </span>
+    </div>
+    <figcaption>
+      <dl class="key">
+        <dt>Colored lines</dt><dd>4 DDPM runs from x<sub>1</sub>, as in section 1.</dd>
+        <dt>Faded dots</dt><dd>each run's current prediction x&#770;<sub>0</sub> = E[x<sub>0</sub> | x<sub>t</sub>], at t = 0; dashed: from the run to its prediction.</dd>
+        <dt>Orange curve</dt><dd>p(x<sub>0</sub> | x<sub>t</sub>) for the orange run: where its data point may be. x&#770;<sub>0</sub> is its mean.</dd>
+        <dt>Controls</dt><dd>x<sub>1</sub>: start point · t / Play: time (Play runs t = 1 → 0) · New noise: rerun · drag: rotate.</dd>
+      </dl>
+      <div class="details">
+        <span class="details-head">Details</span>
+        <ul>
+          <li>The network from section 2 predicts the noise; the clean-data prediction follows from <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>:
+            <d-math block>\hat{x}_0 = \frac{x_t - \sigma_t\, \hat{\varepsilon}_\theta(x_t, t)}{\alpha_t}.</d-math></li>
+          <li>One step <d-math>t \to s</d-math> mixes three terms (section 1): <d-math>x_s = a\, \hat{x}_0 + b\, x_t + c\, z</d-math>. With 500 steps, <d-math>a \approx 0.002\text{–}0.03</d-math> and <d-math>b \approx 0.97\text{–}0.98</d-math>: each step moves only a few percent toward <d-math>\hat{x}_0</d-math>.</li>
+          <li>Early on, <d-math>p(x_0 \mid x_t)</d-math> is spread over several modes and <d-math>\hat{x}_0</d-math>, its mean, can fall between them, where <d-math>p_{\text{data}}</d-math> is low. As <d-math>t \to 0</d-math> the posterior narrows to one mode and the prediction becomes sharp.</li>
+          <li>Posterior of the mixture: weights <d-math>r_k = P(k \mid x_t)</d-math>, means <d-math>\mu_k + \alpha_t \tau_k^2 (x_t - \alpha_t \mu_k)/v_k</d-math>, variances <d-math>\tau_k^2 \sigma_t^2 / v_k</d-math>, with <d-math>v_k = \alpha_t^2 \tau_k^2 + \sigma_t^2</d-math>. When it is too sharp to fit, the curve is scaled down.</li>
+        </ul>
+      </div>
+    </figcaption>
+  </figure>
   <h2 id="fewer-steps">4. What if we take fewer steps?</h2>
   <h2 id="sampling-ode">5. Sampling is solving an ODE</h2>
   <h2 id="one-step-three-ways">6. One step, three ways</h2>
@@ -226,10 +271,11 @@
 
 <!-- Cache busting: bump ?v= on every release, in all four tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=10" charset="utf-8"></script>
-<script src="js/setup.js?v=10"></script>
-<script type="module" src="js/demo1.js?v=10"></script>
-<script type="module" src="js/demo2.js?v=10"></script>
+<script src="js/core.js?v=11" charset="utf-8"></script>
+<script src="js/setup.js?v=11"></script>
+<script type="module" src="js/demo1.js?v=11"></script>
+<script type="module" src="js/demo2.js?v=11"></script>
+<script type="module" src="js/demo3.js?v=11"></script>
 
 </body>
 </html>

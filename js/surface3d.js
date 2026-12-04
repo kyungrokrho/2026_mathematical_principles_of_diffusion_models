@@ -210,13 +210,14 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   });
   const onTop = (o, order = 2) => { o.renderOrder = order; o.visible = false; scene.add(o); return o; };
 
-  // One polyline on the surface: set(xs, ts).
+  // One polyline on the surface: set(xs, ts). With heights zs, set(xs, ts, zs) draws it at
+  // those p values instead (off the surface, e.g. a curve standing in the t = 0 plane).
   function addLine(color, width, opacity = 1, { dashed = false, order = 2, lift = LIFT } = {}) {
     const line = onTop(new Line2(new LineGeometry(), lineMat(color, width, opacity, dashed)), order);
     return {
-      set(xs, ts) {
+      set(xs, ts, zs) {
         const flat = [];
-        ts.forEach((t, i) => flat.push(...onSurf(t, xs[i], lift)));
+        ts.forEach((t, i) => flat.push(...(zs ? toScene(t, clampX(xs[i]), zs[i] + lift) : onSurf(t, xs[i], lift))));
         line.geometry.setPositions(flat);
         if (dashed) line.computeLineDistances();
         line.visible = true;
