@@ -1,11 +1,223 @@
-# Sampling a Diffusion Model Is Solving an ODE
+# Fast Sampling of Diffusion Models
 
-Interactive visualization of training-free fast samplers for diffusion models
-(probability flow ODE, DDIM, DEIS, DPM-Solver) on a 1D Gaussian mixture where every quantity is exact.
+**Sampling as solving an ODE: from DDPM to DDIM, DEIS, and DPM-Solver.**
 
-- **Website:** https://kyungrokrho.github.io/2026_mathematical_principles_of_diffusion_models/
-- **Course:** Mathematical Principles of Diffusion Models (Special Topics in System Software), Fall 2026
+**Live site:** https://kyungrokrho.github.io/2026_mathematical_principles_of_diffusion_models/
 
-*Work in progress.* Full documentation (mathematical background, usage, implementation notes, observations, references) will be added here.
+This is an interactive, Distill-style web page for the final project of *Mathematical Principles of Diffusion Models* (Fall 2026). It covers the training-free fast samplers of diffusion models (Lecture 7). The page builds up from DDPM (training, ancestral sampling, what happens with few steps) to the probability-flow ODE. It then compares three ODE solvers, DDIM, DEIS and DPM-Solver-2, at equal numbers of model calls. All demos use a one-dimensional Gaussian mixture, where the "trained network" is the exact denoiser. Every error on the page therefore comes from the sampler alone, and it can be measured against the exact ODE solution.
 
-Page layout: [Distill template](https://github.com/distillpub/template) (Apache-2.0).
+---
+
+## 1. Setup
+
+| | |
+|---|---|
+| Target | $p_{\text{data}}(x) = 0.6\,\mathcal{N}(-1.8,\,0.35^2) + 0.25\,\mathcal{N}(0.3,\,0.2^2) + 0.15\,\mathcal{N}(2.2,\,0.1^2)$ |
+| Forward process | $x_t = \alpha_t x_0 + \sigma_t \varepsilon$, $\varepsilon \sim \mathcal{N}(0,1)$, $t \in [0,1]$, $\alpha_t^2 + \sigma_t^2 = 1$ (VP) |
+| Schedule | truncated cosine, $\alpha_1 = 0.08$ (below) |
+| Prior / start | $p_1$, the exact marginal at $t=1$ (close to $\mathcal{N}(0,1)$) |
+| End time | $T_{\min} = 10^{-3}$ (samplers stop just above 0) |
+| Step grid | uniform in log-SNR $\lambda = \log(\alpha_t/\sigma_t)$ |
+
+The target has three modes: a heavy wide one on the left, a medium one in the middle and a light, narrow one on the right.
+
+**Truncated cosine schedule.** This is the cosine schedule of Nichol & Dhariwal with $s = 0.008$. Time is rescaled inside the cosine so that it ends at $\alpha_1 = 0.08$ instead of 0:
+
+$$\alpha_t = \frac{f(t\,u_{\max})}{f(0)},\qquad f(u) = \cos\!\Big(\frac{\pi}{2}\cdot\frac{u+s}{1+s}\Big),\qquad u_{\max} \approx 0.9486,\qquad \sigma_t = \sqrt{1-\alpha_t^2}.$$
+
+The schedule is truncated so that **$x_1$ matters**. With $\alpha_1 = 0$, $x_1$ carries no information about $x_0$, so $\hat{x}_0(x_1, 1) = \mathbb{E}[x_0]$ for every start. In addition, $\lambda_1 = -\infty$, so a log-SNR grid cannot start at $t = 1$, and $\beta(t)$ blows up at $t=1$. With $\alpha_1 = 0.08$, $\lambda$ runs over the finite range $[-2.52,\ 5.08]$ from $t=1$ to $T_{\min}$, and $p_1$ is still close to $\mathcal{N}(0,1)$. All samplers start from the exact $p_1$ rather than from $\mathcal{N}(0,1)$, so there is no prior mismatch.
+
+**Why an exact model.** Under a Gaussian forward kernel, every marginal of a Gaussian mixture is again a Gaussian mixture:
+
+$$p_t(x) = \sum_k w_k\,\mathcal{N}\big(x;\ \alpha_t\mu_k,\ v_k\big),\qquad v_k = \alpha_t^2\tau_k^2 + \sigma_t^2 .$$
+
+So the pdf, cdf and quantile of $p_t$, the posterior $p(x_0\mid x_t)$, the denoiser $\hat{x}_0 = \mathbb{E}[x_0\mid x_t]$, the noise prediction $\hat\varepsilon$ and the score are all closed form (`js/core.js`). With responsibilities $r_k = P(k\mid x_t)$:
+
+$$\hat{x}_0 = \sum_k r_k\Big(\mu_k + \frac{\alpha_t\tau_k^2}{v_k}(x_t-\alpha_t\mu_k)\Big),\qquad \hat\varepsilon = \sum_k r_k\,\frac{\sigma_t}{v_k}(x_t-\alpha_t\mu_k),\qquad \nabla\log p_t = -\hat\varepsilon/\sigma_t .$$
+
+These are the optimal (MSE) predictions, which is exactly what a perfectly trained network would output. **There is no network error, so every error shown comes from the solver.**
+
+**Step grid.** `logSnrGrid(n)` returns $n+1$ times from $t=1$ to $T_{\min}$, uniform in $\lambda$, and inverts $\lambda(t)$ by bisection. All samplers (DDPM, DDIM, DEIS, DPM-Solver-2) use it.
+
+---
+
+## 2. Section-by-section guide
+
+All 3D demos (sections 1–5) draw the surface $p_t(x)$ over $(t, x)$, with the data at $t=0$ (solid curve) and the noise at $t=1$ (dashed). They share the following controls: an $x$ slider, a $t$ slider, **Play**, and **Top / Front / Oblique** camera presets. You can drag to rotate and double-click to reset the view.
+
+| # | Section | What it shows | Controls | Concept |
+|---|---|---|---|---|
+| 0 | Setup | Static plots: $p_{\text{data}}$ with $\mathcal{N}(0,1)$, and $\alpha_t$, $\sigma_t$. | none | The exact target and the schedule. |
+| 1 | What is a diffusion model? | 4 DDPM runs (500 steps) from one $x_1$; fresh noise at every step, so they end at different data points. | $x_1$, $t$/Play, New noise | Generation is gradual denoising from noise. |
+| 2 | How we train | 4 forward noising runs from one $x_0$, the $\pm2\sigma_t$ band of $q(x_t\mid x_0)$, and a lower panel of 400 training pairs $(x_t, x_0)$ with the curve $\mathbb{E}[x_0\mid x_t]$. | $x_0$, $t$/Play, New noise | Training is regression; the MSE optimum is the conditional mean. |
+| 3 | How we sample | One DDPM run, with the posterior $p(x_0\mid x_t)$ standing at $t=0$ and its mean $\hat{x}_0$. | $x_1$, $t$/Play, New noise | Each step moves a little toward $\hat{x}_0$, which early on lies *between* modes. |
+| 4 | What if we take fewer steps? | DDPM with $N \in \{1,2,3,5,10,20,50,500\}$ steps: 4 runs on the surface, and a histogram of 4000 endpoints with $W_1$. | $x_1$, $N$, $t$/Play, New noise | With few steps, samples collapse onto the averages $\hat{x}_0$ and miss the modes. |
+| 5 | Sampling is solving an ODE | Exact probability-flow paths (quantile lines), the exact path from $x_1$, and DDIM with $N$ steps; optional DDPM runs. | $x_1$, $N$, $t$/Play, Show DDPM | Without noise, sampling is a deterministic ODE; in 1D its solution keeps quantiles. |
+| 6 | One step, three ways | One step $[\lambda_t,\lambda_s]$: the exact $\hat\varepsilon$ along the exact path, and how DDIM (constant), DEIS-3 (extrapolated parabola) and DPM-Solver-2 (midpoint value) approximate it. A lower panel shows where each lands. | $x_1$, $N$, step $k$, click legend to shade a solver's gap | The solvers differ only in how they approximate $\hat\varepsilon$ inside the exponential integral. |
+| 7 | Speed vs accuracy | Log-log error vs NFE for DDIM, DEIS-2, DEIS-3, DPM-Solver-2 (2000 starts), plus endpoint histograms with $W_1$ at a chosen NFE. | NFE slider, or click the chart | Compare at equal NFE; DEIS wins here, and DPM-Solver-2 overshoots with few steps. |
+
+---
+
+## 3. Mathematics
+
+**Forward process and DDPM step.** $q(x_t\mid x_0) = \mathcal{N}(\alpha_t x_0, \sigma_t^2)$. For $s<t$ let $\alpha_{t|s} = \alpha_t/\alpha_s$ and $\sigma_{t|s}^2 = \sigma_t^2 - \alpha_{t|s}^2\sigma_s^2$. Then $q(x_t\mid x_s) = \mathcal{N}(\alpha_{t|s}x_s, \sigma_{t|s}^2)$. The DDPM (ancestral) step replaces $x_0$ in the Gaussian posterior $q(x_s\mid x_t, x_0)$ by $\hat{x}_0$:
+
+$$x_s = \frac{\alpha_s\sigma_{t|s}^2}{\sigma_t^2}\,\hat{x}_0 + \frac{\alpha_{t|s}\sigma_s^2}{\sigma_t^2}\,x_t + \sqrt{\frac{\sigma_{t|s}^2\sigma_s^2}{\sigma_t^2}}\,z,\qquad z\sim\mathcal{N}(0,1).$$
+
+**Prediction targets.** Since $x_t = \alpha_t x_0 + \sigma_t\varepsilon$, predicting $\varepsilon$ is equivalent to predicting $x_0$: $\hat{x}_0 = (x_t - \sigma_t\hat\varepsilon)/\alpha_t$. The minimizer of $\mathbb{E}\,\lVert\hat{x}_0(x_t,t) - x_0\rVert^2$ over all functions of $x_t$ is the conditional mean $\mathbb{E}[x_0\mid x_t]$. Likewise, the minimizer for $\varepsilon$ is $\mathbb{E}[\varepsilon\mid x_t] = -\sigma_t\nabla\log p_t(x_t)$.
+
+**Probability-flow ODE.** Differentiate $x_t = \alpha_t x_0 + \sigma_t\varepsilon$ in $t$ and replace $(x_0,\varepsilon)$ by their conditional means:
+
+$$\frac{dx}{dt} = \alpha_t'\,\hat{x}_0(x,t) + \sigma_t'\,\hat\varepsilon(x,t),$$
+
+which equals the usual form $f(t)x - \tfrac12 g(t)^2\nabla\log p_t(x)$. Its solutions have the same marginals $p_t$ as the SDE. **In 1D** the flow map is monotone (paths cannot cross), so it preserves quantiles. With $F_t$ the cdf of $p_t$, the exact solution is
+
+$$x_t = F_t^{-1}\big(F_1(x_1)\big).$$
+
+The page computes every exact path this way (`exactOde` in `js/solvers.js`).
+
+**Exponential-integrator form.** Let $\lambda = \log(\alpha/\sigma)$, which decreases in $t$, and use $\hat{x}_0 = (x-\sigma\hat\varepsilon)/\alpha$. Then the ODE becomes $\frac{d}{d\lambda}\big(\frac{x}{\alpha}\big) = -e^{-\lambda}\hat\varepsilon(x,\lambda)$. So a step $t\to s$, with $h = \lambda_s - \lambda_t > 0$, is exactly
+
+$$x_s = \frac{\alpha_s}{\alpha_t}\,x_t - \alpha_s\int_{\lambda_t}^{\lambda_s} e^{-\lambda}\,\hat\varepsilon(x_\lambda,\lambda)\,d\lambda .$$
+
+The linear part is solved exactly. The samplers differ only in how they approximate $\hat\varepsilon$ inside the integral.
+
+**DDIM** ($\eta = 0$, order 1, 1 NFE per step). It holds $\hat\varepsilon$ constant at $(x_t,t)$:
+
+$$x_s = \frac{\alpha_s}{\alpha_t}x_t - \sigma_s(e^h-1)\,\hat\varepsilon(x_t,t) = \alpha_s\hat{x}_0 + \sigma_s\hat\varepsilon .$$
+
+**DEIS-$q$** (tAB-DEIS style, multistep, 1 NFE per step). It fits the Lagrange polynomial through the last $q$ values $\hat\varepsilon_i$ at $\lambda_i\le\lambda_t$ and integrates it exactly. With $\tau = \lambda - \lambda_t$ and Lagrange basis $L_i(\tau)$:
+
+$$x_s = \frac{\alpha_s}{\alpha_t}x_t - \alpha_s e^{-\lambda_t}\sum_i w_i\,\hat\varepsilon_i,\qquad w_i = \int_0^h e^{-\tau}L_i(\tau)\,d\tau = \sum_j c_{ij}\,h^{j+1}\psi_j(h),\qquad \psi_j(h) = \int_0^1 e^{-hv}v^j\,dv,$$
+
+Here $c_{ij}$ are the monomial coefficients of $L_i$. $\psi_j$ is evaluated in closed form, by a power series for $h<1$ and otherwise by the recursion $\psi_j = (j\psi_{j-1} - e^{-h})/h$. Step $n$ uses $\min(q, n+1)$ points (warm start), so step 1 is DDIM. Unlike the original, which fits in $t$, this DEIS fits in $\lambda$. In $\lambda$, order 1 is exactly DDIM.
+
+**DPM-Solver-2** (Lu et al., $r=\tfrac12$, order 2, 2 NFE per step). It uses the midpoint in $\lambda$, $\lambda_m = \lambda_t + h/2$:
+
+$$u = \frac{\alpha_m}{\alpha_t}x_t - \sigma_m(e^{h/2}-1)\,\hat\varepsilon(x_t,t),\qquad x_s = \frac{\alpha_s}{\alpha_t}x_t - \sigma_s(e^h-1)\,\hat\varepsilon(u,m).$$
+
+**NFE accounting.** Samplers are compared at equal numbers of denoiser calls, not equal steps. DDIM and DEIS take NFE steps. DPM-Solver-2 takes $\lfloor\text{NFE}/2\rfloor$ steps, plus one final DDIM step if NFE is odd. That single first-order step adds only $O(h^2)$ local error, so the global order is unchanged. All grids are uniform in $\lambda$.
+
+**Metrics** (section 7). The starts are the 2000 quantiles $x_1^{(i)} = F_1^{-1}\big((i+\tfrac12)/2000\big)$ of the exact $p_1$, and they are the same for every solver and NFE. The exact endpoint is $x_0^{(i)} = F_0^{-1}(F_1(x_1^{(i)}))$, evaluated at $T_{\min}$.
+
+- *Per-trajectory error:* $\frac{1}{2000}\sum_i |x_0^{\text{solver},(i)} - x_0^{(i)}|$.
+- *Distribution error:* $W_1 = \int|F_n(x) - F(x)|\,dx$, where $F_n$ is the empirical cdf of the endpoints and $F$ the **exact** cdf of $p_{\text{data}}$. It is computed with the trapezoid rule ($dx\le 0.002$) over $[-6,6]$, widened to cover every sample.
+
+  Because the starts are exact quantiles of $p_1$, the exact ODE has $W_1\approx 6\times10^{-4}$, which is only the quantization of 2000 points. Any larger $W_1$ is the solver's error. Section 4 (DDPM) uses the same $W_1$, with 4000 random starts drawn from $p_1$ by inverse cdf.
+
+---
+
+## 4. Verification
+
+All numbers below were recomputed in node directly from `js/core.js` and `js/solvers.js`, the same code the page runs. To reproduce them, run:
+
+```sh
+node scripts/verify.js     # Node 16+, no dependencies; runs in about a second
+```
+
+**Sanity checks** (output of the script):
+
+| Check | Result |
+|---|---|
+| Denoiser identity $\max\lvert\alpha\hat{x}_0 + \sigma\hat\varepsilon - x\rvert$ | $8.9\times10^{-16}$ |
+| Exact ODE (quantile map) vs RK4 on $dx/dt$ (4000 steps, 8 starts), max diff at $T_{\min}$ | $1.2\times10^{-6}$ |
+| DEIS closed-form weights vs Simpson quadrature of $\int_0^h e^{-\tau}L_i\,d\tau$ (orders 1–3, $h$ up to 4) | $9.0\times10^{-14}$ |
+| Batched endpoint solvers (used in section 7) vs per-path solvers | $0$ (identical) |
+| $W_1$ of the exact-ODE endpoints vs $p_{\text{data}}$ | $6.1\times10^{-4}$ (≈ 0) |
+
+The RK4 gap of about $10^{-6}$ is at the level of the `erf` approximation used in the cdf ($|\text{err}| < 1.5\times10^{-7}$).
+
+**Mean endpoint error vs the exact ODE** (2000 exact $p_1$ quantile starts):
+
+| NFE | DDIM | DEIS-2 | DEIS-3 | DPM-Solver-2 |
+|---:|---:|---:|---:|---:|
+| 3 | 5.41e-1 | **3.62e-1** | 3.70e-1 | 1.44e+0 |
+| 4 | 4.12e-1 | 2.25e-1 | **2.13e-1** | 2.51e+0 |
+| 5 | 3.56e-1 | 1.82e-1 | **1.61e-1** | 4.84e-1 |
+| 6 | 2.96e-1 | 1.28e-1 | **9.27e-2** | 5.28e-1 |
+| 8 | 2.22e-1 | 8.21e-2 | **4.89e-2** | 2.95e-1 |
+| 10 | 1.76e-1 | 5.35e-2 | **2.45e-2** | 1.94e-1 |
+| 15 | 1.18e-1 | 2.70e-2 | **9.60e-3** | 6.52e-2 |
+| 20 | 8.84e-2 | 1.63e-2 | **5.15e-3** | 3.38e-2 |
+| 30 | 5.88e-2 | 7.77e-3 | **2.11e-3** | 1.53e-2 |
+| 50 | 3.51e-2 | 3.04e-3 | **4.71e-4** | 5.31e-3 |
+| 100 | 1.75e-2 | 5.82e-4 | **7.19e-5** | 1.49e-3 |
+
+$W_1$ to $p_{\text{data}}$ closely tracks this table down to about 20 NFE. In 1D, $W_1$ between two samples is the mean gap between sorted points, and these solvers preserve the ordering. Below that, $W_1$ levels off at the $6\times10^{-4}$ quantization floor; for example, DEIS-3 at 100 NFE has $W_1 = 6.2\times10^{-4}$. The script prints the full $W_1$ table.
+
+**Measured order** $p = -\log(e_2/e_1)/\log(n_2/n_1)$:
+
+| Solver | Theory | 20 → 50 NFE | 50 → 100 NFE |
+|---|---:|---:|---:|
+| DDIM | 1 | 1.01 | 1.00 |
+| DEIS-2 | 2 | 1.84 | 2.38 |
+| DEIS-3 | 3 | 2.61 | 2.71 |
+| DPM-Solver-2 | 2 | 2.02 | 1.83 |
+
+---
+
+## 5. Findings
+
+- **DDIM is cleanly first order.** Its error halves when NFE doubles, across the whole range.
+- **DEIS is the most accurate at equal NFE here, at every NFE tested.** DEIS-3 is best from 4 NFE on, and DEIS-2 is (barely) best at 3. Reusing past $\hat\varepsilon$ values costs no extra calls, so each call is used for a full step. At 100 NFE, DEIS-3 is about 240× more accurate than DDIM and about 20× more accurate than DPM-Solver-2.
+- **DEIS-3 does not reach order 3** (about 2.7 measured). Its first two steps are lower order (warm start), and that error is not reduced by the later steps. Over a short NFE window the measured DEIS-2 order also drifts around 2.
+- **DPM-Solver-2 blows up with few steps in ε-form.** At NFE ≤ 6 it has only 1–3 steps, each with $h\approx 2.5$–$4$ in $\lambda$. The weight $e^{-\lambda}$ is concentrated near $\lambda_t$, yet the method applies the midpoint's $\hat\varepsilon$ over the whole step. That midpoint value comes from an inaccurate half step, so the solver overshoots. Its error is then *worse than DDIM* and not even monotone (1.44 at NFE 3, 2.51 at NFE 4). It overtakes DDIM only from about 15 NFE and shows order 2 from about 10–20 NFE onward.
+- **DPM-Solver++ is out of scope.** It uses the data-prediction ($\hat{x}_0$) form, which is known to address this large-step instability, but the page does not implement or evaluate it.
+- **Few-step DDPM collapses toward averages** (section 4). With one step every sample lands at $\hat{x}_0(x_1,1)$. For 95% of the starts this lies between $-1.0$ and $-0.3$, which is between the modes. The deterministic ODE solvers do not have this failure, but DDIM with few steps can still land in the wrong mode, so its per-start error need not fall monotonically.
+- **Caveat.** These results come from a single 1D mixture with an exact denoiser and one schedule and grid. They isolate the solver's discretization error, but they do not include network error or high-dimensional effects. The ranking between solvers may differ in practice.
+
+---
+
+## 6. Code structure
+
+```
+index.html          the page: Distill template, CSS, sections 0–7, script tags (?v=N)
+js/core.js          exact model: erf/normal cdf, schedules (truncated cosine), DATA, class GMMDiffusion
+                    (pdf, cdf, quantile, denoise -> x0hat / epshat / score / responsibilities,
+                    PF-ODE velocity), logSnrGrid, RK4 / reference flow, seeded RNGs
+js/solvers.js       exactOde (quantile map), DDPM step + batched endpoints, DDIM, DPM-Solver-2,
+                    DEIS (closed-form weights via psi_j), batched endpoint versions, W1 to p_data
+js/surface3d.js     shared Three.js scaffold for the 3D p_t(x) surface demos (on-demand rendering,
+                    sliders, Play, camera presets, line/dot/segment helpers)
+js/setup.js         section 0: SVG of p_data, N(0,1), alpha_t and sigma_t
+js/demo1.js         section 1: DDPM runs from one x1
+js/demo2.js         section 2: forward noising runs, training pairs and E[x0 | x_t]
+js/demo3.js         section 3: one DDPM run with the posterior p(x0 | x_t) and its mean
+js/demo4.js         section 4: few-step DDPM, endpoint histogram and W1
+js/demo5.js         section 5: exact PF-ODE flow lines vs DDIM (and optional DDPM runs)
+js/demo6.js         section 6: epshat over one step, DDIM / DEIS-3 / DPM-Solver-2 (SVG)
+js/demo7.js         section 7: error vs NFE chart and endpoint histograms with W1 (SVG)
+scripts/verify.js   node script: sanity checks, error-vs-NFE table, measured orders
+```
+
+`core.js` and `solvers.js` are classic scripts that define globals in the browser, and both export through a `module.exports` guard in node. Demos 1–5 are ES modules, because they use Three.js r0.169 through the import map in `index.html`. Demos 6–7 and `setup.js` are plain SVG and need no libraries. The page loads Distill and Three.js from CDNs.
+
+---
+
+## 7. Running locally
+
+The page uses ES modules and an import map, which browsers do not load from `file://`. Serve the folder over HTTP with any static server, for example:
+
+```sh
+python -m http.server 8000
+# then open http://localhost:8000/
+```
+
+An internet connection is needed for the Distill template and Three.js CDNs.
+
+**Cache busting.** Every script tag in `index.html` carries a version query, e.g. `js/core.js?v=20`. Each 3D demo module imports `surface3d.js` with its own query string (`'./surface3d.js' + new URL(import.meta.url).search`), so a release never mixes new and cached files. On each release, bump `?v=N` on **all** script tags together.
+
+---
+
+## 8. References
+
+- C.-H. Lai, Y. Song, D. Kim, Y. Mitsufuji, S. Ermon. *The Principles of Diffusion Models.* 2025. arXiv:2510.21890. (Course text; this page follows Ch. 9.)
+- J. Ho, A. Jain, P. Abbeel. *Denoising Diffusion Probabilistic Models.* NeurIPS 2020. arXiv:2006.11239.
+- J. Song, C. Meng, S. Ermon. *Denoising Diffusion Implicit Models.* ICLR 2021. arXiv:2010.02502.
+- Y. Song, J. Sohl-Dickstein, D. P. Kingma, A. Kumar, S. Ermon, B. Poole. *Score-Based Generative Modeling through Stochastic Differential Equations.* ICLR 2021. arXiv:2011.13456. (Probability-flow ODE.)
+- Q. Zhang, Y. Chen. *Fast Sampling of Diffusion Models with Exponential Integrator.* 2022 (ICLR 2023). arXiv:2204.13902. (DEIS.)
+- C. Lu, Y. Zhou, F. Bao, J. Chen, C. Li, J. Zhu. *DPM-Solver: A Fast ODE Solver for Diffusion Probabilistic Model Sampling in Around 10 Steps.* NeurIPS 2022. arXiv:2206.00927.
+- C. Lu, Y. Zhou, F. Bao, J. Chen, C. Li, J. Zhu. *DPM-Solver++: Fast Solver for Guided Sampling of Diffusion Probabilistic Models.* 2022. arXiv:2211.01095. (Mentioned only; not implemented.)
+- A. Nichol, P. Dhariwal. *Improved Denoising Diffusion Probabilistic Models.* ICML 2021. arXiv:2102.09672. (Cosine schedule.)
+
+Page layout: [Distill template](https://github.com/distillpub/template) (Apache-2.0). 3D rendering: [Three.js](https://threejs.org/).
