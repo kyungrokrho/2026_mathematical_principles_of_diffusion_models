@@ -12,20 +12,8 @@ const $ = (id) => document.getElementById(id);
 const COLORS = ['#E69F00', '#009E73', '#D55E00', '#CC79A7'];
 const K = COLORS.length, N = 500;
 
-// Time grid from noise to data, uniform in log-SNR  lambda(t) = log(alpha_t / sigma_t),
-// which decreases in t. Steps are then small near t = 1 (the paths leave x1 gradually
-// instead of jumping) and near t = 0. lambda is inverted by bisection, once.
-const lambda = (t) => Math.log(model.sch.alpha(t) / model.sch.sigma(t));
-function tOfLambda(l) {
-  let lo = T_MIN, hi = 1;
-  for (let i = 0; i < 60; i++) {
-    const mid = 0.5 * (lo + hi);
-    if (lambda(mid) > l) lo = mid; else hi = mid;
-  }
-  return 0.5 * (lo + hi);
-}
-const L1 = lambda(1), L0 = lambda(T_MIN);
-const G = Array.from({ length: N + 1 }, (_, n) => (n === 0 ? 1 : n === N ? T_MIN : tOfLambda(L1 + (L0 - L1) * n / N)));
+// Time grid from noise to data (1 -> T_MIN), uniform in log-SNR (core.js).
+const G = logSnrGrid(N);
 const runs = Array.from({ length: K }, () => new Float64Array(N + 1));
 
 // Schedule values on the grid, computed once.

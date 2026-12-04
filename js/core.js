@@ -232,7 +232,24 @@ function quantileSamples(model, n, t) {
 // Shared exact model: DATA under the VP schedule (linear beta 0.1 -> 20).
 const model = new GMMDiffusion(SCHEDULES.cosine, DATA_COMPS);
 
+// Time grid of n steps from t = 1 down to T_MIN (n + 1 points, decreasing), uniform in
+// log-SNR  lambda(t) = log(alpha_t / sigma_t). Steps are small near both ends: paths leave
+// or reach t = 1 gradually instead of jumping. lambda is inverted by bisection.
+function logSnrGrid(n, sch = model.sch) {
+  const lambda = (t) => Math.log(sch.alpha(t) / sch.sigma(t));
+  const tOf = (l) => {
+    let lo = T_MIN, hi = 1;
+    for (let i = 0; i < 60; i++) {
+      const mid = 0.5 * (lo + hi);
+      if (lambda(mid) > l) lo = mid; else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  };
+  const L1 = lambda(1), L0 = lambda(T_MIN);
+  return Array.from({ length: n + 1 }, (_, k) => (k === 0 ? 1 : k === n ? T_MIN : tOf(L1 + (L0 - L1) * k / n)));
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { erf, normCdf, normPdf, SCHEDULES, DATA, DATA_COMPS, GMMDiffusion, model,
-    T_MAX, T_MIN, rk4Step, referenceFlow, eulerFlow, gaussRng, linspace, quantileSamples };
+    T_MAX, T_MIN, rk4Step, referenceFlow, eulerFlow, gaussRng, linspace, logSnrGrid, quantileSamples };
 }

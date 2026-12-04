@@ -1,27 +1,33 @@
-// demo2.js (section 2, training): one data point x0 is noised along K random forward
-// paths on the p_t(x) surface; a blue tint shows q(x_t | x0) = N(alpha_t x0, sigma_t^2).
-// ES module; needs core.js (globals).
+// demo2.js (section 2, training): K forward (noising) runs from one data point x0 at
+// t = 0 up to t = 1, drawn on the p_t(x) surface, one color per run; an orange tint and
+// +-2 sigma_t lines show q(x_t | x0) = N(alpha_t x0, sigma_t^2). Mirrors demo1.js with time
+// running the other way. ES module; needs core.js (globals).
 // Local modules are loaded with this module's own ?v= query (set once in index.html), so a
 // release never mixes new and cached files.
-const { createSurfaceDemo, pushSurfSegment, BLUE, DARK } = await import('./surface3d.js' + new URL(import.meta.url).search);
+const { createSurfaceDemo, pushSurfSegment, ORANGE, DARK } = await import('./surface3d.js' + new URL(import.meta.url).search);
 
 const $ = (id) => document.getElementById(id);
 
-// Exact VP forward process, linear in x0:  x_t = alpha_t x0 + n(t), where n is the
-// noise with n(0) = 0. Simulate K noise paths once on a fine grid; any x0 is then
-// just a shift by alpha_t x0.
-const K = 8, NP = 250;
-const TP = linspace(T_MIN, 1, NP);
-const AP = TP.map((s) => model.sch.alpha(s)), SP = TP.map((s) => model.sch.sigma(s));
-const noise = Array.from({ length: K }, () => new Float64Array(NP));
+// One color per run: Okabe-Ito (colorblind-safe), without orange (orange is the area here).
+const COLORS = ['#0072B2', '#009E73', '#CC79A7', '#56B4E9'];
+const K = COLORS.length, N = 500;
 
-function simulateNoise(seed) {
+// Time grid from data to noise (T_MIN -> 1), uniform in log-SNR (core.js), and the schedule
+// on it, computed once.
+const G = logSnrGrid(N).reverse();
+const AG = G.map((t) => model.sch.alpha(t)), SG = G.map((t) => model.sch.sigma(t));
+const runs = Array.from({ length: K }, () => new Float64Array(N + 1));
+
+// Exact VP forward transitions s -> t (s < t):
+//   x_t = (a_t / a_s) x_s + sqrt(sigma_t^2 - (a_t / a_s)^2 sigma_s^2) z
+// starting from x0 at t = 0 (a = 1, sigma = 0), so x_{T_MIN} = a x0 + sigma z.
+function sample(x0, seed) {
   const gauss = gaussRng(seed);
-  for (const n of noise) {
-    n[0] = SP[0] * gauss();   // n(T_MIN) ~ N(0, sigma_{T_MIN}^2), from n(0) = 0
-    for (let i = 1; i < NP; i++) {   // exact transition between grid points
-      const r = AP[i] / AP[i - 1];
-      n[i] = r * n[i - 1] + Math.sqrt(Math.max(0, SP[i] ** 2 - r * r * SP[i - 1] ** 2)) * gauss();
+  for (const x of runs) {
+    x[0] = AG[0] * x0 + SG[0] * gauss();
+    for (let n = 0; n < N; n++) {
+      const r = AG[n + 1] / AG[n];
+      x[n + 1] = r * x[n] + Math.sqrt(Math.max(0, SG[n + 1] ** 2 - r * r * SG[n] ** 2)) * gauss();
     }
   }
 }
@@ -30,46 +36,67 @@ let x0 = 2.2, seed = 1;
 const demo = createSurfaceDemo({
   container: $('demo2-plot'),
   controls: { slider: $('demo2-t'), tValue: $('demo2-tval'), play: $('demo2-play'), readout: $('demo2-readout'), x: $('demo2-x'), xValue: $('demo2-xval'), views: $('demo2-views') },
-  play: { from: T_MIN, to: 1, duration: 4000 },   // noising: data -> noise
+  play: { from: T_MIN, to: 1, duration: 5000 },   // noising: data -> noise
   onT,
-  onX: setX0,
+  onX: (v) => setStart(v, seed + 1),   // every move of x0 is a fresh set of runs
 });
 
-const paths = demo.addSegments(BLUE, 1.5, 0.6);
-const bandHi = demo.addLine(BLUE, 1.5, 0.9), bandLo = demo.addLine(BLUE, 1.5, 0.9);   // alpha_t x0 +- 2 sigma_t
-const band = demo.addTint(BLUE);
+const band = demo.addTint(ORANGE);
+const bandHi = demo.addLine(ORANGE, 1.5, 0.9), bandLo = demo.addLine(ORANGE, 1.5, 0.9);   // alpha_t x0 +- 2 sigma_t
+const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
+const dots = COLORS.map((c) => demo.addDots(1, c, 0.035, { outline: true, above: true }));
+const ends = COLORS.map((c) => demo.addDots(1, c, 0.045, { outline: true, above: true }));
 const marker = demo.marker(DARK, 0.045);
-const dots = demo.addDots(K, BLUE, 0.025, { opacity: 0.9 });
 
-// sigma is floored at the x grid spacing so the band stays visible near t = 0.
+// The band depends on x0 only. sigma is floored at the x grid spacing so the tint stays
+// visible near t = 0.
 const SMIN = 0.04;
-function setX0(v) {
-  x0 = Math.min(3.5, Math.max(-3.5, v));
-  marker(T_MIN, x0);
-  const flat = [];
-  for (const n of noise) for (let i = 1; i < NP; i++) {
-    pushSurfSegment(flat, TP[i - 1], AP[i - 1] * x0 + n[i - 1], TP[i], AP[i] * x0 + n[i]);
-  }
-  paths.set(flat);
+let bandX = NaN;
+function setBand() {
   band.setAlpha((t, x) => {
     const s = Math.max(model.sch.sigma(t), SMIN);
     return 0.5 * Math.exp(-((x - model.sch.alpha(t) * x0) ** 2) / (2 * s * s));
   });
-  bandHi.set(TP.map((s, i) => AP[i] * x0 + 2 * SP[i]), TP);
-  bandLo.set(TP.map((s, i) => AP[i] * x0 - 2 * SP[i]), TP);
+  bandHi.set(G.map((t, n) => AG[n] * x0 + 2 * SG[n]), G);
+  bandLo.set(G.map((t, n) => AG[n] * x0 - 2 * SG[n]), G);
+}
+
+// done[k][m]: segments of run k drawn when the first m steps are revealed (a long jump is
+// split into several pieces on the surface, so this is not simply m).
+const done = runs.map(() => new Int32Array(N + 1));
+function setStart(v, newSeed) {
+  x0 = Math.min(3.5, Math.max(-3.5, v));
+  seed = newSeed;
+  sample(x0, seed);
+  marker(T_MIN, x0);
+  if (x0 !== bandX) { bandX = x0; setBand(); }   // New noise keeps x0: the band stays
+  runs.forEach((x, k) => {
+    const flat = [];
+    let count = 0;
+    for (let n = 0; n < N; n++) {
+      count += pushSurfSegment(flat, G[n], x[n], G[n + 1], x[n + 1]);
+      done[k][n + 1] = count;
+    }
+    paths[k].set(flat);
+    ends[k].set(0, 1, x[N]);
+  });
   demo.setT(demo.t);
 }
 
 function onT(t) {
-  // each path at time t: linear interpolation on the path grid
-  const u = Math.min(NP - 1, Math.max(0, (t - T_MIN) / (1 - T_MIN) * (NP - 1)));
-  const i = Math.min(NP - 2, Math.floor(u)), f = u - i;
-  const a = model.sch.alpha(t), s = model.sch.sigma(t);
-  noise.forEach((n, k) => dots.set(k, t, a * x0 + n[i] + f * (n[i + 1] - n[i])));
-  return `x_t = ${a.toFixed(2)}·(${x0.toFixed(2)}) + ${s.toFixed(2)}·ε`;
+  // steps taken by time t: m = last grid index with G[m] <= t (G increases; binary search)
+  let lo = 0, hi = N;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] <= t) lo = mid; else hi = mid - 1; }
+  const m = t >= 1 ? N : lo, f = m < N ? (t - G[m]) / (G[m + 1] - G[m]) : 0;
+  runs.forEach((x, k) => {
+    paths[k].show(done[k][m]);
+    dots[k].set(0, t, m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N]);
+    dots[k].visible(m < N);
+    ends[k].visible(m === N);
+  });
+  return `step ${m} / ${N}`;
 }
 
-$('demo2-noise').addEventListener('click', () => { simulateNoise(++seed); setX0(x0); });
+$('demo2-noise').addEventListener('click', () => setStart(x0, seed + 1));
 
-simulateNoise(seed);
-setX0(demo.x);
+setStart(demo.x, seed);

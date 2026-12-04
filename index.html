@@ -35,7 +35,6 @@
     background: #333; border: 2px solid #fff; box-shadow: 0 0 0 1px #333; cursor: pointer; }
   .t-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%;
     background: #333; border: 2px solid #fff; box-shadow: 0 0 0 1px #333; cursor: pointer; }
-  #demo2-x { accent-color: #2b6cb0; }
   /* Caption key: term | description. */
   figcaption dl.key { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 10px 0 0; }
   figcaption dl.key dt { font-weight: normal; }
@@ -177,7 +176,7 @@
     <div class="slider-row">
       <span class="lbl">t</span>
       <span class="end left">data (t = 0)</span>
-      <input id="demo2-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.3" aria-label="t">
+      <input id="demo2-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="1" aria-label="t">
       <span class="end">noise (t = 1)</span>
       <span id="demo2-tval" class="val"></span>
     </div>
@@ -193,10 +192,21 @@
     <figcaption>
       <dl class="key">
         <dt>Surface</dt><dd>p<sub>t</sub>(x) over time; data at t = 0 (solid curve), noise at t = 1 (dashed).</dd>
-        <dt>Blue lines</dt><dd>noising paths from the same data point x<sub>0</sub>.</dd>
-        <dt>Blue area</dt><dd>where x<sub>t</sub> can land: N(α<sub>t</sub>x<sub>0</sub>, σ<sub>t</sub><sup>2</sup>).</dd>
-        <dt>Controls</dt><dd>x<sub>0</sub>: data point · t / Play: time (Play runs t = 0 → 1) · New noise: new paths · drag: rotate.</dd>
+        <dt>Colored lines</dt><dd>4 noising runs from the same data point x<sub>0</sub>; fresh noise is added at every step.</dd>
+        <dt>Orange area</dt><dd>where x<sub>t</sub> can land: N(α<sub>t</sub>x<sub>0</sub>, σ<sub>t</sub><sup>2</sup>), ±2σ<sub>t</sub>.</dd>
+        <dt>Controls</dt><dd>x<sub>0</sub>: data point · t / Play: time (Play runs t = 0 → 1) · New noise: rerun · drag: rotate.</dd>
       </dl>
+      <div class="details">
+        <span class="details-head">Details</span>
+        <ul>
+          <li>Forward process: <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, so <d-math>x_t</d-math> given <d-math>x_0</d-math> is <d-math>\mathcal{N}(\alpha_t x_0, \sigma_t^2)</d-math>. The orange area marks <d-math>\pm 2\sigma_t</d-math> around <d-math>\alpha_t x_0</d-math>.</li>
+          <li>Paths: exact transitions
+            <d-math block>x_t = \frac{\alpha_t}{\alpha_s}\, x_s + \sqrt{\sigma_t^2 - \left(\frac{\alpha_t}{\alpha_s}\right)^{2} \sigma_s^2}\; z, \qquad z \sim \mathcal{N}(0, 1),</d-math>
+            on 500 steps uniform in log-SNR.</li>
+          <li>Training: a network <d-math>\hat{\varepsilon}_\theta(x_t, t)</d-math> minimizes <d-math>\mathbb{E}\,\lVert \hat{\varepsilon}_\theta(x_t, t) - \varepsilon \rVert^2</d-math> over <d-math>x_0 \sim p_{\text{data}}</d-math>, <d-math>t</d-math>, and <d-math>\varepsilon</d-math>. The minimizer gives <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math>, the exact denoiser used in section 1.</li>
+          <li>Training needs only one <d-math>x_t</d-math> per <d-math>(x_0, t)</d-math>, drawn straight from the orange area. The paths are only for illustration.</li>
+        </ul>
+      </div>
     </figcaption>
   </figure>
   <h2 id="how-we-sample">3. How we sample</h2>
@@ -216,10 +226,10 @@
 
 <!-- Cache busting: bump ?v= on every release, in all four tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=8" charset="utf-8"></script>
-<script src="js/setup.js?v=8"></script>
-<script type="module" src="js/demo1.js?v=8"></script>
-<script type="module" src="js/demo2.js?v=8"></script>
+<script src="js/core.js?v=9" charset="utf-8"></script>
+<script src="js/setup.js?v=9"></script>
+<script type="module" src="js/demo1.js?v=9"></script>
+<script type="module" src="js/demo2.js?v=9"></script>
 
 </body>
 </html>
