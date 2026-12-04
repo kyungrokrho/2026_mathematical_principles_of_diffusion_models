@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sampling a Diffusion Model Is Solving an ODE</title>
+<title>Fast Sampling of Diffusion Models</title>
 <script src="https://distill.pub/template.v2.js"></script>
 <style>
   /* Distill's byline shows journal fields (DOI, publication date) that do not apply here. */
@@ -15,52 +15,58 @@
 
 <d-front-matter>
   <script type="text/json">{
-    "title": "Sampling a Diffusion Model Is Solving an ODE",
-    "description": "Interactive demos: from the probability flow ODE to DDIM and DPM-Solver, on an exact 1D Gaussian mixture.",
+    "title": "Fast Sampling of Diffusion Models",
+    "description": "Sampling as solving an ODE: from DDPM to DDIM and DPM-Solver, in interactive demos.",
     "authors": []
   }</script>
 </d-front-matter>
 
 <d-title>
-  <h1>Sampling a Diffusion Model Is Solving an ODE</h1>
-  <p>From the probability flow ODE to DDIM and DPM-Solver, in interactive demos.</p>
+  <h1>Fast Sampling of Diffusion Models</h1>
+  <p>Sampling as solving an ODE: from DDPM to DDIM and DPM-Solver, in interactive demos.</p>
 </d-title>
 
 <d-article>
-  <p>Diffusion models are now the backbone of many generative systems, from images to robot actions.
-    A <b>generative model</b> sees a <b>target distribution</b>, such as real images or demonstrated robot motions,
-    only through samples, and learns to produce new samples like them.
-    A diffusion model learns to reverse a process that corrupts data step by step into pure noise,
-    then generates by starting from noise and running the reversal.</p>
+  <h2 id="introduction">Introduction</h2>
+  <p>Generative models are now used in many areas, from images and language to robot actions.
+    Diffusion models are a representative example.
+    A diffusion model connects a simple prior distribution (pure noise) to a target distribution, such as real images.
+    It turns a sample from the prior into a sample from the target, a little at a time.</p>
 
-  <p>This page covers what the model learns and how it generates, focusing on <b>sampling</b>.
-    Sampling means numerically solving an <b>ordinary differential equation (ODE)</b> step by step, from noise to data.
-    Each step calls the network once, so the cost is the number of function evaluations (<b>NFE</b>).
-    Different sampling methods need very different numbers of steps for the same accuracy,
-    so the same trained model can be fast or slow depending only on the sampler.</p>
+  <p>Diffusion is often described as adding noise and then removing it.
+    During training, noise is added to real data step by step until only noise remains.
+    A model learns to remove it.
+    At inference, the model starts from pure noise and removes it little by little until a sample emerges.
+    This usually takes many steps, often around 1,000, and each step runs the model once.
+    Using every step gives high quality but is slow.
+    Using fewer steps is faster, but quality drops.</p>
 
-  <p>For intuition, the data is a one-dimensional Gaussian mixture.
-    Its noisy distributions, optimal denoiser, and exact ODE trajectories are all known in closed form,
-    so every error in the figures comes from the sampler alone.
-    The demos show the resulting <b>speed–accuracy trade-off</b>: fewer steps are faster but less accurate,
-    and plain Euler, DDIM, and DPM-Solver differ in how much accuracy each keeps as the step budget shrinks.</p>
+  <p>Many few-step sampling methods have been proposed to fix this.
+    In theory, <b>sampling can be cast as solving an ordinary differential equation (ODE)</b>.
+    Fast samplers like DDIM and DPM-Solver are then ODE solvers that differ in how accurately they take each step.
+    The demos below use a one-dimensional Gaussian mixture, where everything is exact.
+    This makes the <b>speed&ndash;accuracy trade-off</b> of each sampler directly visible.</p>
 
-  <h3>Contents</h3>
+  <h2 id="contents">Table of Contents</h2>
+  <h4>Diffusion basics</h4>
   <ol>
-    <li><a href="#adding-noise">Adding noise</a></li>
-    <li><a href="#what-the-model-predicts">What the model predicts</a></li>
-    <li><a href="#sampling-ode">Sampling = following an ODE</a></li>
-    <li><a href="#few-steps">Few steps, large errors</a></li>
-    <li><a href="#ddim">DDIM: solve the linear part exactly</a></li>
-    <li><a href="#higher-order">Higher order in log-SNR time</a></li>
+    <li><a href="#what-is-diffusion">What is a diffusion model?</a></li>
+    <li><a href="#how-we-train">How we train</a></li>
+    <li><a href="#how-we-sample">How we sample</a></li>
+  </ol>
+  <h4>Fast sampling</h4>
+  <ol start="4">
+    <li><a href="#fewer-steps">What if we take fewer steps?</a></li>
+    <li><a href="#sampling-ode">Sampling is solving an ODE</a></li>
+    <li><a href="#faster-solvers">Faster solvers: Euler, DDIM, DPM-Solver</a></li>
   </ol>
 
-  <h2 id="adding-noise">1 · Adding noise</h2>
-  <h2 id="what-the-model-predicts">2 · What the model predicts</h2>
-  <h2 id="sampling-ode">3 · Sampling = following an ODE</h2>
-  <h2 id="few-steps">4 · Few steps, large errors</h2>
-  <h2 id="ddim">5 · DDIM: solve the linear part exactly</h2>
-  <h2 id="higher-order">6 · Higher order in log-SNR time</h2>
+  <h2 id="what-is-diffusion">1 · What is a diffusion model?</h2>
+  <h2 id="how-we-train">2 · How we train</h2>
+  <h2 id="how-we-sample">3 · How we sample</h2>
+  <h2 id="fewer-steps">4 · What if we take fewer steps?</h2>
+  <h2 id="sampling-ode">5 · Sampling is solving an ODE</h2>
+  <h2 id="faster-solvers">6 · Faster solvers: Euler, DDIM, DPM-Solver</h2>
 </d-article>
 
 <d-appendix>
