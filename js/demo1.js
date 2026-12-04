@@ -58,9 +58,9 @@ const demo = createSurfaceDemo({
 });
 
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
-const dots = COLORS.map((c) => demo.addDots(1, c, 0.013));
-const ends = COLORS.map((c) => demo.addDots(1, c, 0.08, { outline: true, above: true }));
-const marker = demo.marker(DARK, 0.08);
+const dots = COLORS.map((c) => demo.addDots(1, c, 0.035, { outline: true, above: true }));
+const ends = COLORS.map((c) => demo.addDots(1, c, 0.045, { outline: true, above: true }));
+const marker = demo.marker(DARK, 0.045);
 
 // done[k][m]: segments of run k drawn when the first m steps are revealed (a long jump is
 // split into several pieces on the surface, so this is not simply m).
