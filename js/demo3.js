@@ -1,7 +1,7 @@
-// demo3.js (section 3, sampling): the same DDPM runs as section 1, plus what the model
-// predicts at every step. Each run shows its current prediction x0hat = E[x0 | x_t] as a faded
-// dot at t = 0 with a dashed guide from the run's current point; for one run (orange) the full
-// posterior p(x0 | x_t), whose mean is x0hat, stands as a curve in the t = 0 plane.
+// demo3.js (section 3, sampling): one DDPM run (orange, as in section 1) plus what the model
+// predicts at every step: the current prediction x0hat = E[x0 | x_t] as a faded dot at t = 0
+// with a dashed guide from the run's current point, and the full posterior p(x0 | x_t), whose
+// mean is x0hat, as a curve standing in the t = 0 plane.
 // ES module; needs core.js (globals).
 // Local modules are loaded with this module's own ?v= query (set once in index.html), so a
 // release never mixes new and cached files.
@@ -9,9 +9,9 @@ const { createSurfaceDemo, pushSurfSegment, DARK } = await import('./surface3d.j
 
 const $ = (id) => document.getElementById(id);
 
-// One color per run: Okabe-Ito, the same four as sections 1 and 2.
-const COLORS = ['#E69F00', '#009E73', '#D55E00', '#CC79A7'];
-const FOCUS = 2;   // the run whose posterior is drawn (orange)
+// A single run, in the orange of sections 1 and 2 (the code still handles several runs).
+const COLORS = ['#D55E00'];
+const FOCUS = 0;   // the run whose posterior is drawn
 const K = COLORS.length, N = 500;
 
 // Time grid from noise to data (1 -> T_MIN), uniform in log-SNR (core.js).

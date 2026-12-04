@@ -64,7 +64,7 @@ export function pushSurfSegment(out, t1, x1, t2, x2) {
 
 // container: the plot div. controls: { slider (t), tValue, play, readout, x, xValue, views },
 // where x is the position slider, xValue / tValue show the two slider values, and views holds
-// the camera preset buttons (button[data-view="top" | "oblique"]).
+// the camera preset buttons (button[data-view="top" | "front" | "oblique"]).
 // play: { from, to, duration } in t. onT(t): update overlays for time t, return the readout
 // text. onX(x): the position slider moved (called at most once per animation frame).
 export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX }) {
@@ -85,7 +85,7 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   sun.position.set(0.5, 2, 1.2);
   scene.add(sun);
 
-  // Two camera presets. Oblique: the default 3D view. Top: straight down on the x-t plane,
+  // Three camera presets. Oblique: the default 3D view. Top: straight down on the x-t plane,
   // t to the right. Seen from above with t to the right, +x points DOWN the screen; that is
   // also where +x points in the oblique view (toward the viewer), so tilting the oblique view
   // up to vertical, by drag or by the button, keeps the same orientation and orbiting from
@@ -95,6 +95,11 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
     oblique: { target: new THREE.Vector3(0.05, 0.12, 0), fov: 30,
       dir: new THREE.Vector3(0.85, 1.05, 1.75), dist: 1.75 * Math.hypot(0.85, 1.05, 1.75),
       fit: (aspect) => Math.max(1, REF_ASPECT / aspect) },
+    // Front: from beyond t = 1 looking back along t toward the target, raised; x runs across
+    // the screen (+x on the left) and the end curves stand one behind the other.
+    front: { target: new THREE.Vector3(0, 0.26, 0), fov: 30,
+      dir: new THREE.Vector3(1, 0.6, 0), dist: 3.6,
+      fit: (aspect) => Math.max(1, (LX + 0.5) / (LT * 0.75) / aspect) },
     top: { target: new THREE.Vector3(0, 0.2, 0), fov: 10,
       dir: new THREE.Vector3(0, 1, 0.002), dist: 1,
       // visible box: LT + room for the x labels across, LX + room for the t labels down
