@@ -9,6 +9,12 @@
   /* Distill's byline shows journal fields (DOI, publication date) that do not apply here. */
   d-byline { display: none; }
   d-title { padding-bottom: 1.2rem; }
+  /* Let the title and subtitle use the full page width instead of the narrow text column. */
+  d-title h1, d-title p { grid-column: text-start / page-end; }
+  /* Shrink slightly on narrower screens (e.g. a 1024px projector) so each stays on one line. */
+  d-title h1 { font-size: clamp(32px, 4.3vw, 50px); }
+  d-title p { font-size: clamp(15px, 1.75vw, 21px); }
+  @media (max-width: 1180px) { d-title h1, d-title p { grid-column: page; } }
 </style>
 </head>
 <body>
@@ -16,14 +22,14 @@
 <d-front-matter>
   <script type="text/json">{
     "title": "Fast Sampling of Diffusion Models",
-    "description": "Sampling as solving an ODE: from DDPM to DDIM and DPM-Solver, in interactive demos.",
+    "description": "Sampling as solving an ODE: from DDPM to DDIM, DEIS, and DPM-Solver, in interactive demos.",
     "authors": []
   }</script>
 </d-front-matter>
 
 <d-title>
   <h1>Fast Sampling of Diffusion Models</h1>
-  <p>Sampling as solving an ODE: from DDPM to DDIM and DPM-Solver, in interactive demos.</p>
+  <p>Sampling as solving an ODE: from DDPM to DDIM, DEIS, and DPM-Solver, in interactive demos.</p>
 </d-title>
 
 <d-article>
@@ -31,21 +37,21 @@
   <p>Generative models are now used in many areas, from images and language to robot actions.
     Diffusion models are a representative example.
     A diffusion model connects a simple prior distribution (pure noise) to a target distribution, such as real images.
-    It turns a sample from the prior into a sample from the target, a little at a time.</p>
+    The model turns a sample from the prior into a sample from the target, a little at a time.</p>
 
-  <p>Diffusion is often described as adding noise and then removing it.
-    During training, noise is added to real data step by step until only noise remains.
-    A model learns to remove it.
-    At inference, the model starts from pure noise and removes it little by little until a sample emerges.
-    This usually takes many steps, often around 1,000, and each step runs the model once.
+  <p>Diffusion is often described as adding noise and then removing noise.
+    During training, real data is corrupted with noise at many levels, from slight to almost pure noise.
+    A denoising network learns to recover the clean data from each noisy version.
+    At inference, sampling starts from pure noise, and the network denoises step by step until a clean sample emerges.
+    Sampling usually takes many steps, often around 1,000, with one network call per step.
     Using every step gives high quality but is slow.
     Using fewer steps is faster, but quality drops.</p>
 
-  <p>Many few-step sampling methods have been proposed to fix this.
+  <p>Many few-step samplers have been proposed to speed up sampling.
     In theory, <b>sampling can be cast as solving an ordinary differential equation (ODE)</b>.
-    Fast samplers like DDIM and DPM-Solver are then ODE solvers that differ in how accurately they take each step.
+    Fast samplers like DDIM, DEIS, and DPM-Solver are then ODE solvers that differ in the accuracy of each step.
     The demos below use a one-dimensional Gaussian mixture, where everything is exact.
-    This makes the <b>speed&ndash;accuracy trade-off</b> of each sampler directly visible.</p>
+    The exact setting makes the <b>speed&ndash;accuracy trade-off</b> of each sampler directly visible.</p>
 
   <h2 id="contents">Table of Contents</h2>
   <h4>Diffusion basics</h4>
@@ -58,7 +64,8 @@
   <ol start="4">
     <li><a href="#fewer-steps">What if we take fewer steps?</a></li>
     <li><a href="#sampling-ode">Sampling is solving an ODE</a></li>
-    <li><a href="#faster-solvers">Faster solvers: Euler, DDIM, DPM-Solver</a></li>
+    <li><a href="#one-step-three-ways">One step, three ways: DDIM, DEIS, DPM-Solver</a></li>
+    <li><a href="#speed-vs-accuracy">Speed vs accuracy</a></li>
   </ol>
 
   <h2 id="what-is-diffusion">1 · What is a diffusion model?</h2>
@@ -66,7 +73,8 @@
   <h2 id="how-we-sample">3 · How we sample</h2>
   <h2 id="fewer-steps">4 · What if we take fewer steps?</h2>
   <h2 id="sampling-ode">5 · Sampling is solving an ODE</h2>
-  <h2 id="faster-solvers">6 · Faster solvers: Euler, DDIM, DPM-Solver</h2>
+  <h2 id="one-step-three-ways">6 · One step, three ways: DDIM, DEIS, DPM-Solver</h2>
+  <h2 id="speed-vs-accuracy">7 · Speed vs accuracy</h2>
 </d-article>
 
 <d-appendix>
