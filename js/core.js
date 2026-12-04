@@ -35,6 +35,20 @@ const SCHEDULES = {
     // sigma^2 = 1 - alpha^2  =>  sigma' = -alpha alpha' / sigma
     dsigma(t) { const s = this.sigma(t); return -this.alpha(t) * this.dalpha(t) / s; },
   },
+  // Cosine schedule (Nichol & Dhariwal), s = 0.008:  alpha_t = f(t)/f(0),
+  // f(t) = cos((t + s)/(1 + s) * pi/2). alpha_1 = 0 exactly, so p_1 = N(0, 1).
+  cosine: {
+    label: 'VP (cosine)',
+    s: 0.008,
+    f(t) { return Math.cos((t + this.s) / (1 + this.s) * Math.PI / 2); },
+    alpha(t) { return Math.max(0, this.f(t) / this.f(0)); },
+    sigma(t) { const a = this.alpha(t); return Math.sqrt(Math.max(0, 1 - a * a)); },
+    dalpha(t) {
+      const c = Math.PI / 2 / (1 + this.s);
+      return -c * Math.sin((t + this.s) / (1 + this.s) * Math.PI / 2) / this.f(0);
+    },
+    dsigma(t) { const s = this.sigma(t); return -this.alpha(t) * this.dalpha(t) / s; },
+  },
   fm: {
     label: 'Flow matching (α = 1−t, σ = t)',
     alpha(t) { return 1 - t; },
@@ -47,7 +61,7 @@ const SCHEDULES = {
 // ---------------------------------------------------------------- data
 // The one data distribution used by every demo on this page:
 // p_0(x) = 0.5 N(-2, 0.5^2) + 0.3 N(0, 0.3^2) + 0.2 N(2, 0.15^2).
-// Under the VP schedule, alpha_1 ~ 0.007, so p_1 is N(0, 1) to plotting accuracy.
+// Every demo uses the cosine VP schedule, so p_1 = N(0, 1) exactly.
 const DATA = {
   weights: [0.5, 0.3, 0.2],
   means: [-2, 0, 2],
@@ -194,7 +208,7 @@ function quantileSamples(model, n, t) {
 }
 
 // Shared exact model: DATA under the VP schedule (linear beta 0.1 -> 20).
-const model = new GMMDiffusion(SCHEDULES.vp, DATA_COMPS);
+const model = new GMMDiffusion(SCHEDULES.cosine, DATA_COMPS);
 
 if (typeof module !== 'undefined') {
   module.exports = { erf, normCdf, normPdf, SCHEDULES, DATA, DATA_COMPS, GMMDiffusion, model,

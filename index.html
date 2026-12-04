@@ -15,11 +15,14 @@
   /* Distill's byline shows journal fields (DOI, publication date) that do not apply here. */
   d-byline { display: none; }
   d-title { padding-bottom: 1.2rem; }
-  .demo-controls { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; font-size: 14px; }
+  .demo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0 0; font-size: 14px; }
   .demo-controls button { font: inherit; padding: 2px 12px; cursor: pointer; }
   .demo-controls input[type=range] { flex: 1; accent-color: #e8710a; }
   .demo-controls .end { color: #777; }
   .demo-readout { font-family: monospace; white-space: pre; min-width: 19ch; }
+  #demo1-readout { flex-basis: 100%; }
+  figcaption ul { margin: 8px 0 0; padding-left: 1.2em; }
+  figcaption li { margin-bottom: 2px; }
 </style>
 </head>
 <body>
@@ -59,6 +62,9 @@
     The exact setting makes the <b>speed&ndash;accuracy trade-off</b> of each sampler directly visible.</p>
 
   <h2 id="contents">Table of Contents</h2>
+  <ol start="0">
+    <li><a href="#setup">Setup</a></li>
+  </ol>
   <h4>Diffusion basics</h4>
   <ol>
     <li><a href="#what-is-diffusion">What is a diffusion model?</a></li>
@@ -73,17 +79,37 @@
     <li><a href="#speed-vs-accuracy">Speed vs accuracy</a></li>
   </ol>
 
+  <h2 id="setup">0. Setup</h2>
+  <ul>
+    <li>Target: <d-math>p_{\text{data}}(x) = 0.5 \mathcal{N}(-2, 0.5^2)</d-math> <d-math>+\, 0.3 \mathcal{N}(0, 0.3^2)</d-math> <d-math>+\, 0.2 \mathcal{N}(2, 0.15^2)</d-math></li>
+    <li>Prior: <d-math>\mathcal{N}(0, 1)</d-math></li>
+    <li>Noising: <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math>, <d-math>t \in [0, 1]</d-math>, with <d-math>\alpha_t^2 + \sigma_t^2 = 1</d-math></li>
+    <li>Schedule (cosine): <d-math>\alpha_t = \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{t+s}{1+s}\big) \big/ \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{s}{1+s}\big)</d-math>, <d-math>s = 0.008</d-math></li>
+    <li>Exact: <d-math>p_t(x) = \sum_k w_k\, \mathcal{N}(x;\, \alpha_t \mu_k,\, \alpha_t^2 \tau_k^2 + \sigma_t^2)</d-math>, where <d-math>(w_k, \mu_k, \tau_k)</d-math> are the weights, means, and stds of the target. Every quantity on this page is computed exactly, with no trained network.</li>
+  </ul>
+  <figure class="l-body">
+    <div id="setup-plot"></div>
+  </figure>
+
   <h2 id="what-is-diffusion">1. What is a diffusion model?</h2>
-  <p>Each slice is the distribution p<sub>t</sub> at time t. Click near the noise end to see where a sample goes.</p>
-  <figure class="l-page">
+  <p>A diffusion model gradually turns data into noise, and learns to undo it.</p>
+  <figure class="l-body">
     <div id="demo1-plot"></div>
     <div class="demo-controls">
       <button id="demo1-play">Play</button>
+      <button id="demo1-noise">New noise</button>
       <span class="end">data</span>
-      <input id="demo1-t" type="range" min="0.001" max="1" step="0.001" value="1" aria-label="t">
+      <input id="demo1-t" type="range" min="0.001" max="1" step="0.001" value="0.3" aria-label="t">
       <span class="end">noise</span>
       <span id="demo1-readout" class="demo-readout"></span>
     </div>
+    <figcaption>
+      <ul>
+        <li>Axes: t (0 = data, 1 = noise), x, and height p<sub>t</sub>(x).</li>
+        <li>Click near t = 0 to pick x<sub>0</sub>. Gray lines are noise paths from x<sub>0</sub>; the orange area is where x<sub>t</sub> can land, N(α<sub>t</sub>x<sub>0</sub>, σ<sub>t</sub><sup>2</sup>).</li>
+        <li>Drag to rotate; the slider moves t.</li>
+      </ul>
+    </figcaption>
   </figure>
   <h2 id="how-we-train">2. How we train</h2>
   <h2 id="how-we-sample">3. How we sample</h2>
@@ -102,6 +128,7 @@
 </d-appendix>
 
 <script src="js/core.js" charset="utf-8"></script>
+<script src="js/setup.js"></script>
 <script type="module" src="js/demo1.js"></script>
 
 </body>

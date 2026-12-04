@@ -1,18 +1,22 @@
-// demo1.js: the marginals p_t(x) as a surface over (t, x), with one
-// probability-flow sample path drawn on it. ES module; needs core.js (globals).
+// demo1.js: the marginals p_t(x) as a surface over (t, x). One data point x0 is
+// noised along K random forward paths; an orange overlay shows q(x_t | x0).
+// ES module; needs core.js (globals).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 const el = document.getElementById('demo1-plot');
 const slider = document.getElementById('demo1-t');
 const playBtn = document.getElementById('demo1-play');
+const noiseBtn = document.getElementById('demo1-noise');
 const readout = document.getElementById('demo1-readout');
 
-const ACCENT = '#e8710a', DARK = '#222';
+const ACCENT = '#e8710a', DARK = '#222', SLICE = '#333';
 const HEIGHT = 480;
 const LT = 1.7, LX = 1.1, LZ = 0.8, PMAX = 0.6;   // scene size of the t, x, p axes
 const LIFT = 0.006;                               // lines sit slightly above the surface
@@ -44,8 +48,9 @@ scene.add(sun);
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
 const target = new THREE.Vector3(0.05, 0.12, 0);
-camera.position.copy(target).add(new THREE.Vector3(0.85, 1.05, 1.75).multiplyScalar(1.5));
+camera.position.copy(target).add(new THREE.Vector3(0.85, 1.05, 1.75).multiplyScalar(1.75));
 const controls = new OrbitControls(camera, renderer.domElement);
+const CAM_DIST = camera.position.distanceTo(target), REF_ASPECT = 704 / HEIGHT;   // framed for a 704 px column
 controls.target.copy(target);
 Object.assign(controls, { enableZoom: false, enablePan: false, minPolarAngle: 0.15, maxPolarAngle: Math.PI / 2 - 0.05 });
 controls.update();
@@ -115,40 +120,116 @@ for (const pv of [0, 0.3, 0.6]) label(pv.toFixed(1), toScene(-1.5 * dt, 4, pv));
 label('t', toScene(0.5, 4 + 2.2 * dx, -0.03), title);
 label('x', toScene(1 + 2.6 * dt, 0, 0), title);
 label('p<sub>t</sub>(x)', toScene(-4.5 * dt, 4, 0.3), title);
-label('data', toScene(0.02, -4, 0.42), 'font-size: 13px; color: #555;');
-label('noise ≈ N(0,1)', toScene(0.98, -4, 0.42), 'font-size: 13px; color: #555;');
+label('target p<sub>data</sub>', toScene(0.02, -4, 0.42), 'font-size: 13px; color: #555;');
+label('prior N(0,1)', toScene(0.98, -4, 0.42), 'font-size: 13px; color: #555;');
+
+// ---------------------------------------------------------------- forward noise
+// Exact VP forward process, linear in x0:  x_t = alpha_t x0 + n(t), where n is the
+// OU noise with n(0) = 0. Simulate K noise paths once on a fine grid; any x0 is
+// then just a shift by alpha_t x0.
+const K = 8, NP = 250;
+const TP = linspace(T_MIN, 1, NP);
+const AP = TP.map((s) => model.sch.alpha(s)), SP = TP.map((s) => model.sch.sigma(s));
+const noise = Array.from({ length: K }, () => new Float64Array(NP));
+
+function rng(seed) {   // mulberry32 + Box-Muller -> standard normals
+  let a = seed >>> 0;
+  const u = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let r = Math.imul(a ^ (a >>> 15), 1 | a);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+  return () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+}
+function simulateNoise(seed) {
+  const gauss = rng(seed);
+  for (const n of noise) {
+    n[0] = SP[0] * gauss();   // n(T_MIN) ~ N(0, sigma_{T_MIN}^2), starting from n(0) = 0
+    for (let i = 1; i < NP; i++) {
+      const r = AP[i] / AP[i - 1];
+      n[i] = r * n[i - 1] + Math.sqrt(Math.max(0, SP[i] ** 2 - r * r * SP[i - 1] ** 2)) * gauss();
+    }
+  }
+}
 
 // ---------------------------------------------------------------- overlays (cheap updates)
-function fatLine(color, width, opacity = 1) {
-  const line = new Line2(new LineGeometry(), new LineMaterial({
+function fatLine(color, width, opacity = 1, Kind = Line2, Geom = LineGeometry) {
+  const line = new Kind(new Geom(), new LineMaterial({
     color, linewidth: width, transparent: opacity < 1, opacity,
   }));
   line.visible = false;
+  line.renderOrder = 2;
   scene.add(line);
   return line;
 }
+const clampX = (x) => Math.min(4, Math.max(-4, x));
+const onSurf = (t, x) => toScene(t, clampX(x), pdf(clampX(x), t) + LIFT);
 function setLine(line, xs, ts) {
   const flat = [];
-  ts.forEach((t, i) => flat.push(...toScene(t, xs[i], pdf(xs[i], t) + LIFT)));
+  ts.forEach((t, i) => flat.push(...onSurf(t, xs[i])));
   line.geometry.setPositions(flat);
   line.visible = true;
 }
-const slice = fatLine(ACCENT, 4);
-const preview = fatLine(DARK, 2, 0.35);
-const pinnedLine = fatLine(DARK, 3);
-const marker = new THREE.Mesh(new THREE.SphereGeometry(0.02, 20, 12), new THREE.MeshBasicMaterial({ color: DARK }));
-scene.add(marker);
+const paths = fatLine('#333', 1.5, 0.6, LineSegments2, LineSegmentsGeometry);   // all K paths, one draw call
+const bandHi = fatLine(ACCENT, 1.5, 0.9), bandLo = fatLine(ACCENT, 1.5, 0.9);    // alpha_t x0 +- 2 sigma_t
+const slice = fatLine(SLICE, 3);
+const x0Marker = new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 12), new THREE.MeshBasicMaterial({ color: DARK }));
+scene.add(x0Marker);
+const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({ color: '#333', transparent: true, opacity: 0.6 }), K);
+dots.renderOrder = 2;
+scene.add(dots);
 
-// In 1D the probability-flow ODE preserves quantiles, so the path through
-// (tc, xc) is x(s) = F_s^{-1}(F_tc(xc)).
-const clampU = (u) => Math.min(1 - 1e-6, Math.max(1e-6, u));
-const flowPath = (tc, xc) => {
-  const u = clampU(model.cdf(xc, tc));
-  return { u, x: TS.map((s) => model.quantile(u, s)) };
-};
+let t = +slider.value, x0 = 2.0, seed = 1;
 
-let t = 1, pinned = flowPath(1, 1.2);
-setLine(pinnedLine, pinned.x, TS);
+function drawPaths() {
+  const flat = [];
+  for (const n of noise) {
+    let prev = onSurf(TP[0], AP[0] * x0 + n[0]);
+    for (let i = 1; i < NP; i++) {
+      const cur = onSurf(TP[i], AP[i] * x0 + n[i]);
+      flat.push(...prev, ...cur);
+      prev = cur;
+    }
+  }
+  paths.geometry.setPositions(flat);
+  paths.visible = true;
+}
+
+// The area: an overlay on the surface (same vertices, lifted a hair) whose per-vertex
+// alpha is q(x_t | x0) = N(alpha_t x0, sigma_t^2), scaled to 1 at the centre.
+// sigma is floored at the grid spacing so the band stays visible near t = 0.
+const bandPos = pos.slice();
+for (let k = 1; k < bandPos.length; k += 3) bandPos[k] += 0.002;
+const bandCol = new Float32Array(NT * NX * 4);
+const orange = new THREE.Color(ACCENT).toArray(), SMIN = XS[1] - XS[0];
+for (let v = 0; v < NT * NX; v++) bandCol.set(orange, 4 * v);
+const bandGeom = new THREE.BufferGeometry();
+bandGeom.setAttribute('position', new THREE.BufferAttribute(bandPos, 3));
+bandGeom.setAttribute('color', new THREE.BufferAttribute(bandCol, 4));
+bandGeom.setIndex(idx);
+const band = new THREE.Mesh(bandGeom, new THREE.MeshBasicMaterial({
+  vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+}));
+band.renderOrder = 1;   // after the gray surface, before the lines and dots
+scene.add(band);
+function tint() {
+  for (let i = 0; i < NT; i++) {
+    const m = model.sch.alpha(TS[i]) * x0, s = Math.max(model.sch.sigma(TS[i]), SMIN);
+    for (let j = 0; j < NX; j++) bandCol[4 * (i * NX + j) + 3] = 0.6 * Math.exp(-((XS[j] - m) ** 2) / (2 * s * s));
+  }
+  bandGeom.attributes.color.needsUpdate = true;
+}
+
+function setX0(v) {
+  x0 = Math.min(3.5, Math.max(-3.5, v));
+  x0Marker.position.set(...onSurf(TS[0], x0));
+  drawPaths();
+  tint();
+  setLine(bandHi, TP.map((s, i) => AP[i] * x0 + 2 * SP[i]), TP);
+  setLine(bandLo, TP.map((s, i) => AP[i] * x0 - 2 * SP[i]), TP);
+  setT(t);
+}
 
 // ---------------------------------------------------------------- rendering on demand
 let frame = 0;
@@ -166,16 +247,26 @@ new ResizeObserver(() => {
   labels.setSize(w, HEIGHT);
   camera.aspect = w / HEIGHT;
   camera.updateProjectionMatrix();
+  // narrower than the reference column: back the camera off so the box still fits
+  camera.position.sub(target).setLength(CAM_DIST * Math.max(1, REF_ASPECT / camera.aspect)).add(target);
   requestRender();
 }).observe(el);
 
+const mtx = new THREE.Matrix4();
 function setT(v) {
   t = v;
   slider.value = v;
   setLine(slice, XS, XS.map(() => t));
-  const x = model.quantile(pinned.u, t);
-  marker.position.set(...toScene(t, x, pdf(x, t) + LIFT));
-  readout.textContent = `t = ${t.toFixed(2)}   x_t = ${x.toFixed(2)}`;
+  // each path at time t: linear interpolation on the path grid
+  const u = Math.min(NP - 1, Math.max(0, (t - T_MIN) / (1 - T_MIN) * (NP - 1)));
+  const i = Math.min(NP - 2, Math.floor(u)), f = u - i;
+  const a = model.sch.alpha(t), s = model.sch.sigma(t);
+  noise.forEach((n, k) => {
+    const x = a * x0 + n[i] + f * (n[i + 1] - n[i]);
+    dots.setMatrixAt(k, mtx.makeTranslation(...onSurf(t, x)));
+  });
+  dots.instanceMatrix.needsUpdate = true;
+  readout.textContent = `t = ${t.toFixed(2)}   x_t = α·x₀ + σ·ε = ${a.toFixed(2)}·(${x0.toFixed(2)}) + ${s.toFixed(2)}·ε`;
   requestRender();
 }
 
@@ -189,34 +280,21 @@ function pick(e) {   // pointer event -> [t, x] on the surface, or null
   return hit ? fromScene(hit.point) : null;
 }
 
-// Hover: faint preview path, at most once per frame; skipped while dragging.
-let hoverEvt = null, hoverReq = 0, down = null;
-function hover() {
-  hoverReq = 0;
-  const p = hoverEvt && !down && pick(hoverEvt);
-  if (p) setLine(preview, flowPath(...p).x, TS);
-  else preview.visible = false;
-  requestRender();
-}
+// Click (pointer moved < 5 px, so not an orbit drag): x0 = x of the clicked point.
 const cvs = renderer.domElement;
-cvs.addEventListener('pointermove', (e) => { hoverEvt = e; if (!hoverReq) hoverReq = requestAnimationFrame(hover); });
-cvs.addEventListener('pointerleave', () => { hoverEvt = null; if (!hoverReq) hoverReq = requestAnimationFrame(hover); });
-
-// Click (pointer moved < 5 px, so not an orbit drag): pin the path through the point.
+let down = null;
 cvs.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
 cvs.addEventListener('pointerup', (e) => {
   const moved = down ? Math.hypot(e.clientX - down[0], e.clientY - down[1]) : Infinity;
   down = null;
   const p = moved < 5 && pick(e);
-  if (!p) return;
-  pinned = flowPath(...p);
-  setLine(pinnedLine, pinned.x, TS);
-  setT(t);
+  if (p) setX0(p[1]);
 });
 
 slider.addEventListener('input', () => { stop(); setT(+slider.value); });
+noiseBtn.addEventListener('click', () => { simulateNoise(++seed); setX0(x0); });
 
-// Play: t from 1 down to T_MIN (noise to data) in about 4 s.
+// Play: t from T_MIN up to 1 (data to noise) in about 4 s.
 const DURATION = 4000;
 let anim = 0;
 function stop() { cancelAnimationFrame(anim); anim = 0; playBtn.textContent = 'Play'; }
@@ -226,10 +304,12 @@ playBtn.addEventListener('click', () => {
   playBtn.textContent = 'Pause';
   const step = (now) => {
     const f = Math.min(1, (now - start) / DURATION);
-    setT(1 - f * (1 - T_MIN));
+    setT(T_MIN + f * (1 - T_MIN));
     anim = f < 1 ? requestAnimationFrame(step) : (stop(), 0);
   };
   anim = requestAnimationFrame(step);
 });
 
-setT(t);
+simulateNoise(seed);
+setX0(x0);
+
