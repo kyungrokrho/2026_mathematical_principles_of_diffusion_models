@@ -262,7 +262,115 @@
     </figcaption>
   </figure>
   <h2 id="fewer-steps">4. What if we take fewer steps?</h2>
+  <p>With <b>few steps</b>, DDPM samples are pulled toward the averages x&#770;<sub>0</sub> and miss the modes.</p>
+  <figure class="l-body">
+    <div id="demo4-plot"></div>
+    <div id="demo4-hist"></div>
+    <div class="slider-row">
+      <span class="lbl">x<sub>1</sub></span>
+      <span class="end left">−3.5</span>
+      <input id="demo4-x" type="range" min="-3.5" max="3.5" step="0.01" value="0.5" aria-label="x1 (start point)">
+      <span class="end">3.5</span>
+      <span id="demo4-xval" class="val"></span>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">N</span>
+      <span class="end left">1 step</span>
+      <input id="demo4-n" type="range" min="0" max="7" step="1" value="3" aria-label="number of steps">
+      <span class="end">500 steps</span>
+      <span id="demo4-nval" class="val"></span>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">t</span>
+      <span class="end left">data (t = 0)</span>
+      <input id="demo4-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.001" aria-label="t">
+      <span class="end">noise (t = 1)</span>
+      <span id="demo4-tval" class="val"></span>
+    </div>
+    <div class="demo-controls">
+      <button id="demo4-play">Play</button>
+      <button id="demo4-noise">New noise</button>
+      <span id="demo4-readout" class="demo-readout"></span>
+      <span id="demo4-views" class="views" role="group" aria-label="camera view">
+        <button data-view="top">Top</button>
+        <button data-view="front">Front</button>
+        <button data-view="oblique">Oblique</button>
+      </span>
+    </div>
+    <figcaption>
+      <dl class="key">
+        <dt>Colored lines</dt><dd>4 DDPM runs from the same start x<sub>1</sub> with N steps; each step is one jump, dots mark where it lands (up to 20 steps).</dd>
+        <dt>Lower panel</dt><dd>endpoints of 4000 DDPM samples with N steps, each from its own x<sub>1</sub> ~ N(0,1), not only the x<sub>1</sub> above; dark curve: p<sub>data</sub>. Colored dots: the 4 runs above.</dd>
+        <dt>W<sub>1</sub></dt><dd>distance from the samples to p<sub>data</sub> (lower is better).</dd>
+        <dt>Controls</dt><dd>x<sub>1</sub>: start point · N: number of steps · t / Play: time (Play runs t = 1 → 0) · New noise: rerun · drag: rotate.</dd>
+      </dl>
+      <div class="details">
+        <span class="details-head">Details</span>
+        <ul>
+          <li>Each step is the DDPM step of section 1, <d-math>x_s = a\, \hat{x}_0 + b\, x_t + c\, z</d-math>, on N steps uniform in log-SNR.</li>
+          <li>With a big step <d-math>t \to s</d-math> and small <d-math>\sigma_s</d-math>, <d-math>a \approx \alpha_s</d-math> while <d-math>b</d-math> and <d-math>c</d-math> are small: the run lands near the current prediction <d-math>\hat{x}_0(x_t, t)</d-math> plus a little noise. Early on <d-math>\hat{x}_0</d-math> is a mean over several modes (section 3), so the samples pile up between them. With one step, each sample lands at <d-math>\hat{x}_0(x_1, 1)</d-math>, which lies between <d-math>-1.0</d-math> and <d-math>-0.3</d-math> for <d-math>|x_1| \le 2</d-math>.</li>
+          <li><d-math>W_1 = \int |F_n(x) - F(x)|\, dx</d-math>, where <d-math>F_n</d-math> is the empirical cdf of the 4000 samples and <d-math>F</d-math> the exact cdf of <d-math>p_{\text{data}}</d-math>. Even 4000 exact samples give <d-math>W_1</d-math> of about 0.01&ndash;0.05, from sampling noise alone.</li>
+        </ul>
+      </div>
+    </figcaption>
+  </figure>
   <h2 id="sampling-ode">5. Sampling is solving an ODE</h2>
+  <p>Drop the noise and sampling becomes a <b>deterministic ODE</b>; in 1D its exact solution keeps each sample's quantile.</p>
+  <figure class="l-body">
+    <div id="demo5-plot"></div>
+    <div class="slider-row">
+      <span class="lbl">x<sub>1</sub></span>
+      <span class="end left">−3.5</span>
+      <input id="demo5-x" type="range" min="-3.5" max="3.5" step="0.01" value="0.5" aria-label="x1 (start point)">
+      <span class="end">3.5</span>
+      <span id="demo5-xval" class="val"></span>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">N</span>
+      <span class="end left">1 step</span>
+      <input id="demo5-n" type="range" min="0" max="6" step="1" value="3" aria-label="number of steps">
+      <span class="end">50 steps</span>
+      <span id="demo5-nval" class="val"></span>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">t</span>
+      <span class="end left">data (t = 0)</span>
+      <input id="demo5-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.001" aria-label="t">
+      <span class="end">noise (t = 1)</span>
+      <span id="demo5-tval" class="val"></span>
+    </div>
+    <div class="demo-controls">
+      <button id="demo5-play">Play</button>
+      <button id="demo5-runs" aria-pressed="false">Show DDPM</button>
+      <span id="demo5-readout" class="demo-readout"></span>
+      <span id="demo5-views" class="views" role="group" aria-label="camera view">
+        <button data-view="top">Top</button>
+        <button data-view="front">Front</button>
+        <button data-view="oblique">Oblique</button>
+      </span>
+    </div>
+    <figcaption>
+      <dl class="key">
+        <dt>Thin lines</dt><dd>exact ODE paths (flow lines) of the 10%, 20%, …, 90% quantiles.</dd>
+        <dt>Dark line</dt><dd>the exact ODE path from x<sub>1</sub>.</dd>
+        <dt>Blue line</dt><dd>DDIM with N steps from the same x<sub>1</sub>; dots: its steps. Error: its distance from the exact endpoint at t = 0.</dd>
+        <dt>Show DDPM</dt><dd>4 DDPM runs (500 steps) from the same x<sub>1</sub>, as in section 1.</dd>
+        <dt>Controls</dt><dd>x<sub>1</sub>: start point · N: DDIM steps · t / Play: time (Play runs t = 1 → 0) · drag: rotate.</dd>
+      </dl>
+      <div class="details">
+        <span class="details-head">Details</span>
+        <ul>
+          <li>Probability-flow ODE: differentiate <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> in <d-math>t</d-math> and replace <d-math>x_0, \varepsilon</d-math> by the predictions:
+            <d-math block>\frac{dx}{dt} = \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t).</d-math>
+            Its solutions have the same marginals <d-math>p_t</d-math> as DDPM, with no noise along the way.</li>
+          <li>In 1D the flow is monotone (paths never cross), so it keeps quantiles: with <d-math>F_t</d-math> the cdf of <d-math>p_t</d-math>,
+            <d-math block>x_t = F_t^{-1}\big(F_1(x_1)\big).</d-math>
+            This is how the exact paths are computed.</li>
+          <li>DDIM (<d-math>\eta = 0</d-math>), one step <d-math>t \to s</d-math>: <d-math>x_s = \alpha_s\, \hat{x}_0 + \sigma_s\, \hat{\varepsilon}</d-math>, with both predictions at <d-math>(x_t, t)</d-math>. It holds <d-math>\hat{\varepsilon}</d-math> fixed over the step, a first-order ODE solver. Steps are uniform in log-SNR.</li>
+        </ul>
+      </div>
+    </figcaption>
+  </figure>
   <h2 id="one-step-three-ways">6. One step, three ways</h2>
   <h2 id="speed-vs-accuracy">7. Speed vs accuracy</h2>
 </d-article>
@@ -275,13 +383,16 @@
     Layout: <a href="https://github.com/distillpub/template">Distill template</a>.</p>
 </d-appendix>
 
-<!-- Cache busting: bump ?v= on every release, in all four tags below (the demo modules pass
+<!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=16" charset="utf-8"></script>
-<script src="js/setup.js?v=16"></script>
-<script type="module" src="js/demo1.js?v=16"></script>
-<script type="module" src="js/demo2.js?v=16"></script>
-<script type="module" src="js/demo3.js?v=16"></script>
+<script src="js/core.js?v=17" charset="utf-8"></script>
+<script src="js/solvers.js?v=17"></script>
+<script src="js/setup.js?v=17"></script>
+<script type="module" src="js/demo1.js?v=17"></script>
+<script type="module" src="js/demo2.js?v=17"></script>
+<script type="module" src="js/demo3.js?v=17"></script>
+<script type="module" src="js/demo4.js?v=17"></script>
+<script type="module" src="js/demo5.js?v=17"></script>
 
 </body>
 </html>
