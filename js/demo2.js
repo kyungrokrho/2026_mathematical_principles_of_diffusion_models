@@ -37,7 +37,7 @@ const paths = demo.addSegments(BLUE, 1.5, 0.6);
 const bandHi = demo.addLine(BLUE, 1.5, 0.9), bandLo = demo.addLine(BLUE, 1.5, 0.9);   // alpha_t x0 +- 2 sigma_t
 const band = demo.addTint(BLUE);
 const marker = demo.marker(DARK, 0.022);
-const dots = demo.addDots(K, BLUE, 0.012, 0.8);
+const dots = demo.addDots(K, BLUE, 0.012, { opacity: 0.8 });
 
 // sigma is floored at the x grid spacing so the band stays visible near t = 0.
 const SMIN = 0.04;

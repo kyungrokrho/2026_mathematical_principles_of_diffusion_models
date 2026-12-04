@@ -6,9 +6,24 @@ import { createSurfaceDemo, pushSurfSegment, DARK } from './surface3d.js';
 
 const $ = (id) => document.getElementById(id);
 
-const COLORS = ['#e8710a', '#7b3fb5', '#1b9e77', '#d6336c'];   // one per run; no blue (section 2)
+// One color per run: Okabe-Ito (colorblind-safe), without blue (blue is section 2).
+const COLORS = ['#E69F00', '#009E73', '#D55E00', '#CC79A7'];
 const K = COLORS.length, N = 500;
-const G = linspace(1, T_MIN, N + 1);   // time grid, from noise to data
+
+// Time grid from noise to data, uniform in log-SNR  lambda(t) = log(alpha_t / sigma_t),
+// which decreases in t. Steps are then small near t = 1 (the paths leave x1 gradually
+// instead of jumping) and near t = 0. lambda is inverted by bisection, once.
+const lambda = (t) => Math.log(model.sch.alpha(t) / model.sch.sigma(t));
+function tOfLambda(l) {
+  let lo = T_MIN, hi = 1;
+  for (let i = 0; i < 60; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (lambda(mid) > l) lo = mid; else hi = mid;
+  }
+  return 0.5 * (lo + hi);
+}
+const L1 = lambda(1), L0 = lambda(T_MIN);
+const G = Array.from({ length: N + 1 }, (_, n) => (n === 0 ? 1 : n === N ? T_MIN : tOfLambda(L1 + (L0 - L1) * n / N)));
 const runs = Array.from({ length: K }, () => new Float64Array(N + 1));
 
 // Schedule values on the grid, computed once.
@@ -40,9 +55,9 @@ const demo = createSurfaceDemo({
   onX: (v) => setStart(v, seed + 1),   // every move of x1 is a fresh set of runs
 });
 
-const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.85));
+const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
 const dots = COLORS.map((c) => demo.addDots(1, c, 0.013));
-const ends = COLORS.map((c) => demo.addDots(1, c, 0.02));
+const ends = COLORS.map((c) => demo.addDots(1, c, 0.03, { outline: true }));
 const marker = demo.marker(DARK, 0.022);
 
 // done[k][m]: segments of run k drawn when the first m steps are revealed (a long jump is
@@ -67,8 +82,10 @@ function setStart(v, newSeed) {
 }
 
 function onT(t) {
-  const u = Math.min(N, Math.max(0, (1 - t) / (1 - T_MIN) * N));   // steps taken
-  const m = Math.floor(u), f = u - m;
+  // steps taken by time t: m = last grid index with G[m] >= t (G decreases; binary search)
+  let lo = 0, hi = N;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] >= t) lo = mid; else hi = mid - 1; }
+  const m = t <= T_MIN ? N : lo, f = m < N ? (G[m] - t) / (G[m] - G[m + 1]) : 0;
   runs.forEach((x, k) => {
     paths[k].show(done[k][m]);
     dots[k].set(0, t, m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N]);

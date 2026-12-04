@@ -99,9 +99,9 @@
   <h2 id="setup">0. Setup</h2>
   <ul>
     <li>Target: <d-math>p_{\text{data}}(x) = 0.6 \mathcal{N}(-1.8, 0.55^2)</d-math> <d-math>+\, 0.25 \mathcal{N}(0.3, 0.25^2)</d-math> <d-math>+\, 0.15 \mathcal{N}(2.2, 0.1^2)</d-math></li>
-    <li>Prior: <d-math>\mathcal{N}(0, 1)</d-math></li>
+    <li>Prior: <d-math>\mathcal{N}(0, 1)</d-math>; the forward process ends at <d-math>p_1 \approx \mathcal{N}(0, 1)</d-math></li>
     <li>Noising: <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math>, <d-math>t \in [0, 1]</d-math>, with <d-math>\alpha_t^2 + \sigma_t^2 = 1</d-math></li>
-    <li>Schedule (cosine): <d-math>\alpha_t = \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{t+s}{1+s}\big) \big/ \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{s}{1+s}\big)</d-math>, <d-math>s = 0.008</d-math></li>
+    <li>Schedule (cosine, truncated so that <d-math>\alpha_1 = 0.08</d-math>): <d-math>\alpha_t = \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{u+s}{1+s}\big) \big/ \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{s}{1+s}\big)</d-math>, <d-math>u = t\, u_{\max}</d-math>, <d-math>s = 0.008</d-math>, <d-math>u_{\max} \approx 0.949</d-math></li>
     <li>Exact: <d-math>p_t(x) = \sum_k w_k\, \mathcal{N}(x;\, \alpha_t \mu_k,\, \alpha_t^2 \tau_k^2 + \sigma_t^2)</d-math>, where <d-math>(w_k, \mu_k, \tau_k)</d-math> are the weights, means, and stds of the target. Every quantity on this page is computed exactly, with no trained network.</li>
   </ul>
   <figure class="l-body">

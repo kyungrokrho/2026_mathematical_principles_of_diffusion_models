@@ -54,7 +54,7 @@
     const R = panel(40 + PW + GAP, [0, 1], [0, 1], [0, 0.5, 1], [0, 1], 't');
     R.curve((t) => model.sch.alpha(t), ts, { stroke: '#2b6cb0' });
     R.curve((t) => model.sch.sigma(t), ts, { stroke: '#333' });
-    add('text', { x: R.sx(1) + 6, y: R.sy(0) - 4, fill: '#2b6cb0' }, sub('α', 't'));
+    add('text', { x: R.sx(1) + 6, y: R.sy(model.sch.alpha(1)) + 4, fill: '#2b6cb0' }, sub('α', 't'));
     add('text', { x: R.sx(1) + 6, y: R.sy(1) + 4, fill: '#333' }, sub('σ', 't'));
   }
 

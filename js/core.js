@@ -35,17 +35,25 @@ const SCHEDULES = {
     // sigma^2 = 1 - alpha^2  =>  sigma' = -alpha alpha' / sigma
     dsigma(t) { const s = this.sigma(t); return -this.alpha(t) * this.dalpha(t) / s; },
   },
-  // Cosine schedule (Nichol & Dhariwal), s = 0.008:  alpha_t = f(t)/f(0),
-  // f(t) = cos((t + s)/(1 + s) * pi/2). alpha_1 = 0 exactly, so p_1 = N(0, 1).
+  // Cosine schedule (Nichol & Dhariwal), s = 0.008, truncated: time is rescaled inside the
+  // cosine, u = t * uMax, so that alpha_1 = ALPHA_END instead of 0 (beta(t) then stays
+  // finite at t = 1):
+  //   alpha_t = f(u) / f(0),   f(u) = cos((u + s)/(1 + s) * pi/2).
+  // p_1 is then close to, but not exactly, N(0, 1).
   cosine: {
-    label: 'VP (cosine)',
+    label: 'VP (cosine, truncated)',
     s: 0.008,
-    f(t) { return Math.cos((t + this.s) / (1 + this.s) * Math.PI / 2); },
-    alpha(t) { return Math.max(0, this.f(t) / this.f(0)); },
+    alphaEnd: 0.08,
+    get uMax() {   // solve f(uMax) / f(0) = alphaEnd
+      const s = this.s;
+      return (this._uMax ??= (1 + s) * (2 / Math.PI) * Math.acos(this.alphaEnd * this.f(0)) - s);
+    },
+    f(u) { return Math.cos((u + this.s) / (1 + this.s) * Math.PI / 2); },
+    alpha(t) { return this.f(t * this.uMax) / this.f(0); },
     sigma(t) { const a = this.alpha(t); return Math.sqrt(Math.max(0, 1 - a * a)); },
     dalpha(t) {
       const c = Math.PI / 2 / (1 + this.s);
-      return -c * Math.sin((t + this.s) / (1 + this.s) * Math.PI / 2) / this.f(0);
+      return -this.uMax * c * Math.sin((t * this.uMax + this.s) / (1 + this.s) * Math.PI / 2) / this.f(0);
     },
     dsigma(t) { const s = this.sigma(t); return -this.alpha(t) * this.dalpha(t) / s; },
   },
@@ -62,7 +70,7 @@ const SCHEDULES = {
 // The one data distribution used by every demo on this page:
 // p_0(x) = 0.6 N(-1.8, 0.55^2) + 0.25 N(0.3, 0.25^2) + 0.15 N(2.2, 0.1^2):
 // a wide heavy mode on the left, a medium one in the middle, a narrow light one on the right.
-// Every demo uses the cosine VP schedule, so p_1 = N(0, 1) exactly.
+// Every demo uses the truncated cosine VP schedule (alpha_1 = 0.08), so p_1 is close to N(0, 1).
 const DATA = {
   weights: [0.6, 0.25, 0.15],
   means: [-1.8, 0.3, 2.2],
