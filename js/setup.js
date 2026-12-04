@@ -41,20 +41,20 @@
     svg.setAttribute('height', H);
     svg.replaceChildren();
 
-    // Left: p_data (solid) and N(0,1) (dashed).
+    // Left: p_data (solid) and N(0,1) (dashed), in the 3D demos' t = 0 and t = 1 colors.
     const xs = linspace(-4, 4, 401);
-    const L = panel(40, [-4, 4], [0, 0.6], [-4, -2, 0, 2, 4], [0, 0.6], 'x');
-    L.curve((x) => model.pdf(x, 0), xs, { stroke: '#333' });
-    L.curve((x) => normPdf(x, 0, 1), xs, { stroke: '#999', 'stroke-dasharray': '5 4' });
-    add('text', { x: L.sx(2.25), y: L.sy(0.55), fill: '#333' }, sub('p', 'data'));
-    add('text', { x: L.sx(0), y: L.sy(0.45), 'text-anchor': 'middle', fill: '#888' }, 'N(0,1)');
+    const L = panel(40, [-4, 4], [0, 0.7], [-4, -2, 0, 2, 4], [0, 0.7], 'x');
+    L.curve((x) => model.pdf(x, 0), xs, { stroke: '#3d4452', 'stroke-width': 2.5 });
+    L.curve((x) => normPdf(x, 0, 1), xs, { stroke: '#8a929c', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+    add('text', { x: L.sx(2.45), y: L.sy(0.6), fill: '#3d4452' }, sub('p', 'data'));
+    add('text', { x: L.sx(0), y: L.sy(0.5), 'text-anchor': 'middle', fill: '#8a929c' }, 'N(0,1)');
 
-    // Right: alpha_t (orange) and sigma_t (dark), labeled at their right ends.
+    // Right: alpha_t (blue, the forward process) and sigma_t (dark), labeled at their right ends.
     const ts = linspace(0, 1, 201);
     const R = panel(40 + PW + GAP, [0, 1], [0, 1], [0, 0.5, 1], [0, 1], 't');
-    R.curve((t) => model.sch.alpha(t), ts, { stroke: '#e8710a' });
+    R.curve((t) => model.sch.alpha(t), ts, { stroke: '#2b6cb0' });
     R.curve((t) => model.sch.sigma(t), ts, { stroke: '#333' });
-    add('text', { x: R.sx(1) + 6, y: R.sy(0) - 4, fill: '#e8710a' }, sub('α', 't'));
+    add('text', { x: R.sx(1) + 6, y: R.sy(0) - 4, fill: '#2b6cb0' }, sub('α', 't'));
     add('text', { x: R.sx(1) + 6, y: R.sy(1) + 4, fill: '#333' }, sub('σ', 't'));
   }
 

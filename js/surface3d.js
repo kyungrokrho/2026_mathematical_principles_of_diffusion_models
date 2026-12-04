@@ -1,0 +1,290 @@
+// surface3d.js: the shared 3D scaffold of the p_t(x) demos. Draws the surface over
+// (t, x) with its grid, box, and labels, and wires rotate-only orbit, render on demand,
+// the fixed end curves p_data (t = 0) and N(0,1) (t = 1), the current-t slice, and
+// the position / t sliders and Play.
+// The caller adds its own overlays through the returned helpers.
+// ES module; needs core.js (globals: model, linspace, T_MIN).
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+
+export const BLUE = '#2b6cb0', ORANGE = '#e8710a', DARK = '#222';
+// The t color ramp: target p_data (t = 0) to prior N(0,1) (t = 1). The same two colors
+// are used by the end curves, the slice, the t slider track (index.html) and setup.js.
+export const T0_COLOR = '#3d4452', T1_COLOR = '#8a929c';
+const SURF_LIGHTEN = 0.45;   // the surface body is the ramp color mixed this much toward white
+
+const HEIGHT = 480;
+const LT = 1.7, LX = 1.1, LZ = 0.8, PMAX = 0.7;   // scene size of the t, x, p axes
+const LIFT = 0.006;                               // overlays sit slightly above the surface
+const TS = linspace(T_MIN, 1, 100);
+const XS = linspace(-4, 4, 201);
+const pdf = (x, t) => model.pdf(x, t);
+
+// Data (t, x, p) -> scene. t runs left to right, p up, and x toward the camera,
+// so the modes at +2.2 and 0.3 sit in front of the wide mode at -1.8.
+const toScene = (t, x, p) => [(t - 0.5) * LT, (p / PMAX) * LZ, (x / 8) * LX];
+const clampX = (x) => Math.min(4, Math.max(-4, x));
+export const onSurf = (t, x) => toScene(t, clampX(x), pdf(clampX(x), t) + LIFT);
+
+// Push the segment (t1, x1) -> (t2, x2) onto `out` as a curve ON the surface. A long
+// jump in x (the noise paths jump far near t = 1, where the cosine schedule's beta(t)
+// blows up) is split into pieces no longer than the x grid spacing; a single straight
+// chord would cut through the air above or below the surface. Returns the piece count.
+const DX = 0.04;
+export function pushSurfSegment(out, t1, x1, t2, x2) {
+  const n = Math.max(1, Math.ceil(Math.abs(clampX(x2) - clampX(x1)) / DX));
+  let prev = onSurf(t1, x1);
+  for (let i = 1; i <= n; i++) {
+    const f = i / n, cur = onSurf(t1 + f * (t2 - t1), x1 + f * (x2 - x1));
+    out.push(...prev, ...cur);
+    prev = cur;
+  }
+  return n;
+}
+
+// container: the plot div. controls: { slider (t), play, readout, x, xValue }, where x is
+// the position slider and xValue the element that shows its value.
+// play: { from, to, duration } in t. onT(t): update overlays for time t, return the readout
+// text. onX(x): the position slider moved.
+export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX }) {
+  // ---------------------------------------------------------------- scene
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  el.style.position = 'relative';
+  el.style.height = HEIGHT + 'px';
+  el.appendChild(renderer.domElement);
+
+  const labels = new CSS2DRenderer();
+  Object.assign(labels.domElement.style, { position: 'absolute', top: '0', left: '0', pointerEvents: 'none' });
+  el.appendChild(labels.domElement);
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  sun.position.set(0.5, 2, 1.2);
+  scene.add(sun);
+
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  const target = new THREE.Vector3(0.05, 0.12, 0);
+  camera.position.copy(target).add(new THREE.Vector3(0.85, 1.05, 1.75).multiplyScalar(1.75));
+  const CAM_DIST = camera.position.distanceTo(target), REF_ASPECT = 704 / HEIGHT;   // framed for a 704 px column
+  const orbit = new OrbitControls(camera, renderer.domElement);
+  orbit.target.copy(target);
+  Object.assign(orbit, { enableZoom: false, enablePan: false, minPolarAngle: 0.15, maxPolarAngle: Math.PI / 2 - 0.05 });
+  orbit.update();
+
+  // ---------------------------------------------------------------- surface (built once)
+  const NT = TS.length, NX = XS.length;
+  const pos = new Float32Array(NT * NX * 3), col = new Float32Array(NT * NX * 3);
+  const Z = TS.map((t) => XS.map((x) => pdf(x, t)));
+  const zmax = Math.max(...Z.map((r) => Math.max(...r)));
+  // Color ramp along t (like a colorbar), lightened for the body, with a little height
+  // shading on top. Neutral, so the blue and orange overlays stay distinct.
+  const c0 = new THREE.Color(T0_COLOR), c1 = new THREE.Color(T1_COLOR), white = new THREE.Color('#fff');
+  const ramp = (t, out = new THREE.Color()) => out.lerpColors(c0, c1, t);
+  const c = new THREE.Color();
+  for (let i = 0; i < NT; i++) for (let j = 0; j < NX; j++) {
+    const k = 3 * (i * NX + j);
+    pos.set(toScene(TS[i], XS[j], Z[i][j]), k);
+    ramp(TS[i], c).lerp(white, SURF_LIGHTEN).multiplyScalar(1 - 0.12 * Z[i][j] / zmax).toArray(col, k);
+  }
+  const idx = [];
+  for (let i = 0; i < NT - 1; i++) for (let j = 0; j < NX - 1; j++) {
+    const a = i * NX + j, b = a + 1, d = a + NX, e = d + 1;
+    idx.push(a, d, b, b, d, e);
+  }
+  const surfGeom = new THREE.BufferGeometry();
+  surfGeom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  surfGeom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  surfGeom.setIndex(idx);
+  surfGeom.computeVertexNormals();
+  const surface = new THREE.Mesh(surfGeom, new THREE.MeshLambertMaterial({
+    vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  scene.add(surface);
+
+  // Faint lines: grid on the surface, floor grid, and the bounding box.
+  function segments(pts, color, opacity) {
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity })));
+  }
+  const polyline = (f, n) => {   // consecutive points as segment pairs
+    const out = [];
+    for (let k = 0; k < n - 1; k++) out.push(...f(k), ...f(k + 1));
+    return out;
+  };
+  const surfLines = [];
+  for (let tg = 0.1; tg < 1.01; tg += 0.1) surfLines.push(...polyline((j) => toScene(tg, XS[j], pdf(XS[j], tg) + 0.002), NX));
+  for (let xg = -4; xg <= 4; xg++) surfLines.push(...polyline((i) => toScene(TS[i], xg, pdf(xg, TS[i]) + 0.002), NT));
+  segments(surfLines, '#666', 0.18);
+
+  const floor = [];
+  for (let tg = 0; tg <= 1.001; tg += 0.1) floor.push(...toScene(tg, -4, 0), ...toScene(tg, 4, 0));
+  for (let xg = -4; xg <= 4; xg++) floor.push(...toScene(0, xg, 0), ...toScene(1, xg, 0));
+  segments(floor, '#ddd', 0.8);
+  const box = new THREE.EdgesGeometry(new THREE.BoxGeometry(LT, LZ, LX)).translate(0, LZ / 2, 0);
+  scene.add(new THREE.LineSegments(box, new THREE.LineBasicMaterial({ color: '#ccc' })));
+
+  // ---------------------------------------------------------------- labels
+  function label(html, [x, y, z], style = '') {
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    div.style.cssText = 'font: 12px sans-serif; color: #777; white-space: nowrap;' + style;
+    const o = new CSS2DObject(div);
+    o.position.set(x, y, z);
+    scene.add(o);
+  }
+  const off = 0.09, title = 'font-size: 14px; color: #444; font-style: italic;';
+  const dx = off * 8 / LX, dt = off / LT;   // label offsets in data units
+  for (const tv of [0, 0.5, 1]) label(String(tv), toScene(tv, 4 + dx, -0.03));
+  for (const xv of [-4, -2, 0, 2, 4]) label(String(xv), toScene(1 + dt, xv, 0));
+  for (const pv of [0, 0.3, 0.6]) label(pv.toFixed(1), toScene(-1.5 * dt, 4, pv));
+  label('t', toScene(0.5, 4 + 2.2 * dx, -0.03), title);
+  label('x', toScene(1 + 2.6 * dt, 0, 0), title);
+  label('p<sub>t</sub>(x)', toScene(-4.5 * dt, 4, 0.35), title);
+  label('target p<sub>data</sub>', toScene(0.02, -4, 0.5), 'font-size: 13px; color: #555;');
+  label('prior N(0,1)', toScene(0.98, -4, 0.5), 'font-size: 13px; color: #555;');
+
+  // ---------------------------------------------------------------- overlay helpers
+  const lineMat = (color, width, opacity, dashed = false) => new LineMaterial({
+    color, linewidth: width, transparent: opacity < 1, opacity, dashed, dashSize: 0.05, gapSize: 0.03,
+  });
+  const onTop = (o, order = 2) => { o.renderOrder = order; o.visible = false; scene.add(o); return o; };
+
+  // One polyline on the surface: set(xs, ts).
+  function addLine(color, width, opacity = 1, { dashed = false, order = 2 } = {}) {
+    const line = onTop(new Line2(new LineGeometry(), lineMat(color, width, opacity, dashed)), order);
+    return {
+      set(xs, ts) {
+        const flat = [];
+        ts.forEach((t, i) => flat.push(...onSurf(t, xs[i])));
+        line.geometry.setPositions(flat);
+        if (dashed) line.computeLineDistances();
+        line.visible = true;
+      },
+      color: line.material.color,
+      material: line.material,
+    };
+  }
+  // Many segments in one draw call: set(flat [x1,y1,z1,x2,y2,z2, ...] in scene units);
+  // show(n) draws only the first n segments.
+  function addSegments(color, width, opacity = 1) {
+    const segs = onTop(new LineSegments2(new LineSegmentsGeometry(), lineMat(color, width, opacity)));
+    return {
+      set(flat) { segs.geometry.setPositions(flat); segs.visible = true; },
+      show(n) { segs.geometry.instanceCount = n; },
+    };
+  }
+  // n small spheres: set(k, t, x), or hide(k).
+  function addDots(n, color, radius, opacity = 1) {
+    const mesh = onTop(new THREE.InstancedMesh(new THREE.SphereGeometry(radius, 12, 8),
+      new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity }), n));
+    const m = new THREE.Matrix4();
+    mesh.visible = true;
+    return {
+      set(k, t, x) { mesh.setMatrixAt(k, m.makeTranslation(...onSurf(t, x))); mesh.instanceMatrix.needsUpdate = true; },
+      visible(v) { mesh.visible = v; },
+    };
+  }
+  // A tint over the surface (same vertices, lifted a hair): setAlpha((t, x) => a in [0, 1]).
+  function addTint(color) {
+    const p = pos.slice();
+    for (let k = 1; k < p.length; k += 3) p[k] += 0.002;
+    const rgba = new Float32Array(NT * NX * 4), rgb = new THREE.Color(color).toArray();
+    for (let v = 0; v < NT * NX; v++) rgba.set(rgb, 4 * v);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
+    g.setIndex(idx);
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    mesh.renderOrder = 1;   // after the gray surface, before lines and dots
+    scene.add(mesh);
+    return {
+      setAlpha(f) {
+        for (let i = 0; i < NT; i++) for (let j = 0; j < NX; j++) rgba[4 * (i * NX + j) + 3] = f(TS[i], XS[j]);
+        g.attributes.color.needsUpdate = true;
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- rendering on demand
+  let frame = 0;
+  function render() {
+    frame = 0;
+    renderer.render(scene, camera);
+    labels.render(scene, camera);
+  }
+  const requestRender = () => { if (!frame) frame = requestAnimationFrame(render); };
+  orbit.addEventListener('change', requestRender);
+
+  new ResizeObserver(() => {
+    const w = el.clientWidth;
+    renderer.setSize(w, HEIGHT);
+    labels.setSize(w, HEIGHT);
+    camera.aspect = w / HEIGHT;
+    camera.updateProjectionMatrix();
+    // narrower than the reference column: back the camera off so the box still fits
+    camera.position.sub(target).setLength(CAM_DIST * Math.max(1, REF_ASPECT / camera.aspect)).add(target);
+    requestRender();
+  }).observe(el);
+
+  // ---------------------------------------------------------------- current t
+  // Fixed end curves: target p_data (solid) and prior N(0,1) (dashed).
+  addLine(T0_COLOR, 3).set(XS, XS.map(() => T_MIN));
+  addLine(T1_COLOR, 3, 1, { dashed: true }).set(XS, XS.map(() => 1));
+  // The moving slice: ramp color at the current t, over a thin white halo.
+  // Both are drawn in the transparent pass (opacity just under 1), after the surface, so the
+  // surface does not wash out the halo; the halo writes no depth, so the slice never z-fights it.
+  const halo = addLine('#fff', 6.5, 0.99, { order: 3 }), slice = addLine(T0_COLOR, 3.5, 0.99, { order: 4 });
+  halo.material.depthWrite = false;
+  let t = +ui.slider.value;
+  function setT(v) {
+    t = v;
+    ui.slider.value = v;
+    const ts = XS.map(() => t);
+    halo.set(XS, ts);
+    slice.set(XS, ts);
+    ramp(t, slice.color);
+    ui.readout.textContent = onT(t);
+    requestRender();
+  }
+
+  // ---------------------------------------------------------------- interaction
+  const showX = () => { ui.xValue.textContent = (+ui.x.value).toFixed(2); };
+  ui.x.addEventListener('input', () => { showX(); onX(+ui.x.value); });
+  showX();
+  ui.slider.addEventListener('input', () => { stop(); setT(+ui.slider.value); });
+
+  let anim = 0;
+  function stop() { cancelAnimationFrame(anim); anim = 0; ui.play.textContent = 'Play'; }
+  ui.play.addEventListener('click', () => {
+    if (anim) return stop();
+    const start = performance.now();
+    ui.play.textContent = 'Pause';
+    const step = (now) => {
+      const f = Math.min(1, (now - start) / play.duration);
+      setT(play.from + f * (play.to - play.from));
+      anim = f < 1 ? requestAnimationFrame(step) : (stop(), 0);
+    };
+    anim = requestAnimationFrame(step);
+  });
+
+  return {
+    addLine, addSegments, addDots, addTint, requestRender, setT,
+    get t() { return t; },
+    get x() { return +ui.x.value; },
+    marker(color, radius) {   // a single sphere: returns set(t, x)
+      const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 12), new THREE.MeshBasicMaterial({ color }));
+      scene.add(m);
+      return (tt, x) => m.position.set(...onSurf(tt, x));
+    },
+  };
+}

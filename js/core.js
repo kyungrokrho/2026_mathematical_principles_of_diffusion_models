@@ -60,12 +60,13 @@ const SCHEDULES = {
 
 // ---------------------------------------------------------------- data
 // The one data distribution used by every demo on this page:
-// p_0(x) = 0.5 N(-2, 0.5^2) + 0.3 N(0, 0.3^2) + 0.2 N(2, 0.15^2).
+// p_0(x) = 0.6 N(-1.8, 0.55^2) + 0.25 N(0.3, 0.25^2) + 0.15 N(2.2, 0.1^2):
+// a wide heavy mode on the left, a medium one in the middle, a narrow light one on the right.
 // Every demo uses the cosine VP schedule, so p_1 = N(0, 1) exactly.
 const DATA = {
-  weights: [0.5, 0.3, 0.2],
-  means: [-2, 0, 2],
-  stds: [0.5, 0.3, 0.15],
+  weights: [0.6, 0.25, 0.15],
+  means: [-1.8, 0.3, 2.2],
+  stds: [0.55, 0.25, 0.1],
 };
 const DATA_COMPS = DATA.weights.map((w, k) => ({ w, mu: DATA.means[k], s: DATA.stds[k] }));
 
@@ -193,6 +194,19 @@ function eulerFlow(model, xStart, grid) {
   });
 }
 
+// Seeded standard-normal generator (mulberry32 + Box-Muller), so the demos'
+// random paths are reproducible.
+function gaussRng(seed) {
+  let a = seed >>> 0;
+  const u = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let r = Math.imul(a ^ (a >>> 15), 1 | a);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+  return () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+}
+
 function linspace(a, b, n) {
   const out = new Array(n);
   for (let i = 0; i < n; i++) out[i] = a + (b - a) * i / (n - 1);
@@ -212,5 +226,5 @@ const model = new GMMDiffusion(SCHEDULES.cosine, DATA_COMPS);
 
 if (typeof module !== 'undefined') {
   module.exports = { erf, normCdf, normPdf, SCHEDULES, DATA, DATA_COMPS, GMMDiffusion, model,
-    T_MAX, T_MIN, rk4Step, referenceFlow, eulerFlow, linspace, quantileSamples };
+    T_MAX, T_MIN, rk4Step, referenceFlow, eulerFlow, gaussRng, linspace, quantileSamples };
 }
