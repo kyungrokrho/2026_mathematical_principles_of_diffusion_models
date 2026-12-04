@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fast Sampling of Diffusion Models</title>
 <script src="https://distill.pub/template.v2.js"></script>
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<script type="importmap">{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}</script>
 <style>
   /* Distill's byline shows journal fields (DOI, publication date) that do not apply here. */
   d-byline { display: none; }
@@ -97,7 +102,7 @@
 </d-appendix>
 
 <script src="js/core.js" charset="utf-8"></script>
-<script src="js/demo1.js"></script>
+<script type="module" src="js/demo1.js"></script>
 
 </body>
 </html>
