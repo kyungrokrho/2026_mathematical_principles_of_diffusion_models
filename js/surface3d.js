@@ -213,6 +213,14 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   const lineMat = (color, width, opacity, dashed = false) => new LineMaterial({
     color, linewidth: width, transparent: opacity < 1, opacity, dashed, dashSize: 0.05, gapSize: 0.03,
   });
+  // A line geometry draws at most as many points as it had when first rendered (three.js caches
+  // the instance count of its buffers), so a longer polyline set later was cut short. Give the
+  // object a new geometry whenever its length changes.
+  const fresh = (obj, Geometry, n) => {
+    if (obj.userData.n === n) return;
+    if (obj.userData.n !== undefined) { obj.geometry.dispose(); obj.geometry = new Geometry(); }
+    obj.userData.n = n;
+  };
   const onTop = (o, order = 2) => { o.renderOrder = order; o.visible = false; scene.add(o); return o; };
 
   // One polyline on the surface: set(xs, ts). With heights zs, set(xs, ts, zs) draws it at
@@ -223,6 +231,7 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
       set(xs, ts, zs) {
         const flat = [];
         ts.forEach((t, i) => flat.push(...(zs ? toScene(t, clampX(xs[i]), zs[i] + lift) : onSurf(t, xs[i], lift))));
+        fresh(line, LineGeometry, flat.length);
         line.geometry.setPositions(flat);
         if (dashed) line.computeLineDistances();
         line.visible = true;
@@ -237,7 +246,7 @@ export function createSurfaceDemo({ container: el, controls: ui, play, onT, onX 
   function addSegments(color, width, opacity = 1) {
     const segs = onTop(new LineSegments2(new LineSegmentsGeometry(), lineMat(color, width, opacity)));
     return {
-      set(flat) { segs.geometry.setPositions(flat); segs.visible = true; },
+      set(flat) { fresh(segs, LineSegmentsGeometry, flat.length); segs.geometry.setPositions(flat); segs.visible = true; },
       show(n) { segs.geometry.instanceCount = n; },
     };
   }

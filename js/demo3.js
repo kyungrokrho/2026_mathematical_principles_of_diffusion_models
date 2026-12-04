@@ -60,9 +60,6 @@ const demo = createSurfaceDemo({
 });
 
 const post = demo.addLine(COLORS[FOCUS], 2, 0.9, { order: 5 });
-// The posterior's mean x0hat: a dashed vertical line through the t = 0 plane, full height, so
-// one sees whether the mean sits under a peak of the curve or in a valley between peaks.
-const mean = demo.addLine(COLORS[FOCUS], 2, 0.9, { dashed: true, order: 5 });
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
 const guides = COLORS.map((c) => demo.addLine(c, 1.5, 0.8, { dashed: true }));
 const preds = COLORS.map((c) => demo.addDots(1, c, 0.03, { opacity: 0.45, outline: true, above: true }));
@@ -115,8 +112,6 @@ function onT(t) {
     if (k === FOCUS) {
       post.set(PX, PX.map(() => T_MIN), posterior(xt, t));
       post.visible(m < N);
-      mean.set([xh, xh], [T_MIN, T_MIN], [0, PMAX]);
-      mean.visible(m < N);
     }
   });
   return `step ${m} / ${N}`;
