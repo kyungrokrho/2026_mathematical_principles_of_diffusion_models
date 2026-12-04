@@ -1,15 +1,15 @@
 // demo2.js (section 2, training): K forward (noising) runs from one data point x0 at
-// t = 0 up to t = 1, drawn on the p_t(x) surface, one color per run; an orange tint and
+// t = 0 up to t = 1, drawn on the p_t(x) surface, one color per run; a dark tint and
 // +-2 sigma_t lines show q(x_t | x0) = N(alpha_t x0, sigma_t^2). Mirrors demo1.js with time
 // running the other way. ES module; needs core.js (globals).
 // Local modules are loaded with this module's own ?v= query (set once in index.html), so a
 // release never mixes new and cached files.
-const { createSurfaceDemo, pushSurfSegment, ORANGE, DARK } = await import('./surface3d.js' + new URL(import.meta.url).search);
+const { createSurfaceDemo, pushSurfSegment, DARK } = await import('./surface3d.js' + new URL(import.meta.url).search);
 
 const $ = (id) => document.getElementById(id);
 
-// One color per run: Okabe-Ito (colorblind-safe), without orange (orange is the area here).
-const COLORS = ['#0072B2', '#009E73', '#CC79A7', '#56B4E9'];
+// One color per run: Okabe-Ito (colorblind-safe), the same four as section 1.
+const COLORS = ['#E69F00', '#009E73', '#D55E00', '#CC79A7'];   // same four runs as section 1
 const K = COLORS.length, N = 500;
 
 // Time grid from data to noise (T_MIN -> 1), uniform in log-SNR (core.js), and the schedule
@@ -41,8 +41,9 @@ const demo = createSurfaceDemo({
   onX: (v) => setStart(v, seed + 1),   // every move of x0 is a fresh set of runs
 });
 
-const band = demo.addTint(ORANGE);
-const bandHi = demo.addLine(ORANGE, 1.5, 0.9), bandLo = demo.addLine(ORANGE, 1.5, 0.9);   // alpha_t x0 +- 2 sigma_t
+const BAND = '#111111';
+const band = demo.addTint(BAND);
+const bandHi = demo.addLine(BAND, 1.5, 0.8), bandLo = demo.addLine(BAND, 1.5, 0.8);   // alpha_t x0 +- 2 sigma_t
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
 const dots = COLORS.map((c) => demo.addDots(1, c, 0.035, { outline: true, above: true }));
 const ends = COLORS.map((c) => demo.addDots(1, c, 0.045, { outline: true, above: true }));
@@ -55,7 +56,7 @@ let bandX = NaN;
 function setBand() {
   band.setAlpha((t, x) => {
     const s = Math.max(model.sch.sigma(t), SMIN);
-    return 0.5 * Math.exp(-((x - model.sch.alpha(t) * x0) ** 2) / (2 * s * s));
+    return 0.3 * Math.exp(-((x - model.sch.alpha(t) * x0) ** 2) / (2 * s * s));
   });
   bandHi.set(G.map((t, n) => AG[n] * x0 + 2 * SG[n]), G);
   bandLo.set(G.map((t, n) => AG[n] * x0 - 2 * SG[n]), G);
