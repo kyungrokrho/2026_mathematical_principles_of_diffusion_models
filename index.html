@@ -64,6 +64,27 @@
   table.params { border-collapse: collapse; margin: 8px auto 16px; font-size: 15px; }
   table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
   table.params th { font-weight: normal; border-bottom: 1px solid #999; }
+  /* Collapsible blocks (proof, Fig. 7 details): small grey summary with a triangle. */
+  details.proof, figcaption details.details { margin: 6px 0 14px; }
+  details.proof > summary, figcaption details.details > summary { cursor: pointer; color: #777;
+    font-size: 14px; user-select: none; width: max-content; }
+  figcaption details.details > summary { font-size: inherit; }
+  details.proof > summary:hover, figcaption details.details > summary:hover { color: #333; }
+  details.proof[open] > summary { margin-bottom: 6px; }
+  details.proof > :not(summary) { margin-left: 1.1em; }
+  details.proof p { font-size: 16px; }
+  details.proof > d-math[block] { display: flex; justify-content: safe center; margin: 8px 0 8px 1.1em; overflow-x: auto; }
+  figcaption details.details > ul { margin-left: 0.6em; }
+  /* Algorithm float in the style of a paper: rules above, under the header and below. */
+  .algo { max-width: 600px; margin: 18px auto 22px; border-top: 1.5px solid #222; border-bottom: 1.5px solid #222;
+    font-size: 15px; line-height: 1.7; }
+  .algo-head { border-bottom: 1px solid #222; padding: 3px 4px; }
+  .algo-lines { list-style: none; counter-reset: algo; margin: 2px 0 4px; padding: 0 4px; }
+  .algo-lines li { counter-increment: algo; margin: 0; white-space: nowrap; padding-left: 36px; }
+  .algo-lines li::before { content: counter(algo) ":"; display: inline-block; width: 36px; margin-left: -36px;
+    font-family: monospace; font-size: 13px; color: #666; }
+  .algo-lines li.ind { padding-left: 60px; }
+  .algo-lines li.ind::before { width: 60px; margin-left: -60px; }
 </style>
 </head>
 <body>
@@ -345,16 +366,31 @@
     With <d-math>p_\theta</d-math> short for the model step, the two objectives differ by a constant <d-math>C</d-math> that does not depend on <d-math>\theta</d-math>.</p>
   <d-math block>\mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) \right]</d-math>
   <d-math block>= \mathbb{E}_{x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta \big) \right] + C</d-math>
-  <p><b>So training against the known <d-math>x_0</d-math> gives the same minimizer as training against the true reverse step.</b>
-    The reason is that <d-math>p(x_{i-1} \mid x_i)</d-math> is the <d-math>x_0</d-math>-average of <d-math>p(x_{i-1} \mid x_i, x_0)</d-math>.
-    Each KL splits into a part without <d-math>\theta</d-math> and the part <d-math>-\mathbb{E}[\log p_\theta]</d-math> under its target.
-    That part is linear in the target, so averaging it over <d-math>x_0</d-math> gives the same part for <d-math>p(x_{i-1} \mid x_i)</d-math>.</p>
-  <p>Fig. 6 takes one large step from <d-math>t_i = 0.6</d-math> to <d-math>t_{i-1} = 0.3</d-math>, starting at <d-math>x_i = 0.3</d-math>.
-    A large step keeps the curves apart.
-    Each thin target assumes a different <d-math>x_0</d-math>, so the targets disagree.
+  <p><b>So training against the known <d-math>x_0</d-math> gives the same minimizer as training against the true reverse step.</b></p>
+  <details class="proof">
+    <summary>Proof</summary>
+    <p>The average over <d-math>x_0</d-math> and <d-math>x_i</d-math> uses the joint <d-math>p(x_i)\, p(x_0 \mid x_i)</d-math>, which equals <d-math>p(x_0)\, p(x_i \mid x_0)</d-math>.
+      Fix <d-math>i</d-math> and <d-math>x_i</d-math>, and split the conditional KL into two expectations.</p>
+    <d-math block>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big)</d-math>
+    <d-math block>= \mathbb{E}_{p(x_{i-1} \mid x_i, x_0)}\big[ \log p(x_{i-1} \mid x_i, x_0) \big]</d-math>
+    <d-math block>- \, \mathbb{E}_{p(x_{i-1} \mid x_i, x_0)}\big[ \log p_\theta(x_{i-1} \mid x_i) \big]</d-math>
+    <p>The first term has no <d-math>\theta</d-math>.
+      Average the second term over <d-math>p(x_0 \mid x_i)</d-math>.
+      The integral of section 1 merges the two densities into the true reverse step.</p>
+    <d-math block>\int\!\!\int p(x_0 \mid x_i)\, p(x_{i-1} \mid x_i, x_0) \log p_\theta\; dx_{i-1}\, dx_0</d-math>
+    <d-math block>= \int p(x_{i-1} \mid x_i) \log p_\theta\; dx_{i-1}</d-math>
+    <p>Add and subtract <d-math>\mathbb{E}_{p(x_{i-1} \mid x_i)}[\log p(x_{i-1} \mid x_i)]</d-math> to turn its negative into a KL.</p>
+    <d-math block>-\int p(x_{i-1} \mid x_i) \log p_\theta\; dx_{i-1}</d-math>
+    <d-math block>= D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta \big) - \mathbb{E}_{p(x_{i-1} \mid x_i)}\big[ \log p(x_{i-1} \mid x_i) \big]</d-math>
+    <p>Only this KL depends on <d-math>\theta</d-math>.
+      Averaging over <d-math>x_i</d-math> gives the identity.
+      The leftover terms collect into a single KL.</p>
+    <d-math block>C = \mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p(x_{i-1} \mid x_i) \big) \right]</d-math>
+  </details>
+  <p>Fig. 6 takes one large step from <d-math>t_i = 0.6</d-math> to <d-math>t_{i-1} = 0.3</d-math> at <d-math>x_i = 0.3</d-math>.
+    Each thin target assumes a different <d-math>x_0</d-math>, so they disagree.
     Their average is the true reverse step, and the best Gaussian with variance <d-math>\tilde{\beta}_i</d-math> has the same mean.
-    At this large step one Gaussian cannot match three bumps.
-    Over 1000 small steps each true reverse step is close to Gaussian, so matching the mean is enough.</p>
+    Over 1000 small steps the true step is close to Gaussian, so matching the mean is enough.</p>
   <figure class="l-body setup-fig">
     <div id="setup-fig6"></div>
     <figcaption>Fig. 6. Conditional targets for many <d-math>x_0</d-math> (thin), their average (solid) and the best model step (dashed).</figcaption>
@@ -375,26 +411,31 @@
   <d-math block>L_{\text{simple}}(\theta) = \mathbb{E}_{i, x_0, \varepsilon}\left[ \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2 \right]</d-math>
   <p>Without the weights this is no longer the ELBO, but it gave better samples.
     Each step keeps the same minimizer, so only the balance between steps changes.
-    Algorithm 1 in <a class="cite" href="#ref-1">[1]</a> trains on it.</p>
-  <ol>
-    <li>Draw <d-math>x_0</d-math> from the data.</li>
-    <li>Draw <d-math>i</d-math> uniformly from 1 to <d-math>N</d-math>.</li>
-    <li>Draw <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math>.</li>
-    <li>Set <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>.</li>
-    <li>Take a gradient step on <d-math>\big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2</d-math>, and repeat.</li>
-  </ol>
+    Algorithm 1 in <a class="cite" href="#ref-1">[1]</a> trains on <d-math>L_{\text{simple}}</d-math> one draw at a time.</p>
+  <div class="algo">
+    <div class="algo-head"><b>Algorithm 1</b>&ensp;Training</div>
+    <ol class="algo-lines">
+      <li>repeat</li>
+      <li class="ind"><d-math>x_0 \sim p_{\text{data}}</d-math></li>
+      <li class="ind"><d-math>i \sim \text{Uniform}(\{1, \cdots, N\})</d-math></li>
+      <li class="ind"><d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math></li>
+      <li class="ind">Take a gradient step on <d-math>\nabla_\theta \big( \varepsilon - \varepsilon_\theta(\sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon,\, i) \big)^2</d-math></li>
+      <li>until converged</li>
+    </ol>
+  </div>
 
   <h3>What the network converges to</h3>
-  <p>A squared error is minimized by the conditional mean, so a network with enough capacity converges to <d-math>\mathbb{E}[\varepsilon \mid x_i]</d-math>.
-    Since <d-math>x_0</d-math> is linear in <d-math>x_i</d-math> and <d-math>\varepsilon</d-math>, the formula for <d-math>\hat{x}_0</d-math> in section 1 then gives</p>
+  <p>Squared error is minimized by the average.
+    So the trained network outputs the average noise <d-math>\mathbb{E}[\varepsilon \mid x_i]</d-math> given <d-math>x_i</d-math>.
+    Plugging it into the <d-math>\hat{x}_0</d-math> formula of section 1 gives</p>
   <d-math block>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i] = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\; \mathbb{E}[\varepsilon \mid x_i]}{\sqrt{\bar{\alpha}_i}}.</d-math>
   <p><b>Predicting the noise and predicting <d-math>x_0</d-math> give the same model.</b>
-    The other demos use this exact denoiser instead of a trained network.</p>
-  <p>Pressing Train in Fig. 7 runs Algorithm 1 on a small network.
-    In the <d-math>\varepsilon</d-math> view the solid curve moves onto the dashed exact curve at every <d-math>t</d-math>.
-    Switching the view reads the same network as <d-math>\varepsilon</d-math> or as <d-math>x_0</d-math>.
-    Read as <span class="nowrap"><d-math>x_0</d-math>,</span> the curve stays wavy near <d-math>t = 1</d-math>, where <d-math>L_{\text{simple}}</d-math> weights the <d-math>x_0</d-math> error by the SNR, which is below 0.01.
-    The loss levels off at the best possible value, not at zero, because <d-math>x_i</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
+    The other demos use this exact denoiser.</p>
+  <p>Press Train in Fig. 7 to run Algorithm 1 on a small network.
+    The solid curve approaches the dashed exact one.
+    The view buttons read the same network as <d-math>\varepsilon</d-math> or as <d-math>x_0</d-math>.
+    Near <d-math>t = 1</d-math> the <d-math>x_0</d-math> reading stays wavy, because <d-math>L_{\text{simple}}</d-math> barely weights it there.
+    The loss stops at the best possible value, not zero, since <d-math>x_i</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="demo2-plot"></div>
     <div class="slider-row">
@@ -415,8 +456,8 @@
     </div>
     <div id="demo2-loss"></div>
     <figcaption>Fig. 7. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).
-      <div class="details">
-        <span class="details-head">Details</span>
+      <details class="details">
+        <summary class="details-head">Details</summary>
         <ul>
           <li>The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> has two hidden layers of 32 tanh units. Its inputs are <d-math>x_t</d-math>, <d-math>\lambda_t</d-math> and two sines and two cosines of <d-math>t</d-math>. It trains with Adam on minibatches of 128 for 8000 steps.</li>
           <li>The time <d-math>t</d-math> is drawn uniformly from <d-math>[0.001, 1]</d-math>, a continuous stand-in for a uniform step <d-math>i</d-math>.</li>
@@ -424,7 +465,7 @@
           <li>The <d-math>x_0</d-math> view multiplies the error of <d-math>\varepsilon_\theta</d-math> by <d-math>\sigma_t / \alpha_t</d-math>, which is about 12 at <d-math>t = 1</d-math>.</li>
           <li>The best possible loss is <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_t])^2\big]</d-math>, averaged over <d-math>t</d-math>.</li>
         </ul>
-      </div>
+      </details>
     </figcaption>
   </figure>
 
@@ -699,17 +740,17 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=49" charset="utf-8"></script>
-<script src="js/solvers.js?v=49"></script>
-<script src="js/setup.js?v=49"></script>
-<script type="module" src="js/demo0.js?v=49"></script>
-<script type="module" src="js/demo1.js?v=49"></script>
-<script type="module" src="js/demo2.js?v=49"></script>
-<script type="module" src="js/demo3.js?v=49"></script>
-<script type="module" src="js/demo4.js?v=49"></script>
-<script type="module" src="js/demo5.js?v=49"></script>
-<script src="js/demo6.js?v=49"></script>
-<script src="js/demo7.js?v=49"></script>
+<script src="js/core.js?v=50" charset="utf-8"></script>
+<script src="js/solvers.js?v=50"></script>
+<script src="js/setup.js?v=50"></script>
+<script type="module" src="js/demo0.js?v=50"></script>
+<script type="module" src="js/demo1.js?v=50"></script>
+<script type="module" src="js/demo2.js?v=50"></script>
+<script type="module" src="js/demo3.js?v=50"></script>
+<script type="module" src="js/demo4.js?v=50"></script>
+<script type="module" src="js/demo5.js?v=50"></script>
+<script src="js/demo6.js?v=50"></script>
+<script src="js/demo7.js?v=50"></script>
 
 </body>
 </html>
