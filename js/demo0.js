@@ -1,5 +1,5 @@
 // demo0.js (Setup, forward process): K forward (noising) runs from one data point x0 at
-// t = 0 up to t = 1, drawn on the p_t(x) surface, one color per run; a dark tint and
+// t = 0 up to t = 1, drawn on the p_t(x) surface, one color per run; two dark
 // +-2 sigma_t lines show q(x_t | x0) = N(alpha_t x0, sigma_t^2). Mirrors demo1.js with time
 // running the other way. ES module; needs core.js (globals).
 // Local modules are loaded with this module's own ?v= query (set once in index.html), so a
@@ -36,24 +36,16 @@ const demo = createSurfaceDemo({
   onX: (v) => setStart(v, seed + 1),   // every move of x0 is a fresh set of runs
 });
 
-const BAND = '#111111';
-const band = demo.addTint(BAND);
-const bandHi = demo.addLine(BAND, 1.5, 0.8), bandLo = demo.addLine(BAND, 1.5, 0.8);   // alpha_t x0 +- 2 sigma_t
+// The two edges alpha_t x0 +- 2 sigma_t of the 95% range of q(x_t | x0), thin dark lines only.
+const bandHi = demo.addLine(DARK, 2, 1), bandLo = demo.addLine(DARK, 2, 1);
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
 const dots = COLORS.map((c) => demo.addDots(1, c, 0.035, { outline: true, above: true }));
 const ends = COLORS.map((c) => demo.addDots(1, c, 0.045, { outline: true, above: true }));
 const marker = demo.marker(DARK, 0.045);
 
-// The band depends on x0 only. sigma is floored at the x grid spacing so the tint stays
-// visible near t = 0.
-const SMIN = 0.04;
+// The band edges depend on x0 only.
 let bandX = NaN;
 function setBand() {
-  band.setAlpha((t, x) => {
-    const s = Math.max(model.sch.sigma(t), SMIN);
-    const d = (x - model.sch.alpha(t) * x0) / s;
-    return 0.75 * Math.exp(-(d ** 4) / 32);   // flat top: 0.75 at the center, about 0.45 at +-2 sigma
-  });
   bandHi.set(GD.map((t, n) => AG[n] * x0 + 2 * SG[n]), GD);
   bandLo.set(GD.map((t, n) => AG[n] * x0 - 2 * SG[n]), GD);
 }
