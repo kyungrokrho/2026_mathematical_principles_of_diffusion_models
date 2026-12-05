@@ -53,6 +53,9 @@
   figure.setup-fig { margin: 14px 0 20px; }
   figure.setup-fig figcaption { margin-top: 4px; text-align: center; }
   figure.setup-fig figcaption .details { text-align: left; }
+  #setup-c1 { display: flex; gap: 8px; }
+  #setup-c1 > div { flex: 1 1 0; min-width: 0; }
+  @media (max-width: 600px) { #setup-c1 { flex-direction: column; } }
   .demo-controls .views button[aria-pressed="true"] { font-weight: bold; }
   #demo2-train { min-width: 5.5em; }
   /* Fig. 7: one N slider whose stops are labeled under it, so no end labels; the value reads "N = 1000". */
@@ -483,21 +486,25 @@
   <p>The difficulty is that the network predicts <b>an average, not a sample</b>.
     Early in sampling, when <d-math>i</d-math> is large, the posterior <d-math>p(x_0 \mid x_i)</d-math> has several peaks.
     Its mean <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i]</d-math> falls between them.</p>
-  <p>In <d-math>\tilde{\mu}_i</d-math> of section 1, <d-math>x_0</d-math> and <d-math>x_i</d-math> have the weights</p>
+  <p>Recall from section 1 that the posterior of one step, given <d-math>x_0</d-math>, is a Gaussian with mean <d-math>\tilde{\mu}_i</d-math> and variance <d-math>\tilde{\beta}_i</d-math>.</p>
+  <d-math block>p(x_{i-1} \mid x_i, x_0) = \mathcal{N}\!\left(x_{i-1};\; \tilde{\mu}_i,\; \tilde{\beta}_i\right)</d-math>
+  <d-math block>\tilde{\mu}_i = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}\, x_0 + \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}\, x_i</d-math>
+  <d-math block>\tilde{\beta}_i = \frac{1 - \bar{\alpha}_{i-1}}{1 - \bar{\alpha}_i}\, (1 - a_i)</d-math>
+  <p>We call the two weights <d-math>c_1</d-math> and <d-math>c_2</d-math>, so <d-math>\tilde{\mu}_i = c_1 x_0 + c_2 x_i</d-math>.</p>
   <d-math block>c_1 = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}, \qquad c_2 = \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}.</d-math>
   <p>Putting <d-math>\hat{x}_0</d-math> in place of <d-math>x_0</d-math> writes the step of section 1 as</p>
   <d-math block>x_{i-1} = c_1\, \hat{x}_0 + c_2\, x_i + \sqrt{\tilde{\beta}_i}\; z, \qquad z \sim \mathcal{N}(0, 1).</d-math>
-  <p><d-math>c_1</d-math> sets how far one step moves toward <d-math>\hat{x}_0</d-math>.
+  <p><d-math>c_1</d-math> sets how far one step moves toward <d-math>\hat{x}_0</d-math>, and <d-math>c_2</d-math> sets how much of <d-math>x_i</d-math> it keeps.
     With fewer steps we keep <d-math>t_i = i/N</d-math> and recompute <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math> on that grid, as in <a class="cite" href="#ref-6">[6]</a>.
-    Fig. 6 shows the trade-off.
-    With 1000 steps <d-math>c_1</d-math> stays below 0.01 from <d-math>t_i = 1</d-math> down to <d-math>t_i = 0.2</d-math>.
-    So each step only nudges the sample toward <d-math>\hat{x}_0</d-math> and adds fresh noise, and the average never takes over.
-    With 10 steps <d-math>c_1</d-math> is about 0.2 or more at every step.
+    Fig. 6 shows how both weights change with <d-math>i</d-math>.
+    With 1000 steps <d-math>c_1</d-math> stays below 0.01 from <d-math>t_i = 1</d-math> down to <d-math>t_i = 0.2</d-math>, and <d-math>c_2</d-math> stays above 0.98.
+    So each step keeps almost all of <d-math>x_i</d-math>, only nudges it toward <d-math>\hat{x}_0</d-math> and adds fresh noise, and the average never takes over.
+    With 10 steps <d-math>c_1</d-math> is about 0.2 or more at every step, and <d-math>c_2</d-math> is at most 0.66.
     Each step jumps far toward the average, so samples are pulled between and into the modes.
-    At the last step <d-math>\bar{\alpha}_0 = 1</d-math> gives <d-math>c_1 = 1</d-math> for every <span class="nowrap"><d-math>N</d-math>,</span> so the sample lands on <d-math>\hat{x}_0</d-math>.</p>
+    At the last step <d-math>\bar{\alpha}_0 = 1</d-math> gives <d-math>c_1 = 1</d-math> and <d-math>c_2 = 0</d-math> for every <span class="nowrap"><d-math>N</d-math>,</span> so the sample lands on <d-math>\hat{x}_0</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="setup-c1"></div>
-    <figcaption>Fig. 6. The weight <d-math>c_1</d-math> of <d-math>\hat{x}_0</d-math> at each step, for <d-math>N</d-math> steps at <d-math>t_i = i/N</d-math>.</figcaption>
+    <figcaption>Fig. 6. The weights <d-math>c_1</d-math> (left) and <d-math>c_2</d-math> (right) at each step, for <d-math>N</d-math> steps at <d-math>t_i = i/N</d-math>.</figcaption>
   </figure>
   <p>Fig. 7 runs DDPM with <d-math>N</d-math> from 1 to 1000 and shows where the samples end.</p>
   <figure class="l-body nfe-fig">
@@ -695,16 +702,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=59" charset="utf-8"></script>
-<script src="js/solvers.js?v=59"></script>
-<script src="js/setup.js?v=59"></script>
-<script type="module" src="js/demo0.js?v=59"></script>
-<script type="module" src="js/demo1.js?v=59"></script>
-<script type="module" src="js/demo2.js?v=59"></script>
-<script type="module" src="js/demo4.js?v=59"></script>
-<script type="module" src="js/demo5.js?v=59"></script>
-<script src="js/demo6.js?v=59"></script>
-<script src="js/demo7.js?v=59"></script>
+<script src="js/core.js?v=60" charset="utf-8"></script>
+<script src="js/solvers.js?v=60"></script>
+<script src="js/setup.js?v=60"></script>
+<script type="module" src="js/demo0.js?v=60"></script>
+<script type="module" src="js/demo1.js?v=60"></script>
+<script type="module" src="js/demo2.js?v=60"></script>
+<script type="module" src="js/demo4.js?v=60"></script>
+<script type="module" src="js/demo5.js?v=60"></script>
+<script src="js/demo6.js?v=60"></script>
+<script src="js/demo7.js?v=60"></script>
 
 </body>
 </html>

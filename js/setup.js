@@ -1,11 +1,12 @@
-// setup.js: the static figures of sections 0 and 1, one plain SVG each; needs core.js (globals).
+// setup.js: the static figures of sections 0, 1 and 3, plain SVG (one per plot); needs core.js (globals).
 // The container ids keep their first numbering (#setup-fig4 and #setup-fig6 were removed); the page numbers are given first.
 //   Fig. 1 (#setup-fig1): target p_data (solid) and prior N(0,1) (dashed).
 //   Fig. 2 (#setup-fig2): the schedule alpha_t (solid), sigma_t (dashed).
 //   Fig. 3 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
 //   10-step grid uniform in lambda (logSnrGrid, used by sections 4-6).
 //   Fig. 4 (#setup-fig5, in section 1): beta_i on this page's grid (solid) and in DDPM (dashed).
-//   Fig. 6 (#setup-c1, in section 3): the DDPM weight c_1 of x0hat per step, for N = 1000, 100, 10, 2.
+//   Fig. 6 (#setup-c1, in section 3): the DDPM weights c_1 of x0hat (left, log axis) and c_2 of x_i
+//   (right, linear axis) per step, for N = 1000, 100, 10, 2, as two plots side by side.
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -97,23 +98,36 @@
     add('path', { d: path(ours), fill: 'none', stroke: '#3d4452', 'stroke-width': 2.5 });
   });
 
-  // Fig. 6 (#setup-c1): c_1 = sqrt(abar_{i-1}) (1 - a_i) / (1 - abar_i), the weight of x0hat in the
-  // DDPM step, at t = t_i on the uniform grid t_i = i / N, log10 axis. Lines for N >= 100, dots
-  // joined for fewer steps; each curve is labeled by N just right of its last point (t = 1),
-  // in a wider right margin. The last step
-  // (t = 1 / N) has c_1 = 1 for every N.
-  plot('setup-c1', [0, 1], [-3, 0], [0, 0.5, 1], [], 't', sub('c', '1'), ({ sx, sy, add }) => {
-    for (let e = -3; e <= 0; e++) add('text', { x: sx(0) - 6, y: sy(e) + 4, 'text-anchor': 'end', fill: '#777' }, e === 0 ? '1' : sup('10', '−' + -e));
+  // Fig. 6 (#setup-c1): the two weights of the DDPM step x_{i-1} = c_1 x0hat + c_2 x_i + noise,
+  //   c_1 = sqrt(abar_{i-1}) (1 - a_i) / (1 - abar_i),  c_2 = sqrt(a_i) (1 - abar_{i-1}) / (1 - abar_i),
+  // at t = t_i on the uniform grid t_i = i / N. Two plots side by side (stacked below 600px, CSS in
+  // index.html): c_1 on a log10 axis (left), c_2 on a linear axis 0..1 (right). Lines for N >= 100,
+  // dots joined for fewer steps; each curve is labeled by N just right of its last point (t = 1),
+  // in a wider right margin. The last step (t = 1 / N) has c_1 = 1 and c_2 = 0 for every N.
+  {
+    const host = document.getElementById('setup-c1');
+    for (const s of ['l', 'r']) { const d = document.createElement('div'); d.id = 'setup-c1-' + s; host.appendChild(d); }
     const ab = (t) => model.sch.alpha(t) ** 2;
-    const c1 = (N, i) => { const A = ab(i / N), P = ab((i - 1) / N); return Math.sqrt(P) * (1 - A / P) / (1 - A); };
+    const w = (N, i) => {
+      const A = ab(i / N), P = ab((i - 1) / N), a = A / P;
+      return [Math.sqrt(P) * (1 - a) / (1 - A), Math.sqrt(a) * (1 - P) / (1 - A)];
+    };
     const STY = { 1000: '#222', 100: '#555', 10: '#777', 2: '#999' };
-    for (const N of [1000, 100, 10, 2]) {
-      const pts = Array.from({ length: N }, (_, k) => [(k + 1) / N, Math.log10(c1(N, k + 1))]);
-      add('path', { d: pts.map(([t, y], i) => (i ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(y).toFixed(1)).join(''),
-        fill: 'none', stroke: STY[N], 'stroke-width': N >= 100 ? 2 : 1.5 });
-      if (N < 100) for (const [t, y] of pts) add('circle', { cx: sx(t), cy: sy(y), r: 3, fill: STY[N] });
-      const yEnd = pts[N - 1][1];
-      add('text', { x: sx(1) + 8, y: sy(yEnd) + 4, 'text-anchor': 'start', fill: STY[N] }, 'N = ' + N);
-    }
-  }, 76);
+    const curves = (f, ybot0) => ({ sx, sy, add }) => {
+      const ybot = sy(ybot0);   // keep the N labels above the x label t at the axis end
+      for (const N of [1000, 100, 10, 2]) {
+        const pts = Array.from({ length: N }, (_, k) => [(k + 1) / N, f(w(N, k + 1))]);
+        add('path', { d: pts.map(([t, y], i) => (i ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(y).toFixed(1)).join(''),
+          fill: 'none', stroke: STY[N], 'stroke-width': N >= 100 ? 2 : 1.5 });
+        if (N < 100) for (const [t, y] of pts) add('circle', { cx: sx(t), cy: sy(y), r: 3, fill: STY[N] });
+        add('text', { x: sx(1) + 8, y: Math.min(sy(pts[N - 1][1]) + 4, ybot - 12), 'text-anchor': 'start', fill: STY[N] }, 'N = ' + N);
+      }
+    };
+    const logC1 = curves(([c1]) => Math.log10(c1), -3);
+    plot('setup-c1-l', [0, 1], [-3, 0], [0, 0.5, 1], [], 't', sub('c', '1'), (p) => {
+      for (let e = -3; e <= 0; e++) p.add('text', { x: p.sx(0) - 6, y: p.sy(e) + 4, 'text-anchor': 'end', fill: '#777' }, e === 0 ? '1' : sup('10', '−' + -e));
+      logC1(p);
+    }, 76);
+    plot('setup-c1-r', [0, 1], [0, 1], [0, 0.5, 1], [0, 0.5, 1], 't', sub('c', '2'), curves(([, c2]) => c2, 0), 76);
+  }
 })();
