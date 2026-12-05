@@ -36,8 +36,15 @@ const demo = createSurfaceDemo({
   onX: (v) => setStart(v, seed + 1),   // every move of x0 is a fresh set of runs
 });
 
-// The two edges alpha_t x0 +- 2 sigma_t of the 95% range of q(x_t | x0), thin dark lines only.
-const bandHi = demo.addLine(DARK, 2, 1), bandLo = demo.addLine(DARK, 2, 1);
+// The two edges alpha_t x0 +- 2 sigma_t of the 95% range of q(x_t | x0), dark lines only.
+// Each edge is a dark line over a white halo (as the moving slice in surface3d.js), so it stands
+// out on the gray surface. The halo writes no depth, so the dark line never z-fights it.
+const edge = () => {
+  const halo = demo.addLine('#fff', 5, 0.99, { order: 3 }), line = demo.addLine(DARK, 2.5, 0.99, { order: 4 });
+  halo.material.depthWrite = false;
+  return { set: (xs, ts) => { halo.set(xs, ts); line.set(xs, ts); } };
+};
+const bandHi = edge(), bandLo = edge();
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
 const dots = COLORS.map((c) => demo.addDots(1, c, 0.035, { outline: true, above: true }));
 const ends = COLORS.map((c) => demo.addDots(1, c, 0.045, { outline: true, above: true }));

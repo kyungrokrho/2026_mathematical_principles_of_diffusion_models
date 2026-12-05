@@ -47,7 +47,7 @@ All 3D demos (Setup and sections 1, 3–5) draw the surface $p_t(x)$ over $(t, x
 
 | # | Section | What it shows | Controls | Concept |
 |---|---|---|---|---|
-| 0 | Setup | Static plots: $p_{\text{data}}$ with $\mathcal{N}(0,1)$, and $\alpha_t$, $\sigma_t$, plus a 3D demo of 4 forward noising runs from one $x_0$ with the $\pm2\sigma_t$ band. | $x_0$, $t$/Play, New noise | The exact target and the schedule. |
+| 0 | Setup | Static plots: $p_{\text{data}}$ with $\mathcal{N}(0,1)$, and $\alpha_t$, $\sigma_t$, plus a 3D demo of 4 forward noising runs from one $x_0$ with the $\pm2\sigma_t$ lines. | $x_0$, $t$/Play, New noise | The exact target and the schedule. |
 | 1 | What is a diffusion model? | 4 DDPM runs (500 steps) from one $x_1$; fresh noise at every step, so they end at different data points. | $x_1$, $t$/Play, New noise | Generation is gradual denoising from noise. |
 | 2 | How we train | Fig. 6: 400 training pairs $(x_t, x_0)$ at time $t$ with the curve $\mathbb{E}[x_0\mid x_t]$. | $t$/Play | DDPM's ELBO reduces to noise-prediction regression; the optimum is the conditional mean. |
 | 3 | How we sample | One DDPM run, with the posterior $p(x_0\mid x_t)$ standing at $t=0$ and its mean $\hat{x}_0$. | $x_1$, $t$/Play, New noise | Each step moves a little toward $\hat{x}_0$, which early on lies *between* modes. |

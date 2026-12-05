@@ -182,9 +182,9 @@
     </div>
     <figcaption>
       <dl class="key">
-        <dt>Surface</dt><dd>The density of the noisy data. Solid is the data at t = 0, dashed is the noise at t = 1.</dd>
+        <dt>Surface</dt><dd>The density of the noisy data. Solid is the data at t = 0, dashed is the noise at t = 1. The outlined curve is the density at the current t.</dd>
         <dt>Colored lines</dt><dd>Four noising runs from one data point x<sub>0</sub>.</dd>
-        <dt>Dark lines</dt><dd>x<sub>t</sub> stays between them 95% of the time.</dd>
+        <dt>Thin dark lines</dt><dd>At any t, a run lies between them 95% of the time.</dd>
         <dt>Controls</dt><dd>Set x<sub>0</sub> and t. Play runs t from 0 to 1. New noise redraws the runs. Drag to rotate.</dd>
       </dl>
       <div class="details">
@@ -334,44 +334,45 @@
   <d-math block>p_\theta(x_{i-1} \mid x_i) = \mathcal{N}\!\left(x_{i-1};\; \mu_\theta(x_i, i),\; \tilde{\beta}_i\right)</d-math>
   <p><b>It should match the true reverse step <d-math>q(x_{i-1} \mid x_i)</d-math></b> of section 1.
     DDPM <a class="cite" href="#ref-1">[1]</a> maximizes a lower bound on the log-likelihood, the ELBO.
-    Apart from the last step, this means minimizing a sum of KL divergences.</p>
+    Up to a constant and a last-step term, this means minimizing a sum of KL divergences.</p>
   <d-math block>L(\theta) = \sum_{i=2}^{N} \mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \right]</d-math>
 
   <h3>Train against the known <d-math>x_0</d-math></h3>
-  <p>During training <d-math>x_0</d-math> is known, so the closed form of section 1 serves as the target.
+  <p>The ELBO uses the closed form of section 1 as the target, which works because <d-math>x_0</d-math> is known during training.
     <b>Averaged over <d-math>x_0</d-math>, the KL to this target differs from the KL to the true reverse step only by a constant, so both have the same minimizer.</b>
     With <d-math>p_\theta</d-math> short for the model step,</p>
   <d-math block>\mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) \right]</d-math>
   <d-math block>= \mathbb{E}_{x_i}\left[ D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i) \,\|\, p_\theta \big) \right] + C.</d-math>
   <p>By the integral of section 1, <d-math>q(x_{i-1} \mid x_i)</d-math> is the <d-math>x_0</d-math>-average of <d-math>q(x_{i-1} \mid x_i, x_0)</d-math>.
-    The only term with <d-math>\theta</d-math> is the cross term <d-math>-\mathbb{E}_q[\log p_\theta]</d-math>, which is linear in <d-math>q</d-math>, so the average passes through it.</p>
+    Each KL is <d-math>\mathbb{E}_q[\log q] - \mathbb{E}_q[\log p_\theta]</d-math>.
+    Only the second part depends on <d-math>\theta</d-math>, and it is linear in <d-math>q</d-math>, so averaging over <d-math>x_0</d-math> gives the same part for <d-math>q(x_{i-1} \mid x_i)</d-math>.</p>
 
   <h3>From KL to noise prediction</h3>
-  <p>Both Gaussians have variance <d-math>\tilde{\beta}_i</d-math>, so the KL is a squared distance between means.</p>
+  <p>Both Gaussians have variance <d-math>\tilde{\beta}_i</d-math>, so the KL is the squared distance between their means divided by <d-math>2 \tilde{\beta}_i</d-math>.</p>
   <d-math block>D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) = \frac{1}{2 \tilde{\beta}_i} \big( \tilde{\mu}_i - \mu_\theta(x_i, i) \big)^2</d-math>
-  <p>Substituting <d-math>x_0 = (x_i - \sqrt{1 - \bar{\alpha}_i}\, \varepsilon) / \sqrt{\bar{\alpha}_i}</d-math> writes <d-math>\tilde{\mu}_i</d-math> with the noise, and <d-math>\mu_\theta</d-math> takes the same form with a network <d-math>\varepsilon_\theta</d-math>.</p>
+  <p>Substituting <d-math>x_0 = (x_i - \sqrt{1 - \bar{\alpha}_i}\, \varepsilon) / \sqrt{\bar{\alpha}_i}</d-math> writes <d-math>\tilde{\mu}_i</d-math> in terms of the noise.
+    DDPM gives <d-math>\mu_\theta</d-math> the same form, with a network <d-math>\varepsilon_\theta</d-math> in place of <d-math>\varepsilon</d-math>.</p>
   <d-math block>\tilde{\mu}_i = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \varepsilon \right)</d-math>
   <d-math block>\mu_\theta(x_i, i) = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \varepsilon_\theta(x_i, i) \right)</d-math>
   <p>So <b>the KL at step <d-math>i</d-math> is a constant times the squared error of the noise prediction</b>.</p>
   <d-math block>\big( \tilde{\mu}_i - \mu_\theta(x_i, i) \big)^2 = \frac{(1 - a_i)^2}{a_i\, (1 - \bar{\alpha}_i)} \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2</d-math>
-  <p>Ho et al. <a class="cite" href="#ref-1">[1]</a> drop these per-step weights.</p>
+  <p>Ho et al. <a class="cite" href="#ref-1">[1]</a> drop these per-step weights and treat the last step the same way.</p>
   <d-math block>L_{\text{simple}}(\theta) = \mathbb{E}_{i, x_0, \varepsilon}\left[ \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2 \right]</d-math>
-  <d-math block>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>
   <p>This is no longer the bound, but it gave better samples.
     Algorithm 1 in <a class="cite" href="#ref-1">[1]</a> trains on it.</p>
   <ol>
     <li>Draw <d-math>x_0</d-math> from the data.</li>
     <li>Draw <d-math>i</d-math> uniformly from 1 to <d-math>N</d-math>.</li>
     <li>Draw <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math>.</li>
-    <li>Form <d-math>x_i</d-math> in one jump.</li>
-    <li>Step on <d-math>\big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2</d-math>.</li>
+    <li>Set <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>.</li>
+    <li>Take a gradient step on <d-math>\big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2</d-math>, and repeat.</li>
   </ol>
 
   <h3>What the network converges to</h3>
   <p>A squared error is minimized by the conditional mean, so a network with enough capacity converges to <d-math>\mathbb{E}[\varepsilon \mid x_i]</d-math>.
     Since <d-math>x_0</d-math> is linear in <d-math>x_i</d-math> and <d-math>\varepsilon</d-math>, the formula for <d-math>\hat{x}_0</d-math> in section 1 then gives</p>
   <d-math block>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i] = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\; \mathbb{E}[\varepsilon \mid x_i]}{\sqrt{\bar{\alpha}_i}}.</d-math>
-  <p><b>Predicting the noise and predicting <d-math>x_0</d-math> are the same model.</b>
+  <p><b>Predicting the noise and predicting <d-math>x_0</d-math> give the same model.</b>
     On this page that is the exact denoiser of Setup.</p>
   <figure class="l-body setup-fig">
     <div id="demo2-plot"></div>
@@ -387,7 +388,8 @@
     </div>
     <figcaption>Fig. 6. Training pairs <d-math>(x_t, x_0)</d-math> at time <d-math>t</d-math> and the best prediction <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>.</figcaption>
   </figure>
-  <p>In Fig. 6 the dots are training pairs colored by mixture component, the dashed line is <d-math>x_0 = x_t</d-math>, and the curve is <d-math>\hat{x}_0</d-math>.
+  <p>Fig. 6 writes <d-math>x_t</d-math> for <d-math>x_i</d-math> at <d-math>t = t_i</d-math>.
+    Its dots are training pairs colored by mixture component, the dashed line is <d-math>x_0 = x_t</d-math>, and the curve is <d-math>\hat{x}_0</d-math>.
     Near <d-math>t = 0</d-math> the curve follows the diagonal.
     At <d-math>t = 1</d-math> the pairs form three bands, and the curve flattens toward the data mean <d-math>-0.675</d-math>.
     This is why one jump collapses in Fig.&nbsp;4.</p>
@@ -425,7 +427,7 @@
         <dt>Line</dt><dd>One DDPM run from x<sub>1</sub>, as in section 1.</dd>
         <dt>Curve at t = 0</dt><dd>The posterior p(x<sub>0</sub> | x<sub>t</sub>). It shows where the run may end, given where it is now.</dd>
         <dt>Faded dot</dt><dd>The mean of that curve, the prediction x&#770;<sub>0</sub> = E[x<sub>0</sub> | x<sub>t</sub>]. It is all the network outputs. Early on it falls between the peaks. The dashed line joins the run to its prediction.</dd>
-        <dt>Controls</dt><dd>Set the start point with x<sub>1</sub> and the time with t. Play runs t from 1 to 0. New noise reruns the four runs. Drag to rotate the view.</dd>
+        <dt>Controls</dt><dd>Set the start point with x<sub>1</sub> and the time with t. Play runs t from 1 to 0. New noise reruns the run. Drag to rotate the view.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
@@ -663,17 +665,17 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=46" charset="utf-8"></script>
-<script src="js/solvers.js?v=46"></script>
-<script src="js/setup.js?v=46"></script>
-<script type="module" src="js/demo0.js?v=46"></script>
-<script type="module" src="js/demo1.js?v=46"></script>
-<script type="module" src="js/demo2.js?v=46"></script>
-<script type="module" src="js/demo3.js?v=46"></script>
-<script type="module" src="js/demo4.js?v=46"></script>
-<script type="module" src="js/demo5.js?v=46"></script>
-<script src="js/demo6.js?v=46"></script>
-<script src="js/demo7.js?v=46"></script>
+<script src="js/core.js?v=47" charset="utf-8"></script>
+<script src="js/solvers.js?v=47"></script>
+<script src="js/setup.js?v=47"></script>
+<script type="module" src="js/demo0.js?v=47"></script>
+<script type="module" src="js/demo1.js?v=47"></script>
+<script type="module" src="js/demo2.js?v=47"></script>
+<script type="module" src="js/demo3.js?v=47"></script>
+<script type="module" src="js/demo4.js?v=47"></script>
+<script type="module" src="js/demo5.js?v=47"></script>
+<script src="js/demo6.js?v=47"></script>
+<script src="js/demo7.js?v=47"></script>
 
 </body>
 </html>
