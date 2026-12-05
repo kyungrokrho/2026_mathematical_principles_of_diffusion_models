@@ -51,6 +51,12 @@
   ul.setup > li { margin-bottom: 14px; }
   ul.setup d-math[block] { margin: 6px 0; overflow-x: auto; }
   ul.setup ul { margin-top: 4px; }
+  ul.setup li.cont { list-style: none; }
+  ul.setup + figure.setup-fig, figure.setup-fig { margin: 8px 0 18px; }
+  figure.setup-fig figcaption { margin-top: 2px; }
+  a.cite { text-decoration: none; border-bottom: none; color: #555; }
+  ol.refs li { margin-bottom: 6px; font-size: 15px; }
+  ul.toc-tail { list-style: none; padding-left: 0; }
   table.params { border-collapse: collapse; margin: 6px 0; font-size: 15px; }
   table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
   table.params th { font-weight: normal; border-bottom: 1px solid #999; }
@@ -82,13 +88,13 @@
     During training, real data is corrupted with noise at many levels, from slight to almost pure noise.
     A denoising network learns to recover the clean data from each noisy version.
     At inference, sampling starts from pure noise, and the network denoises step by step until a clean sample emerges.
-    Sampling usually takes many steps, often <b>around 1,000</b>, with one network call per step.
+    Sampling usually takes many steps, often <b>around 1,000</b> <a class="cite" href="#ref-1">[1]</a>, with one network call per step.
     Using every step gives high quality but is slow.
     Using fewer steps is faster, but quality drops.</p>
 
   <p>Many few-step samplers have been proposed to speed up sampling.
-    In theory, <b>sampling can be cast as solving an ordinary differential equation (ODE)</b>.
-    Fast samplers like DDIM, DEIS, and DPM-Solver are then ODE solvers that differ in the accuracy of each step.
+    In theory, <b>sampling can be cast as solving an ordinary differential equation (ODE)</b> <a class="cite" href="#ref-2">[2]</a>.
+    Fast samplers like DDIM <a class="cite" href="#ref-3">[3]</a>, DEIS <a class="cite" href="#ref-4">[4]</a>, and DPM-Solver <a class="cite" href="#ref-5">[5]</a> are then ODE solvers that differ in the accuracy of each step.
     The demos below use a one-dimensional Gaussian mixture, where everything is exact.
     The exact setting makes the <b>speed&ndash;accuracy trade-off</b> of each sampler directly visible.</p>
 
@@ -107,10 +113,14 @@
     <li><a href="#one-step-three-ways">One step, three ways</a></li>
     <li><a href="#speed-vs-accuracy">Speed vs accuracy</a></li>
   </ol>
+  <ul class="toc-tail">
+    <li><a href="#references">References</a></li>
+  </ul>
 
   <h2 id="setup">0. Setup</h2>
-  <figure class="l-body">
-    <div id="setup-plot"></div>
+  <figure class="l-body setup-fig">
+    <div id="setup-fig1"></div>
+    <figcaption>Fig. 1. The target <d-math>p_{\text{data}}</d-math> (solid) and the prior <d-math>\mathcal{N}(0, 1)</d-math> (dashed).</figcaption>
   </figure>
   <ul class="setup">
     <li><b>Target</b>
@@ -122,18 +132,42 @@
         <tr><td>3</td><td>0.15</td><td>2.2</td><td>0.1</td></tr>
       </table>
     </li>
+  </ul>
+  <figure class="l-body setup-fig">
+    <div id="setup-fig2"></div>
+    <figcaption>Fig. 2. The schedule: the signal scale <d-math>\alpha_t</d-math> falls from 1 to 0.08 as the noise scale <d-math>\sigma_t</d-math> rises.</figcaption>
+  </figure>
+  <ul class="setup">
     <li><b>Forward process</b>
       <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, 1), \qquad \alpha_t^2 + \sigma_t^2 = 1</d-math>
       <d-math block>\alpha_t = \frac{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{t\, u_{\max} + s}{1 + s}\right)}{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{s}{1 + s}\right)}</d-math>
       <ul>
-        <li>Cosine schedule (Nichol &amp; Dhariwal), truncated
+        <li>Cosine schedule <a class="cite" href="#ref-6">[6]</a>, truncated
           <ul>
-            <li><d-math>s = 0.008</d-math>: a small offset so that <d-math>\alpha_t</d-math> does not fall too fast near <d-math>t = 0</d-math></li>
-            <li><d-math>u_{\max} \approx 0.949</d-math>: chosen so that <d-math>\alpha_1 = 0.08</d-math> instead of 0, close to Stable Diffusion's <d-math>\alpha_T \approx 0.07</d-math></li>
+            <li><d-math>s = 0.008</d-math>: keeps <d-math>\alpha_t</d-math> from falling too fast near <d-math>t = 0</d-math></li>
+            <li><d-math>u_{\max} \approx 0.95</d-math>: gives <d-math>\alpha_1 = 0.08</d-math>, close to Stable Diffusion <a class="cite" href="#ref-7">[7]</a></li>
           </ul>
         </li>
-        <li>Why truncate: with <d-math>\alpha_1 = 0</d-math>, the log-SNR <d-math>\lambda_t = \log(\alpha_t / \sigma_t)</d-math> would reach <d-math>-\infty</d-math> at <d-math>t = 1</d-math>. Truncated, it stays finite: <d-math>\lambda_1 \approx -2.5</d-math> (right plot).</li>
-        <li>The samplers of sections 4&ndash;7 take steps uniform in <d-math>\lambda</d-math> (dots, right plot): equal gaps in <d-math>\lambda</d-math>, crowded near <d-math>t = 0</d-math>.</li>
+      </ul>
+    </li>
+  </ul>
+  <figure class="l-body setup-fig">
+    <div id="setup-fig3"></div>
+    <figcaption>Fig. 3. The log-SNR <d-math>\lambda_t = \log(\alpha_t / \sigma_t)</d-math>; dots mark 10 steps uniform in <d-math>\lambda</d-math>.</figcaption>
+  </figure>
+  <ul class="setup">
+    <li class="cont">
+      <ul>
+        <li>With <d-math>\alpha_1 = 0</d-math>, the log-SNR would reach <d-math>-\infty</d-math> at <d-math>t = 1</d-math>
+          <ul>
+            <li><d-math>\lambda_t = \log(\alpha_t / \sigma_t) = \tfrac{1}{2} \log \mathrm{SNR}_t</d-math>, with <d-math>\mathrm{SNR}_t = \alpha_t^2 / \sigma_t^2</d-math></li>
+          </ul>
+        </li>
+        <li>Truncated, it stays finite
+          <ul>
+            <li><d-math>\lambda_1 \approx -2.5</d-math> (Fig. 3)</li>
+          </ul>
+        </li>
       </ul>
     </li>
     <li><b>Marginals</b>
@@ -143,13 +177,13 @@
         <li>The samplers start from the exact <d-math>p_1</d-math>, so the start adds no error.</li>
       </ul>
     </li>
-    <li><b>Denoiser</b>
+    <li><b>Denoiser</b>: everything below is computed analytically, with no trained network.
       <d-math block>\hat{x}_0(x_t, t) = \mathbb{E}[x_0 \mid x_t] = \sum_{k=1}^{3} r_k(x_t)\, m_k(x_t)</d-math>
-      <d-math block>m_k(x_t) = \mu_k + \frac{\alpha_t \tau_k^2}{\alpha_t^2 \tau_k^2 + \sigma_t^2}\, \big(x_t - \alpha_t \mu_k\big)</d-math>
       <d-math block>r_k(x_t) = \frac{w_k\, \mathcal{N}\!\left(x_t;\; \alpha_t \mu_k,\; \alpha_t^2 \tau_k^2 + \sigma_t^2\right)}{\displaystyle\sum_{j=1}^{3} w_j\, \mathcal{N}\!\left(x_t;\; \alpha_t \mu_j,\; \alpha_t^2 \tau_j^2 + \sigma_t^2\right)}</d-math>
+      <d-math block>m_k(x_t) = \mu_k + \frac{\alpha_t \tau_k^2}{\alpha_t^2 \tau_k^2 + \sigma_t^2}\, \big(x_t - \alpha_t \mu_k\big)</d-math>
       <ul>
-        <li><d-math>r_k(x_t)</d-math>: the probability that <d-math>x_t</d-math> came from component <d-math>k</d-math> (Bayes' rule: component <d-math>k</d-math>'s term of <d-math>p_t(x_t)</d-math> over the total).</li>
-        <li><d-math>m_k(x_t)</d-math>: the mean of <d-math>x_0</d-math> given <d-math>x_t</d-math> and component <d-math>k</d-math> (a Gaussian posterior: the prior mean <d-math>\mu_k</d-math>, pulled toward the observation).</li>
+        <li><d-math>r_k(x_t)</d-math>: the probability that <d-math>x_t</d-math> came from component <d-math>k</d-math>.</li>
+        <li><d-math>m_k(x_t)</d-math>: the mean of <d-math>x_0</d-math> given <d-math>x_t</d-math> and component <d-math>k</d-math>.</li>
         <li><d-math>\hat{x}_0</d-math>: the average of the <d-math>m_k</d-math>, weighted by <d-math>r_k</d-math>.</li>
         <li>This closed form replaces the trained network, so every error on the page comes from the sampler.</li>
       </ul>
@@ -497,33 +531,46 @@
           <li><d-math>W_1 = \int |F_n(x) - F(x)|\, dx</d-math> with the exact cdf <d-math>F</d-math> of <d-math>p_{\text{data}}</d-math>. The exact ODE from these starts has <d-math>W_1</d-math> = <span id="demo7-w1exact"></span>, so <d-math>W_1</d-math> shows the solver's error alone.</li>
           <li>NFE accounting, all on grids uniform in <d-math>\lambda</d-math>: DDIM and DEIS take NFE steps of 1 call each (DEIS reuses earlier values). Our DEIS fits its polynomial in <d-math>\lambda</d-math>, not in <d-math>t</d-math> as the original tAB-DEIS does. DPM-Solver-2 takes NFE/2 steps of 2 calls; an odd NFE adds one final DDIM step.</li>
           <li>Measured slopes from 50 to 100 NFE: about 1.0 for DDIM, 2.4 for DEIS-2, 1.8 for DPM-Solver-2, and ≈2.7 for DEIS-3 (not 3: its first, low-order steps cap it in the limit).</li>
-          <li>With NFE <d-math>\le 6</d-math>, DPM-Solver-2's steps are huge (<d-math>h \approx 2.5</d-math>&ndash;<d-math>4</d-math>). The weight <d-math>e^{-\lambda}</d-math> then sits near <d-math>\lambda_t</d-math>, yet it applies the midpoint's ε̂, taken from an inaccurate half step, to the whole step, and overshoots; its error is not even monotone there. Its order-2 behavior shows from about 10 NFE. The blow-up comes from the ε-prediction form with huge steps; the later DPM-Solver++ (x&#770;<sub>0</sub>-prediction) addresses it, but is out of scope here.</li>
+          <li>With NFE <d-math>\le 6</d-math>, DPM-Solver-2's steps are huge (<d-math>h \approx 2.5</d-math>&ndash;<d-math>4</d-math>). The weight <d-math>e^{-\lambda}</d-math> then sits near <d-math>\lambda_t</d-math>, yet it applies the midpoint's ε̂, taken from an inaccurate half step, to the whole step, and overshoots; its error is not even monotone there. Its order-2 behavior shows from about 10 NFE. The blow-up comes from the ε-prediction form with huge steps; the later DPM-Solver++ <a class="cite" href="#ref-8">[8]</a> (x&#770;<sub>0</sub>-prediction) addresses it, but is out of scope here.</li>
         </ul>
       </div>
     </figcaption>
   </figure>
+
+  <h2 id="references">References</h2>
+  <ol class="refs">
+    <li id="ref-1">J. Ho, A. Jain, P. Abbeel. <em>Denoising Diffusion Probabilistic Models.</em> NeurIPS 2020. <a href="https://arxiv.org/abs/2006.11239">arXiv:2006.11239</a></li>
+    <li id="ref-2">Y. Song, J. Sohl-Dickstein, D. P. Kingma, A. Kumar, S. Ermon, B. Poole. <em>Score-Based Generative Modeling through Stochastic Differential Equations.</em> ICLR 2021. <a href="https://arxiv.org/abs/2011.13456">arXiv:2011.13456</a></li>
+    <li id="ref-3">J. Song, C. Meng, S. Ermon. <em>Denoising Diffusion Implicit Models.</em> ICLR 2021. <a href="https://arxiv.org/abs/2010.02502">arXiv:2010.02502</a></li>
+    <li id="ref-4">Q. Zhang, Y. Chen. <em>Fast Sampling of Diffusion Models with Exponential Integrator.</em> ICLR 2023. <a href="https://arxiv.org/abs/2204.13902">arXiv:2204.13902</a></li>
+    <li id="ref-5">C. Lu, Y. Zhou, F. Bao, J. Chen, C. Li, J. Zhu. <em>DPM-Solver: A Fast ODE Solver for Diffusion Probabilistic Model Sampling in Around 10 Steps.</em> NeurIPS 2022. <a href="https://arxiv.org/abs/2206.00927">arXiv:2206.00927</a></li>
+    <li id="ref-6">A. Nichol, P. Dhariwal. <em>Improved Denoising Diffusion Probabilistic Models.</em> ICML 2021. <a href="https://arxiv.org/abs/2102.09672">arXiv:2102.09672</a></li>
+    <li id="ref-7">R. Rombach, A. Blattmann, D. Lorenz, P. Esser, B. Ommer. <em>High-Resolution Image Synthesis with Latent Diffusion Models (Stable Diffusion).</em> CVPR 2022. <a href="https://arxiv.org/abs/2112.10752">arXiv:2112.10752</a></li>
+    <li id="ref-8">C. Lu, Y. Zhou, F. Bao, J. Chen, C. Li, J. Zhu. <em>DPM-Solver++: Fast Solver for Guided Sampling of Diffusion Probabilistic Models.</em> arXiv 2022. <a href="https://arxiv.org/abs/2211.01095">arXiv:2211.01095</a></li>
+    <li id="ref-9">C.-H. Lai, Y. Song, D. Kim, Y. Mitsufuji, S. Ermon. <em>The Principles of Diffusion Models.</em> arXiv 2025 (course text; this page follows Ch. 9). <a href="https://arxiv.org/abs/2510.21890">arXiv:2510.21890</a></li>
+  </ol>
 </d-article>
 
 <d-appendix>
   <h3>About</h3>
   <p>Final project, <em>Mathematical Principles of Diffusion Models</em>, Fall 2026.
-    Based on Ch. 9 of <a href="https://arxiv.org/abs/2510.21890">The Principles of Diffusion Models</a>.
+    Based on Ch. 9 of <a href="https://arxiv.org/abs/2510.21890">The Principles of Diffusion Models</a> <a class="cite" href="#ref-9">[9]</a>.
     <a href="https://github.com/kyungrokrho/2026_mathematical_principles_of_diffusion_models">Source code</a> ·
     Layout: <a href="https://github.com/distillpub/template">Distill template</a>.</p>
 </d-appendix>
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=23" charset="utf-8"></script>
-<script src="js/solvers.js?v=23"></script>
-<script src="js/setup.js?v=23"></script>
-<script type="module" src="js/demo1.js?v=23"></script>
-<script type="module" src="js/demo2.js?v=23"></script>
-<script type="module" src="js/demo3.js?v=23"></script>
-<script type="module" src="js/demo4.js?v=23"></script>
-<script type="module" src="js/demo5.js?v=23"></script>
-<script src="js/demo6.js?v=23"></script>
-<script src="js/demo7.js?v=23"></script>
+<script src="js/core.js?v=24" charset="utf-8"></script>
+<script src="js/solvers.js?v=24"></script>
+<script src="js/setup.js?v=24"></script>
+<script type="module" src="js/demo1.js?v=24"></script>
+<script type="module" src="js/demo2.js?v=24"></script>
+<script type="module" src="js/demo3.js?v=24"></script>
+<script type="module" src="js/demo4.js?v=24"></script>
+<script type="module" src="js/demo5.js?v=24"></script>
+<script src="js/demo6.js?v=24"></script>
+<script src="js/demo7.js?v=24"></script>
 
 </body>
 </html>

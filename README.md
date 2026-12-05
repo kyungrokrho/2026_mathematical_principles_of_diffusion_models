@@ -219,5 +219,6 @@ An internet connection is needed for the Distill template and Three.js CDNs.
 - C. Lu, Y. Zhou, F. Bao, J. Chen, C. Li, J. Zhu. *DPM-Solver: A Fast ODE Solver for Diffusion Probabilistic Model Sampling in Around 10 Steps.* NeurIPS 2022. arXiv:2206.00927.
 - C. Lu, Y. Zhou, F. Bao, J. Chen, C. Li, J. Zhu. *DPM-Solver++: Fast Solver for Guided Sampling of Diffusion Probabilistic Models.* 2022. arXiv:2211.01095. (Mentioned only; not implemented.)
 - A. Nichol, P. Dhariwal. *Improved Denoising Diffusion Probabilistic Models.* ICML 2021. arXiv:2102.09672. (Cosine schedule.)
+- R. Rombach, A. Blattmann, D. Lorenz, P. Esser, B. Ommer. *High-Resolution Image Synthesis with Latent Diffusion Models.* CVPR 2022. arXiv:2112.10752. (Stable Diffusion; its α_T ≈ 0.07 is the reference for α₁ = 0.08 here.)
 
 Page layout: [Distill template](https://github.com/distillpub/template) (Apache-2.0). 3D rendering: [Three.js](https://threejs.org/).
