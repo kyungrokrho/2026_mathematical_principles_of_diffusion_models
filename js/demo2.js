@@ -1,4 +1,4 @@
-// demo2.js (section 2, Fig. 6): Algorithm 1 of DDPM run in the browser. The network is
+// demo2.js (section 2, Fig. 5): Algorithm 1 of DDPM run in the browser. The network is
 // eps_theta(x, t) = sigma_t x + alpha_t g(x, t), with g a small MLP (inputs x and a time
 // embedding, 2 hidden tanh layers of 32 units, manual backprop, Adam). The skip term keeps the
 // x0 view, (x - sigma eps_theta) / alpha, from blowing up the error where alpha_t is small

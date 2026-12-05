@@ -49,7 +49,7 @@ All 3D demos (Setup and sections 1, 3, 4) draw the surface $p_t(x)$ over $(t, x)
 |---|---|---|---|---|
 | 0 | Setup | Static plots: $p_{\text{data}}$ with $\mathcal{N}(0,1)$, and $\alpha_t$, $\sigma_t$, plus a 3D demo of 4 forward noising runs from one $x_0$ with the $\pm2\sigma_t$ lines. | $x_0$, $t$/Play, New noise | The exact target and the schedule. |
 | 1 | What is a diffusion model? | Fig. 4 (static): per-step noise variance $\beta_i$ against DDPM's linear schedule. 4 DDPM runs (1000 steps uniform in $t$) from one $x_1$; fresh noise at every step, so they end at different data points. | $x_1$, $t$/Play, New noise | Generation is gradual denoising from noise. |
-| 2 | How we train | Fig. 5 (static): for one coarse step, the conditional targets $p(x_{i-1}\mid x_i, x_0)$, their average $p(x_{i-1}\mid x_i)$ and the best model step, which shares its mean. Fig. 6: a small MLP $\varepsilon_\theta$ trained in the browser with Algorithm 1, shown as $\varepsilon$ or as $x_0$ against the exact conditional mean, with the running loss and its floor. | Train/Pause, Reset, $t$, $\varepsilon$ / $x_0$ view | Training against the known $x_0$ has the same minimizer as the true reverse step; it reduces to noise-prediction regression, whose optimum is the conditional mean. |
+| 2 | How we train | Fig. 5: a small MLP $\varepsilon_\theta$ trained in the browser with Algorithm 1, shown as $\varepsilon$ or as $x_0$ against the exact conditional mean, with the running loss and its floor. | Train/Pause, Reset, $t$, $\varepsilon$ / $x_0$ view | Training against the known $x_0$ has the same minimizer as the true reverse step; it reduces to noise-prediction regression, whose optimum is the conditional mean. |
 | 3 | Why DDPM needs many steps | The DDPM step as a blend $c_1\hat{x}_0 + c_2 x_i + \sqrt{\tilde\beta_i}z$. Demo: DDPM with $N \in \{1,2,5,10,20,50,100,1000\}$ steps uniform in $t$ (NFE $= N$): 4 runs on the surface, the prediction $\hat{x}_0$ of one run, and a histogram of 4000 endpoints with $W_1$. | $x_1$, $N$, $t$/Play, New noise | $\hat{x}_0$ is an average that early on lies *between* modes, so DDPM moves only a little toward it per step. With few steps, samples collapse onto the averages and miss the modes. Cost is counted in NFE. |
 | 4 | Sampling is solving an ODE | Exact probability-flow paths (quantile lines), the exact path from $x_1$, and DDIM with $N$ steps; optional DDPM runs. | $x_1$, $N$, $t$/Play, Show DDPM | Without noise, sampling is a deterministic ODE; in 1D its solution keeps quantiles. |
 | 5 | One step, three ways | One step $[\lambda_t,\lambda_s]$: the exact $\hat\varepsilon$ along the exact path, and how DDIM (constant), DEIS-3 (extrapolated parabola) and DPM-Solver-2 (midpoint value) approximate it. A lower panel shows where each lands. | $x_1$, $N$, step $k$, click legend to shade a solver's gap | The solvers differ only in how they approximate $\hat\varepsilon$ inside the exponential integral. |
@@ -179,12 +179,11 @@ js/solvers.js       exactOde (quantile map), DDPM path + batched endpoints on a 
                     DEIS (closed-form weights via psi_j), batched endpoint versions, W1 to p_data
 js/surface3d.js     shared Three.js scaffold for the 3D p_t(x) surface demos (on-demand rendering,
                     sliders, Play, camera presets, line/dot/segment helpers)
-js/setup.js         static SVG Figs. 1-5: p_data, N(0,1), schedule, log-SNR, beta_i (Fig. 4),
-                    the conditional targets vs the true reverse step (Fig. 5)
+js/setup.js         static SVG Figs. 1-4: p_data, N(0,1), schedule, log-SNR, beta_i (Fig. 4)
 js/demo1.js         section 1: DDPM runs from one x1
 js/demo0.js         Setup: forward noising runs from one x0 on the p_t surface
 js/demo2.js         section 2: Algorithm 1 in the browser, a small MLP eps_theta (manual backprop,
-                    Adam) vs E[eps | x_t] / E[x0 | x_t], loss vs its floor (Fig. 6)
+                    Adam) vs E[eps | x_t] / E[x0 | x_t], loss vs its floor (Fig. 5)
 js/demo4.js         section 3: DDPM with N = NFE steps uniform in t, x0hat of one run,
                     endpoint histogram and W1
 js/demo5.js         section 4: exact PF-ODE flow lines vs DDIM (and optional DDPM runs)

@@ -66,7 +66,7 @@
   table.params { border-collapse: collapse; margin: 8px auto 16px; font-size: 15px; }
   table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
   table.params th { font-weight: normal; border-bottom: 1px solid #999; }
-  /* Collapsible blocks (proof, Fig. 6 and demo details): small grey summary with a triangle. */
+  /* Collapsible blocks (proof, Fig. 5 and demo details): small grey summary with a triangle. */
   details.proof, figcaption details.details { margin: 6px 0 14px; }
   details.proof > summary, figcaption details.details > summary { cursor: pointer; color: #777;
     font-size: 14px; user-select: none; width: max-content; }
@@ -75,6 +75,8 @@
   details.proof[open] > summary { margin-bottom: 6px; }
   details.proof > :not(summary) { margin-left: 1.1em; }
   details.proof p { font-size: 16px; }
+  d-article > d-math.fit { font-size: 0.88em; }
+  details.proof > d-math.fit { font-size: 0.94em; }
   details.proof > d-math[block] { display: flex; justify-content: safe center; margin: 8px 0 8px 1.1em; overflow-x: auto; }
   figcaption details.details > ul { margin-left: 0.6em; }
   /* Algorithm float in the style of a paper: rules above, under the header and below. */
@@ -354,39 +356,37 @@
   <p>During training <d-math>x_0</d-math> is known, so the closed form <d-math>p(x_{i-1} \mid x_i, x_0)</d-math> of section 1 is available.
     We would like to use it as the target instead.
     With <d-math>p_\theta</d-math> short for the model step, the two objectives differ by a constant <d-math>C</d-math> that does not depend on <d-math>\theta</d-math>.</p>
-  <d-math block>\mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) \right]</d-math>
-  <d-math block>= \mathbb{E}_{x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta \big) \right] + C</d-math>
-  <p><b>So training against the known <d-math>x_0</d-math> gives the same minimizer as training against the true reverse step.</b></p>
+  <d-math block class="fit">\mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta ) \big] = \mathbb{E}_{x_i}\big[ D_{\mathrm{KL}}( p(x_{i-1} \mid x_i) \,\|\, p_\theta ) \big] + C</d-math>
+  <p><b>So training against the known <d-math>x_0</d-math> gives the same minimizer as training against the true reverse step.</b>
+    The constant <d-math>C</d-math> does not depend on <d-math>\theta</d-math>, so both objectives have the same gradient in <d-math>\theta</d-math>.
+    Exact gradient descent on either one takes the same steps, and sampled gradients agree in expectation.</p>
   <details class="proof">
     <summary>Proof</summary>
-    <p>The average over <d-math>x_0</d-math> and <d-math>x_i</d-math> uses the joint <d-math>p(x_i)\, p(x_0 \mid x_i)</d-math>, which equals <d-math>p(x_0)\, p(x_i \mid x_0)</d-math>.
-      Fix <d-math>i \geq 2</d-math> and <d-math>x_i</d-math>, and split the conditional KL into two expectations.</p>
-    <d-math block>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big)</d-math>
-    <d-math block>= \mathbb{E}_{p(x_{i-1} \mid x_i, x_0)}\big[ \log p(x_{i-1} \mid x_i, x_0) \big]</d-math>
-    <d-math block>- \, \mathbb{E}_{p(x_{i-1} \mid x_i, x_0)}\big[ \log p_\theta(x_{i-1} \mid x_i) \big]</d-math>
-    <p>The first term has no <d-math>\theta</d-math>.
-      Average the second term over <d-math>p(x_0 \mid x_i)</d-math>.
-      The integral of section 1 merges the two densities into the true reverse step.</p>
-    <d-math block>\int\!\!\int p(x_0 \mid x_i)\, p(x_{i-1} \mid x_i, x_0) \log p_\theta\; dx_{i-1}\, dx_0</d-math>
-    <d-math block>= \int p(x_{i-1} \mid x_i) \log p_\theta\; dx_{i-1}</d-math>
-    <p>Add and subtract <d-math>\mathbb{E}_{p(x_{i-1} \mid x_i)}[\log p(x_{i-1} \mid x_i)]</d-math> to write the negative of this term as a KL.</p>
-    <d-math block>-\int p(x_{i-1} \mid x_i) \log p_\theta\; dx_{i-1}</d-math>
-    <d-math block>= D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta \big) - \mathbb{E}_{p(x_{i-1} \mid x_i)}\big[ \log p(x_{i-1} \mid x_i) \big]</d-math>
-    <p>Only this KL depends on <d-math>\theta</d-math>.
-      The same integral of section 1 writes the subtracted term as an average over <d-math>p(x_0 \mid x_i)</d-math> of <d-math>\mathbb{E}_{p(x_{i-1} \mid x_i, x_0)}[\log p(x_{i-1} \mid x_i)]</d-math>.
-      It then joins the first term into one KL.
-      Averaging over <d-math>x_i</d-math> gives the identity with</p>
-    <d-math block>C = \mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p(x_{i-1} \mid x_i) \big) \right].</d-math>
+    <p>Fix <d-math>i \geq 2</d-math> and <d-math>x_i</d-math>.
+      Write <d-math>P_0 = p(x_{i-1} \mid x_i, x_0)</d-math>, which depends on <d-math>x_0</d-math>, and <d-math>P = p(x_{i-1} \mid x_i)</d-math>.
+      As above, <d-math>p_\theta</d-math> is the model step <d-math>p_\theta(x_{i-1} \mid x_i)</d-math>.</p>
+    <p><b>Step 1.</b> By the definition of KL,</p>
+    <d-math block>D_{\mathrm{KL}}(P_0 \,\|\, p_\theta) = \mathbb{E}_{P_0}[\log P_0] - \mathbb{E}_{P_0}[\log p_\theta].</d-math>
+    <p><b>Step 2.</b> Average both sides over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>.</p>
+    <d-math block class="fit">\mathbb{E}_{x_0 \mid x_i}[D_{\mathrm{KL}}(P_0 \,\|\, p_\theta)] = \mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log P_0] - \mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log p_\theta]</d-math>
+    <p><b>Step 3.</b> Section 1 gives <d-math>\int p(x_0 \mid x_i)\, P_0\, dx_0 = P</d-math>.
+      So for any <d-math>f(x_{i-1})</d-math> that does not depend on <d-math>x_0</d-math>, swapping the two integrals gives</p>
+    <d-math block>\mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[f] = \int\!\!\int p(x_0 \mid x_i)\, P_0\, f \; dx_{i-1}\, dx_0</d-math>
+    <d-math block>= \int f \left( \int p(x_0 \mid x_i)\, P_0\, dx_0 \right) dx_{i-1} = \mathbb{E}_P[f].</d-math>
+    <p><b>Step 4.</b> With <d-math>f = \log p_\theta</d-math>, the last term of step 2 becomes</p>
+    <d-math block>\mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log p_\theta] = \mathbb{E}_P[\log p_\theta].</d-math>
+    <p><b>Step 5.</b> By the definition of KL again,</p>
+    <d-math block>-\mathbb{E}_P[\log p_\theta] = D_{\mathrm{KL}}(P \,\|\, p_\theta) - \mathbb{E}_P[\log P].</d-math>
+    <p><b>Step 6.</b> Put steps 4 and 5 into step 2, and call the two terms without <d-math>p_\theta</d-math> together <d-math>R</d-math>.</p>
+    <d-math block>\mathbb{E}_{x_0 \mid x_i}[D_{\mathrm{KL}}(P_0 \,\|\, p_\theta)] = D_{\mathrm{KL}}(P \,\|\, p_\theta) + R</d-math>
+    <p><b>Step 7.</b> The term <d-math>R</d-math> has no <d-math>\theta</d-math>.
+      Step 3 with <d-math>f = \log P</d-math> turns <d-math>\mathbb{E}_P[\log P]</d-math> into <d-math>\mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log P]</d-math>, so <d-math>R</d-math> is one KL.</p>
+    <d-math block>R = \mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log P_0] - \mathbb{E}_P[\log P] = \mathbb{E}_{x_0 \mid x_i}[D_{\mathrm{KL}}(P_0 \,\|\, P)]</d-math>
+    <p><b>Step 8.</b> Average over <d-math>x_i \sim p(x_i)</d-math>.
+      Since <d-math>p(x_i)\, p(x_0 \mid x_i) = p(x_0)\, p(x_i \mid x_0)</d-math>, the two averages make <d-math>\mathbb{E}_{x_0, x_i}</d-math>.
+      This is the identity, with a constant that is at least zero and has no <d-math>\theta</d-math>.</p>
+    <d-math block>C = \mathbb{E}_{x_0, x_i}[D_{\mathrm{KL}}(P_0 \,\|\, P)] \geq 0</d-math>
   </details>
-  <p>Fig. 5 takes one large step from <d-math>t_i = 0.6</d-math> to <d-math>t_{i-1} = 0.3</d-math> at <d-math>x_i = 0.3</d-math>.
-    Each thin target assumes a different <d-math>x_0</d-math>, so they disagree.
-    Their average is the true reverse step, and the best Gaussian with variance <d-math>\tilde{\beta}_i</d-math> has the same mean.
-    Over 1000 small steps the true step is close to Gaussian, so matching the mean is enough.</p>
-  <figure class="l-body setup-fig">
-    <div id="setup-fig6"></div>
-    <figcaption>Fig. 5. Conditional targets for many <d-math>x_0</d-math> (thin), their average (solid) and the best model step (dashed).</figcaption>
-  </figure>
-  <p>Summed over <d-math>i</d-math>, these conditional KLs are the middle terms of the ELBO in DDPM <a class="cite" href="#ref-1">[1]</a>.</p>
 
   <h3>From KL to Algorithm 1</h3>
   <p>Both Gaussians have variance <d-math>\tilde{\beta}_i</d-math>, so the KL is the squared distance between their means divided by <d-math>2 \tilde{\beta}_i</d-math>.</p>
@@ -422,7 +422,7 @@
   <d-math block>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i] = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\; \mathbb{E}[\varepsilon \mid x_i]}{\sqrt{\bar{\alpha}_i}}.</d-math>
   <p><b>Predicting the noise and predicting <d-math>x_0</d-math> give the same model.</b>
     The other demos use this exact denoiser.</p>
-  <p>Press Train in Fig. 6 to run Algorithm 1 on a small network.
+  <p>Press Train in Fig. 5 to run Algorithm 1 on a small network.
     The solid curve approaches the dashed exact one.
     The view buttons show the same network as a noise prediction or as an <d-math>x_0</d-math> prediction.
     Near <d-math>t = 1</d-math> the <d-math>x_0</d-math> reading stays wavy.
@@ -447,7 +447,7 @@
       </span>
     </div>
     <div id="demo2-loss"></div>
-    <figcaption>Fig. 6. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).
+    <figcaption>Fig. 5. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
@@ -694,16 +694,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=53" charset="utf-8"></script>
-<script src="js/solvers.js?v=53"></script>
-<script src="js/setup.js?v=53"></script>
-<script type="module" src="js/demo0.js?v=53"></script>
-<script type="module" src="js/demo1.js?v=53"></script>
-<script type="module" src="js/demo2.js?v=53"></script>
-<script type="module" src="js/demo4.js?v=53"></script>
-<script type="module" src="js/demo5.js?v=53"></script>
-<script src="js/demo6.js?v=53"></script>
-<script src="js/demo7.js?v=53"></script>
+<script src="js/core.js?v=54" charset="utf-8"></script>
+<script src="js/solvers.js?v=54"></script>
+<script src="js/setup.js?v=54"></script>
+<script type="module" src="js/demo0.js?v=54"></script>
+<script type="module" src="js/demo1.js?v=54"></script>
+<script type="module" src="js/demo2.js?v=54"></script>
+<script type="module" src="js/demo4.js?v=54"></script>
+<script type="module" src="js/demo5.js?v=54"></script>
+<script src="js/demo6.js?v=54"></script>
+<script src="js/demo7.js?v=54"></script>
 
 </body>
 </html>

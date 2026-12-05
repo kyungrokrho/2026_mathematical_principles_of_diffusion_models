@@ -1,12 +1,10 @@
-// setup.js: the static figures of sections 0 to 2, one plain SVG each; needs core.js (globals).
-// The container ids keep their first numbering (#setup-fig4 was removed); the page numbers are given first.
+// setup.js: the static figures of sections 0 and 1, one plain SVG each; needs core.js (globals).
+// The container ids keep their first numbering (#setup-fig4 and #setup-fig6 were removed); the page numbers are given first.
 //   Fig. 1 (#setup-fig1): target p_data (solid) and prior N(0,1) (dashed).
 //   Fig. 2 (#setup-fig2): the schedule alpha_t (solid), sigma_t (dashed).
 //   Fig. 3 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
 //   10-step grid uniform in lambda (logSnrGrid, used by sections 4-6).
 //   Fig. 4 (#setup-fig5, in section 1): beta_i on this page's grid (solid) and in DDPM (dashed).
-//   Fig. 5 (#setup-fig6, in section 2): for one coarse step, the conditional targets
-//   p(x_{i-1} | x_i, x0) (thin), their average p(x_{i-1} | x_i) (solid), the best model step (dashed).
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -95,39 +93,5 @@
     const path = (pts) => pts.map(([t, y], i) => (i ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(y).toFixed(1)).join('');
     add('path', { d: path(ddpm), fill: 'none', stroke: '#8a929c', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
     add('path', { d: path(ours), fill: 'none', stroke: '#3d4452', 'stroke-width': 2.5 });
-  });
-
-  // Fig. 5 (#setup-fig6, section 2): one coarse reverse step t_i = 0.6 -> t_{i-1} = 0.3 from x_i = 0.3.
-  // Thin: the conditional targets p(x_{i-1} | x_i, x0) = N(mu~(x0), beta~) for 24 x0 at the
-  // (j + 0.5)/24 quantiles of the exact posterior p(x0 | x_i). Solid: their exact average, the
-  // true reverse step p(x_{i-1} | x_i). The posterior is a Gaussian mixture and mu~ is linear in
-  // x0, so the average is the mixture sum_k r_k N(mu~(m_k), c0^2 V_k + beta~). Dashed: the best
-  // Gaussian with variance beta~, N(mu~(x0hat), beta~), whose mean equals the mean of the solid.
-  const F6 = { ti: 0.6, tp: 0.3, x: 0.3, n: 24 };
-  plot('setup-fig6', [-3, 3], [0, 1.1], [-3, -2, -1, 0, 1, 2, 3], [0, 0.5, 1], sub('x', 'i−1'), 'density', ({ sx, sy, add, curve }) => {
-    const { ti, tp, x } = F6, a = model.sch.alpha(ti), s = model.sch.sigma(ti);
-    const ab = a * a, abp = model.sch.alpha(tp) ** 2, ai = ab / abp;
-    const bt = (1 - abp) / (1 - ab) * (1 - ai);                                  // beta~_i
-    const c0 = Math.sqrt(abp) * (1 - ai) / (1 - ab), cx = Math.sqrt(ai) * (1 - abp) / (1 - ab);
-    const mut = (x0) => c0 * x0 + cx * x;                                         // mu~_i(x0)
-    const { r, x0: x0hat } = model.denoise(x, ti);
-    const post = model.c.map((c) => { const v = a * a * c.s * c.s + s * s; return { m: c.mu + a * c.s * c.s * (x - a * c.mu) / v, V: c.s * c.s * s * s / v }; });
-    const cdf = (z) => post.reduce((F, p, k) => F + r[k] * normCdf((z - p.m) / Math.sqrt(p.V)), 0);
-    const qinv = (u) => { let lo = -6, hi = 6; for (let i = 0; i < 50; i++) { const mid = 0.5 * (lo + hi); if (cdf(mid) < u) lo = mid; else hi = mid; } return 0.5 * (lo + hi); };
-    const xs = linspace(-3, 3, 361);
-    let top = 0;
-    for (let j = 0; j < F6.n; j++) {
-      const m = mut(qinv((j + 0.5) / F6.n));
-      curve((y) => normPdf(y, m, bt), xs, { stroke: '#8a929c', 'stroke-width': 0.9, 'stroke-opacity': 0.55 });
-      if (j === 0) top = m;
-    }
-    const avg = (y) => post.reduce((acc, p, k) => acc + r[k] * normPdf(y, mut(p.m), c0 * c0 * p.V + bt), 0);
-    curve(avg, xs, { stroke: '#3d4452', 'stroke-width': 2.5 });
-    curve((y) => normPdf(y, mut(x0hat), bt), xs, { stroke: '#D55E00', 'stroke-width': 2, 'stroke-dasharray': '6 4' });
-    const peak = normPdf(0, 0, bt);
-    const halo = { stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' };   // readable over the thin curves
-    add('text', { x: sx(top) - 10, y: sy(peak) - 6, 'text-anchor': 'end', fill: '#8a929c', ...halo }, `p(${sub('x', 'i−1')} | ${sub('x', 'i')}, ${sub('x', '0')})`);
-    add('text', { x: sx(1.25), y: sy(avg(1.25)) - 12, fill: '#3d4452', ...halo }, `p(${sub('x', 'i−1')} | ${sub('x', 'i')})`);
-    add('text', { x: sx(mut(x0hat)) - 8, y: sy(peak) - 8, 'text-anchor': 'end', fill: '#D55E00', ...halo }, sub('p', 'θ'));
   });
 })();
