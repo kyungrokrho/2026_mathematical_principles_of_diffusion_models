@@ -183,26 +183,25 @@
   <p>This closed form replaces the trained network, so every error on the page comes from the sampler.</p>
 
   <h3>Why not jump straight to <d-math>\hat{x}_0</d-math>?</h3>
-  <p>Given <d-math>x_t</d-math>, the denoiser already gives an estimate <d-math>\hat{x}_0(x_t, t)</d-math>.
+  <p>For any <d-math>x_t</d-math>, the denoiser already returns an estimate <d-math>\hat{x}_0(x_t, t)</d-math>.
     One might simply output it in a single step.
     But <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math> is the mean of the posterior <d-math>p(x_0 \mid x_t)</d-math>, not a sample from it.
     Near <d-math>t = 1</d-math>, <d-math>x_t</d-math> says almost nothing about <d-math>x_0</d-math>.
-    The posterior then spreads over all three modes, and its mean falls between them, where <d-math>p_{\text{data}}</d-math> is low.
-    At <d-math>t = 1</d-math>, every start <d-math>x</d-math> in <d-math>[-3, 3]</d-math> gives <d-math>\hat{x}_0(x, 1)</d-math> between <d-math>-1.15</d-math> and <d-math>-0.05</d-math>.
-    The start <d-math>x = 0</d-math> gives <d-math>-0.674</d-math>, almost exactly the overall mean <d-math>\sum_k w_k \mu_k = -0.675</d-math>.
-    The modes sit at <d-math>-1.8</d-math>, <d-math>0.3</d-math> and <d-math>2.2</d-math>, so this whole range lies in the gap between the first two, far from the third.</p>
+    The posterior then spreads over all three modes, and its mean falls between them, often where <d-math>p_{\text{data}}</d-math> is low.</p>
+  <p>At <d-math>t = 1</d-math>, every start <d-math>x</d-math> in <d-math>[-3, 3]</d-math> gives <d-math>\hat{x}_0(x, 1)</d-math> between <d-math>-1.15</d-math> and <d-math>-0.05</d-math>, close to the overall mean <d-math>\sum_k w_k \mu_k = -0.675</d-math>.
+    This whole range lies between the first two modes, <d-math>-1.8</d-math> and <d-math>0.3</d-math>, far from the third at <d-math>2.2</d-math>.</p>
   <p>Jumping straight from noise to <d-math>\hat{x}_0</d-math> therefore turns every start into nearly the same average point.
     The samples collapse rather than cover the three modes.
     A diffusion model instead takes many small steps.
     Each step moves only a little toward <d-math>\hat{x}_0</d-math> and adds fresh noise.
-    As <d-math>t</d-math> falls, the posterior narrows to a single mode, so the run commits to one mode gradually.
-    Section 3 shows this prediction step by step.</p>
+    As <d-math>t</d-math> falls, the posterior narrows onto one mode, and the run gradually commits to it.
+    Section 3 shows how <d-math>\hat{x}_0</d-math> changes along a run.</p>
 
   <h2 id="what-is-diffusion">1. What is a diffusion model?</h2>
-  <p>A diffusion model generates data by <b>removing noise step by step</b>, starting from pure noise.</p>
+  <p>A diffusion model generates data by <b>removing noise step by step</b>, starting from noise.</p>
 
   <h3>How DDPM works</h3>
-  <p>DDPM <a class="cite" href="#ref-1">[1]</a> generates data by running the forward chain from Setup backwards.
+  <p>DDPM <a class="cite" href="#ref-1">[1]</a> runs the forward chain from Setup in reverse.
     It starts from pure noise <d-math>x_N \sim \mathcal{N}(0, 1)</d-math> and steps from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math> until it reaches <d-math>x_0</d-math>.</p>
   <p>The reverse step has a closed form when <d-math>x_0</d-math> is known.
     Write <d-math>q</d-math> for the distributions of the forward chain.
@@ -217,24 +216,24 @@
   <d-math block>\tilde{\mu}_i = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}\, x_0 + \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}\, x_i</d-math>
   <d-math block>\tilde{\beta}_i = \frac{1 - \bar{\alpha}_{i-1}}{1 - \bar{\alpha}_i}\, (1 - a_i)</d-math>
   <p>During sampling, <d-math>x_0</d-math> is unknown.
-    DDPM trains a network <d-math>\varepsilon_\theta(x_i, i)</d-math> to predict the noise <d-math>\varepsilon</d-math> in <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>, as section 2 explains.
+    As section 2 explains, DDPM trains a network <d-math>\varepsilon_\theta(x_i, i)</d-math> to predict the noise <d-math>\varepsilon</d-math> in <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>.
     With the prediction <d-math>\hat{\varepsilon} = \varepsilon_\theta(x_i, i)</d-math>, the estimate of <d-math>x_0</d-math> is</p>
   <d-math block>\hat{x}_0 = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\, \hat{\varepsilon}}{\sqrt{\bar{\alpha}_i}}.</d-math>
-  <p>Substituting <d-math>\hat{x}_0</d-math> for <d-math>x_0</d-math> in <d-math>\tilde{\mu}_i</d-math> gives the DDPM step, Algorithm 2 of DDPM <a class="cite" href="#ref-1">[1]</a> with <d-math>\sigma_i^2 = \tilde{\beta}_i</d-math>.</p>
+  <p>Substituting <d-math>\hat{x}_0</d-math> for <d-math>x_0</d-math> in <d-math>\tilde{\mu}_i</d-math> gives the update of Algorithm 2 in <a class="cite" href="#ref-1">[1]</a>, with noise variance <d-math>\tilde{\beta}_i</d-math>.</p>
   <d-math block>x_{i-1} = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \hat{\varepsilon} \right) + \sqrt{\tilde{\beta}_i}\; z, \qquad z \sim \mathcal{N}(0, 1)</d-math>
   <p>Each step subtracts a fraction of the predicted noise, rescales by <d-math>1/\sqrt{a_i}</d-math>, and adds fresh noise with variance <d-math>\tilde{\beta}_i</d-math>.
-    The last step adds no noise, because <d-math>\bar{\alpha}_0 = 1</d-math>, the empty product, makes <d-math>\tilde{\beta}_1 = 0</d-math>.</p>
+    At the last step, <d-math>i = 1</d-math>, the empty product gives <d-math>\bar{\alpha}_0 = 1</d-math>, so <d-math>\tilde{\beta}_1 = 0</d-math> and no noise is added.</p>
 
   <h3>On this page</h3>
   <p>Like DDPM, we use <d-math>N = 1000</d-math> steps, evenly spaced in time at <d-math>t_i = i / N</d-math>.
     The network input <d-math>i</d-math> corresponds to the time <d-math>t_i</d-math>.
-    The coefficients come from the schedule from Setup, with <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
-    The noise variances <d-math>\beta_i = 1 - a_i</d-math> then range from about <d-math>4 \times 10^{-5}</d-math> near the data to 0.036 near the noise.
+    The coefficients come from the Setup schedule, with <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
+    The noise variances <d-math>\beta_i = 1 - a_i</d-math> then range from about <d-math>4 \times 10^{-5}</d-math> at <d-math>t \approx 0</d-math> to 0.036 at <d-math>t = 1</d-math>.
     DDPM's linear schedule uses a similar range, from <d-math>10^{-4}</d-math> to 0.02.</p>
-  <p>The demos start from the point <d-math>x_N</d-math> at <d-math>t = 1</d-math>, which their slider calls <d-math>x_1</d-math>.
+  <p>The demos start from <d-math>x_N</d-math> at <d-math>t = 1</d-math>.
+    Their slider labels this start by its time, so <d-math>x_1</d-math> there means the point at <d-math>t = 1</d-math>.
     The last step goes from <d-math>t_1 = 0.001</d-math> to <d-math>t_0 = 0</d-math>.</p>
-  <p>No network is trained.
-    Instead, the noise prediction is computed exactly from the Setup denoiser.</p>
+  <p>Instead of a trained network, the noise prediction comes exactly from the Setup denoiser.</p>
   <d-math block>\hat{\varepsilon}(x_i) = \mathbb{E}[\varepsilon \mid x_i] = \frac{x_i - \sqrt{\bar{\alpha}_i}\, \hat{x}_0(x_i, t_i)}{\sqrt{1 - \bar{\alpha}_i}}</d-math>
   <p>The demo below runs this sampler four times from the same start, each with its own fresh noise.</p>
   <figure class="l-body">
@@ -600,16 +599,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=37" charset="utf-8"></script>
-<script src="js/solvers.js?v=37"></script>
-<script src="js/setup.js?v=37"></script>
-<script type="module" src="js/demo1.js?v=37"></script>
-<script type="module" src="js/demo2.js?v=37"></script>
-<script type="module" src="js/demo3.js?v=37"></script>
-<script type="module" src="js/demo4.js?v=37"></script>
-<script type="module" src="js/demo5.js?v=37"></script>
-<script src="js/demo6.js?v=37"></script>
-<script src="js/demo7.js?v=37"></script>
+<script src="js/core.js?v=38" charset="utf-8"></script>
+<script src="js/solvers.js?v=38"></script>
+<script src="js/setup.js?v=38"></script>
+<script type="module" src="js/demo1.js?v=38"></script>
+<script type="module" src="js/demo2.js?v=38"></script>
+<script type="module" src="js/demo3.js?v=38"></script>
+<script type="module" src="js/demo4.js?v=38"></script>
+<script type="module" src="js/demo5.js?v=38"></script>
+<script src="js/demo6.js?v=38"></script>
+<script src="js/demo7.js?v=38"></script>
 
 </body>
 </html>
