@@ -393,14 +393,14 @@
   </div>
 
   <h3>What the network converges to</h3>
-  <p>For each <d-math>x_i</d-math> and <d-math>i</d-math>, the squared error is smallest at the conditional mean of <d-math>\varepsilon</d-math> given <d-math>x_i</d-math>.
+  <p>For each <d-math>x_i</d-math> and <d-math>i</d-math>, the expected squared error is smallest at the conditional mean of <d-math>\varepsilon</d-math> given <d-math>x_i</d-math>.
     So a flexible enough network learns <d-math>\varepsilon_\theta(x_i, i) = \mathbb{E}[\varepsilon \mid x_i]</d-math>.
     Since <d-math>x_0</d-math> is linear in <d-math>\varepsilon</d-math> given <d-math>x_i</d-math>, taking the conditional mean of the <d-math>\hat{x}_0</d-math> formula of section 1 gives</p>
   <d-math block>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i] = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\; \mathbb{E}[\varepsilon \mid x_i]}{\sqrt{\bar{\alpha}_i}}.</d-math>
   <p><b>Predicting the noise and predicting <d-math>x_0</d-math> give the same model.</b>
     The other demos use this exact denoiser.</p>
-  <p>Fig. 5 trains a small network with Algorithm 1 to learn <d-math>\mathbb{E}[\varepsilon \mid x_t]</d-math>.
-    It uses continuous time, so it writes <d-math>x_t</d-math> and <d-math>t</d-math> in place of <d-math>x_i</d-math> and <d-math>t_i</d-math>.
+  <p>Fig. 5 uses continuous time, so it writes <d-math>x_t</d-math> and <d-math>t</d-math> in place of <d-math>x_i</d-math> and <d-math>t_i</d-math>.
+    It trains a small network with Algorithm 1 to learn <d-math>\mathbb{E}[\varepsilon \mid x_t]</d-math>.
     The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> has two layers of 32 tanh units.
     Each gradient step uses a minibatch of 128 samples, and training runs for 8000 iterations with Adam.
     The time <d-math>t</d-math> is drawn uniformly on <d-math>[0.001, 1]</d-math> as a continuous stand-in for a uniform step <d-math>i</d-math>.
@@ -410,15 +410,17 @@
     The solid orange curve is the network's current prediction, and the dashed curve is the exact conditional mean.
     The view buttons show the same network as a noise prediction or as an <d-math>x_0</d-math> prediction.</p>
   <p>In the <d-math>\varepsilon</d-math> view the network fits well at large <d-math>t</d-math> but is off near <d-math>t = 0</d-math>.
+    At large <d-math>t</d-math> the term <d-math>\sigma_t x_t</d-math> of the network already gives most of the answer.
     In the <d-math>x_0</d-math> view it is the opposite.
     It is good near <d-math>t = 0</d-math> and wavy near <d-math>t = 1</d-math>.
     The two views are linked by <d-math>\hat{x}_0 = (x_t - \sigma_t\, \varepsilon_\theta(x_t, t)) / \alpha_t</d-math>.
     So an error in <d-math>\varepsilon</d-math> shows up in <d-math>x_0</d-math> multiplied by <d-math>\sigma_t / \alpha_t</d-math>.
     This factor is near 0 at small <d-math>t</d-math>, which hides the errors in <d-math>\varepsilon</d-math> there.
     At <d-math>t = 1</d-math> it is about 12, which magnifies them.
-    Near <d-math>t = 0</d-math> the target <d-math>\mathbb{E}[\varepsilon \mid x_t] = (x_t - \alpha_t \hat{x}_0) / \sigma_t</d-math> also changes very steeply with <d-math>x_t</d-math>, because <d-math>\sigma_t</d-math> is tiny.
+    Near <d-math>t = 0</d-math> the target <d-math>\mathbb{E}[\varepsilon \mid x_t] = (x_t - \alpha_t \hat{x}_0) / \sigma_t</d-math> changes slowly inside the two wide modes.
+    It jumps sharply in the gaps between modes, where few training samples land.
     So it is hard to fit there.
-    The loss stops at the best possible value <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_t])^2\big]</d-math>, not zero, since <d-math>x_t</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
+    The loss levels off near <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_t])^2\big]</d-math>, not zero, because <d-math>x_t</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="demo2-plot"></div>
     <div class="slider-row">
@@ -446,7 +448,8 @@
     The pair <d-math>(x_0, x_i)</d-math> comes from the forward process, with <d-math>x_0 \sim p_{\text{data}}</d-math>.
     We write <d-math>\mathbb{E}_{x_{i-1} \mid x_i, x_0}</d-math> for the mean over <d-math>x_{i-1} \sim p(x_{i-1} \mid x_i, x_0)</d-math>.
     Likewise <d-math>\mathbb{E}_{x_{i-1} \mid x_i}</d-math> uses <d-math>p(x_{i-1} \mid x_i)</d-math>, and <d-math>\mathbb{E}_{x_0 \mid x_i}</d-math> uses <d-math>p(x_0 \mid x_i)</d-math>.
-    We take <d-math>i \geq 2</d-math>, since <d-math>\tilde{\beta}_1 = 0</d-math> leaves the KL at <d-math>i = 1</d-math> undefined.</p>
+    We take <d-math>i \geq 2</d-math>, since <d-math>\tilde{\beta}_1 = 0</d-math> leaves the KL at <d-math>i = 1</d-math> undefined.
+    We assume all the means below are finite.</p>
   <p><b>Theorem.</b> For each <d-math>i \geq 2</d-math>,</p>
   <d-math block>\mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \big]</d-math>
   <d-math block>= \mathbb{E}_{x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \big] + C,</d-math>
@@ -457,7 +460,8 @@
     Averaging the conditional reverse step over the posterior gives the true reverse step, as in section 1.</p>
   <d-math block>p(x_{i-1} \mid x_i) = \int p(x_{i-1} \mid x_i, x_0)\, p(x_0 \mid x_i)\, dx_0</d-math>
   <p>Hence, for any function of <d-math>x_{i-1}</d-math> alone, its mean under <d-math>p(x_{i-1} \mid x_i, x_0)</d-math>, averaged over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>, equals its mean under <d-math>p(x_{i-1} \mid x_i)</d-math>.</p>
-  <p><i>Proof of the lemma.</i> The first statement is the integral of section 1.
+  <p><i>Proof of the lemma.</i> By the product rule, <d-math>p(x_{i-1}, x_0 \mid x_i) = p(x_{i-1} \mid x_i, x_0)\, p(x_0 \mid x_i)</d-math>.
+    Integrating out <d-math>x_0</d-math> gives the first statement.
     For the second, write the averaged mean as a double integral over <d-math>x_{i-1}</d-math> and <d-math>x_0</d-math>.
     The function does not depend on <d-math>x_0</d-math>, so we can integrate over <d-math>x_0</d-math> first.
     That inner integral is <d-math>p(x_{i-1} \mid x_i)</d-math> by the first statement.
@@ -475,7 +479,7 @@
   <p>By the definition of KL again, minus this mean is</p>
   <d-math block>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math>
   <d-math block>\quad - \mathbb{E}_{x_{i-1} \mid x_i}\big[ \log p(x_{i-1} \mid x_i) \big].</d-math>
-  <p>So the averaged KL equals <d-math>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math> plus a remainder without <d-math>\theta</d-math>.</p>
+  <p>So the averaged KL equals <d-math>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math> plus the remainder below, which has no <d-math>\theta</d-math>.</p>
   <d-math block>\mathbb{E}_{x_0 \mid x_i}\, \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p(x_{i-1} \mid x_i, x_0) \big]</d-math>
   <d-math block>\quad - \mathbb{E}_{x_{i-1} \mid x_i}\big[ \log p(x_{i-1} \mid x_i) \big]</d-math>
   <p>The function <d-math>\log p(x_{i-1} \mid x_i)</d-math> also depends on <d-math>x_{i-1}</d-math> alone.
@@ -491,10 +495,9 @@
     This proves the theorem. ∎</p>
 
   <h2 id="why-many-steps">3. Why DDPM needs many steps</h2>
-  <p>To make one sample, DDPM calls the trained network <d-math>N = 1000</d-math> times in sequence.
-    Can the same trained network make samples with fewer calls?
-    We count cost by the number of function evaluations (NFE), the number of network calls a sampler makes.
-    DDPM with <d-math>N</d-math> steps uses <d-math>N</d-math> NFE.</p>
+  <p>To make one sample, DDPM calls the network <d-math>N = 1000</d-math> times in sequence.
+    We count cost by these calls, the number of function evaluations (NFE).
+    Can the same network make good samples with fewer NFE?</p>
   <p>The difficulty is that the network predicts <b>an average, not a sample</b>.
     Early in sampling, when <d-math>i</d-math> is large, the posterior <d-math>p(x_0 \mid x_i)</d-math> has several peaks.
     Its mean <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i]</d-math> falls between them.</p>
@@ -507,8 +510,8 @@
     Fig. 6 shows the trade-off.
     With 1000 steps <d-math>c_1</d-math> stays below 0.01 from <d-math>t_i = 1</d-math> down to <d-math>t_i = 0.2</d-math>.
     So each step only nudges the sample toward <d-math>\hat{x}_0</d-math> and adds fresh noise, and the average never takes over.
-    But this costs 1000 network calls.
-    With 10 steps <d-math>c_1</d-math> is about 0.2 or more at every step, so each step jumps far toward the average.
+    With 10 steps <d-math>c_1</d-math> is about 0.2 or more at every step.
+    Each step jumps far toward the average, so samples are pulled between and into the modes.
     At the last step <d-math>\bar{\alpha}_0 = 1</d-math> gives <d-math>c_1 = 1</d-math> for every <span class="nowrap"><d-math>N</d-math>,</span> so the sample lands on <d-math>\hat{x}_0</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="setup-c1"></div>
@@ -710,16 +713,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=57" charset="utf-8"></script>
-<script src="js/solvers.js?v=57"></script>
-<script src="js/setup.js?v=57"></script>
-<script type="module" src="js/demo0.js?v=57"></script>
-<script type="module" src="js/demo1.js?v=57"></script>
-<script type="module" src="js/demo2.js?v=57"></script>
-<script type="module" src="js/demo4.js?v=57"></script>
-<script type="module" src="js/demo5.js?v=57"></script>
-<script src="js/demo6.js?v=57"></script>
-<script src="js/demo7.js?v=57"></script>
+<script src="js/core.js?v=58" charset="utf-8"></script>
+<script src="js/solvers.js?v=58"></script>
+<script src="js/setup.js?v=58"></script>
+<script type="module" src="js/demo0.js?v=58"></script>
+<script type="module" src="js/demo1.js?v=58"></script>
+<script type="module" src="js/demo2.js?v=58"></script>
+<script type="module" src="js/demo4.js?v=58"></script>
+<script type="module" src="js/demo5.js?v=58"></script>
+<script src="js/demo6.js?v=58"></script>
+<script src="js/demo7.js?v=58"></script>
 
 </body>
 </html>
