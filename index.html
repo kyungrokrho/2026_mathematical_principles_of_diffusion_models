@@ -56,6 +56,7 @@
   .demo-controls .views button[aria-pressed="true"] { font-weight: bold; }
   #demo2-train { min-width: 5.5em; }
   #demo2-loss { margin-top: 14px; }
+  .nowrap { white-space: nowrap; }
   p.gap { margin-top: 2em; }
   a.cite { text-decoration: none; border-bottom: none; color: #555; }
   ol.refs li { margin-bottom: 6px; font-size: 15px; }
@@ -338,23 +339,27 @@
   <d-math block>\min_\theta\; \mathbb{E}_{x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \right]</d-math>
   <p>But this target is the integral of section 1 over the unknown posterior <d-math>p(x_0 \mid x_i)</d-math>, so it is intractable.</p>
 
-  <h3>Use <d-math>x_0</d-math> as the target</h3>
+  <h3>Condition on <d-math>x_0</d-math></h3>
   <p>During training <d-math>x_0</d-math> is known, so the closed form <d-math>p(x_{i-1} \mid x_i, x_0)</d-math> of section 1 is available.
-    Can it replace the true reverse step as the target?
-    With <d-math>p_\theta</d-math> short for the model step, the two objectives differ by a constant <d-math>C</d-math>.</p>
+    We would like to use it as the target instead.
+    With <d-math>p_\theta</d-math> short for the model step, the two objectives differ by a constant <d-math>C</d-math> that does not depend on <d-math>\theta</d-math>.</p>
   <d-math block>\mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) \right]</d-math>
   <d-math block>= \mathbb{E}_{x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta \big) \right] + C</d-math>
   <p><b>So training against the known <d-math>x_0</d-math> gives the same minimizer as training against the true reverse step.</b>
-    The reason is that <d-math>p(x_{i-1} \mid x_i)</d-math> is the <d-math>x_0</d-math>-average of <d-math>p(x_{i-1} \mid x_i, x_0)</d-math>, and each KL is <d-math>\mathbb{E}_p[\log p] - \mathbb{E}_p[\log p_\theta]</d-math> for its target <d-math>p</d-math>.
-    Only the second part depends on <d-math>\theta</d-math>, and it is linear in the target, so averaging over <d-math>x_0</d-math> gives the same part for <d-math>p(x_{i-1} \mid x_i)</d-math>.</p>
-  <p>Fig. 6 takes one large step from <d-math>t_i = 0.6</d-math> to <d-math>t_{i-1} = 0.3</d-math> at <d-math>x_i = 0.3</d-math>, so the curves are visible.
+    The reason is that <d-math>p(x_{i-1} \mid x_i)</d-math> is the <d-math>x_0</d-math>-average of <d-math>p(x_{i-1} \mid x_i, x_0)</d-math>.
+    Each KL splits into a part without <d-math>\theta</d-math> and the part <d-math>-\mathbb{E}[\log p_\theta]</d-math> under its target.
+    That part is linear in the target, so averaging it over <d-math>x_0</d-math> gives the same part for <d-math>p(x_{i-1} \mid x_i)</d-math>.</p>
+  <p>Fig. 6 takes one large step from <d-math>t_i = 0.6</d-math> to <d-math>t_{i-1} = 0.3</d-math>, starting at <d-math>x_i = 0.3</d-math>.
+    A large step keeps the curves apart.
     Each thin target assumes a different <d-math>x_0</d-math>, so the targets disagree.
-    Their average is the true reverse step, and as Fig. 6 shows, the best model step has the same mean.</p>
+    Their average is the true reverse step, and the best Gaussian with variance <d-math>\tilde{\beta}_i</d-math> has the same mean.
+    At this large step one Gaussian cannot match three bumps.
+    Over 1000 small steps each true reverse step is close to Gaussian, so matching the mean is enough.</p>
   <figure class="l-body setup-fig">
     <div id="setup-fig6"></div>
     <figcaption>Fig. 6. Conditional targets for many <d-math>x_0</d-math> (thin), their average (solid) and the best model step (dashed).</figcaption>
   </figure>
-  <p>Summed over <d-math>i</d-math>, this conditional objective is also what DDPM <a class="cite" href="#ref-1">[1]</a> derives from the ELBO.</p>
+  <p>Summed over <d-math>i</d-math>, these conditional KLs are the middle terms of the ELBO in DDPM <a class="cite" href="#ref-1">[1]</a>.</p>
 
   <h3>From KL to Algorithm 1</h3>
   <p>Both Gaussians have variance <d-math>\tilde{\beta}_i</d-math>, so the KL is the squared distance between their means divided by <d-math>2 \tilde{\beta}_i</d-math>.</p>
@@ -365,9 +370,11 @@
   <d-math block>\mu_\theta(x_i, i) = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \varepsilon_\theta(x_i, i) \right)</d-math>
   <p>So <b>the KL at step <d-math>i</d-math> is a constant times the squared error of the noise prediction</b>.</p>
   <d-math block>\big( \tilde{\mu}_i - \mu_\theta(x_i, i) \big)^2 = \frac{(1 - a_i)^2}{a_i\, (1 - \bar{\alpha}_i)} \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2</d-math>
-  <p>Ho et al. <a class="cite" href="#ref-1">[1]</a> drop these per-step weights and treat the last step the same way.</p>
+  <p>At <d-math>i = 1</d-math> the variance <d-math>\tilde{\beta}_1</d-math> is zero, so the KL is undefined there.
+    Ho et al. <a class="cite" href="#ref-1">[1]</a> drop the weights and use the same squared error at every step.</p>
   <d-math block>L_{\text{simple}}(\theta) = \mathbb{E}_{i, x_0, \varepsilon}\left[ \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2 \right]</d-math>
-  <p>This is no longer the ELBO, but it gave better samples.
+  <p>Without the weights this is no longer the ELBO, but it gave better samples.
+    Each step keeps the same minimizer, so only the balance between steps changes.
     Algorithm 1 in <a class="cite" href="#ref-1">[1]</a> trains on it.</p>
   <ol>
     <li>Draw <d-math>x_0</d-math> from the data.</li>
@@ -384,9 +391,10 @@
   <p><b>Predicting the noise and predicting <d-math>x_0</d-math> give the same model.</b>
     The other demos use this exact denoiser instead of a trained network.</p>
   <p>Pressing Train in Fig. 7 runs Algorithm 1 on a small network.
-    The solid curve moves onto the dashed exact curve.
+    In the <d-math>\varepsilon</d-math> view the solid curve moves onto the dashed exact curve at every <d-math>t</d-math>.
     Switching the view reads the same network as <d-math>\varepsilon</d-math> or as <d-math>x_0</d-math>.
-    The loss levels off above zero at the best possible value, because each target <d-math>\varepsilon</d-math> is noisy.</p>
+    Read as <span class="nowrap"><d-math>x_0</d-math>,</span> the curve stays wavy near <d-math>t = 1</d-math>, where <d-math>L_{\text{simple}}</d-math> weights the <d-math>x_0</d-math> error by the SNR, which is below 0.01.
+    The loss levels off at the best possible value, not at zero, because <d-math>x_i</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="demo2-plot"></div>
     <div class="slider-row">
@@ -413,7 +421,7 @@
           <li>The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> has two hidden layers of 32 tanh units. Its inputs are <d-math>x_t</d-math>, <d-math>\lambda_t</d-math> and two sines and two cosines of <d-math>t</d-math>. It trains with Adam on minibatches of 128 for 8000 steps.</li>
           <li>The time <d-math>t</d-math> is drawn uniformly from <d-math>[0.001, 1]</d-math>, a continuous stand-in for a uniform step <d-math>i</d-math>.</li>
           <li>The faint dots are fixed training pairs at the slider's <d-math>t</d-math>. The dark dots are recent training samples with <d-math>t</d-math> within 0.05 of it, and their segments are the errors being squared.</li>
-          <li>The <d-math>x_0</d-math> view divides the error of <d-math>\varepsilon_\theta</d-math> by <d-math>\alpha_t / \sigma_t</d-math>, so it is least accurate near <d-math>t = 1</d-math>.</li>
+          <li>The <d-math>x_0</d-math> view multiplies the error of <d-math>\varepsilon_\theta</d-math> by <d-math>\sigma_t / \alpha_t</d-math>, which is about 12 at <d-math>t = 1</d-math>.</li>
           <li>The best possible loss is <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_t])^2\big]</d-math>, averaged over <d-math>t</d-math>.</li>
         </ul>
       </div>
@@ -691,17 +699,17 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=48" charset="utf-8"></script>
-<script src="js/solvers.js?v=48"></script>
-<script src="js/setup.js?v=48"></script>
-<script type="module" src="js/demo0.js?v=48"></script>
-<script type="module" src="js/demo1.js?v=48"></script>
-<script type="module" src="js/demo2.js?v=48"></script>
-<script type="module" src="js/demo3.js?v=48"></script>
-<script type="module" src="js/demo4.js?v=48"></script>
-<script type="module" src="js/demo5.js?v=48"></script>
-<script src="js/demo6.js?v=48"></script>
-<script src="js/demo7.js?v=48"></script>
+<script src="js/core.js?v=49" charset="utf-8"></script>
+<script src="js/solvers.js?v=49"></script>
+<script src="js/setup.js?v=49"></script>
+<script type="module" src="js/demo0.js?v=49"></script>
+<script type="module" src="js/demo1.js?v=49"></script>
+<script type="module" src="js/demo2.js?v=49"></script>
+<script type="module" src="js/demo3.js?v=49"></script>
+<script type="module" src="js/demo4.js?v=49"></script>
+<script type="module" src="js/demo5.js?v=49"></script>
+<script src="js/demo6.js?v=49"></script>
+<script src="js/demo7.js?v=49"></script>
 
 </body>
 </html>
