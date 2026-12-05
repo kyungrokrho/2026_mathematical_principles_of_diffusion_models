@@ -140,7 +140,8 @@
   <d-math block>x_i = \sqrt{a_i a_{i-1}}\; x_{i-2} + \sqrt{1 - a_i a_{i-1}}\; \bar{\varepsilon}.</d-math>
   <p>Repeating down to <d-math>x_0</d-math> gives</p>
   <d-math block>x_i = \sqrt{\bar{\alpha}_i}\; x_0 + \sqrt{1 - \bar{\alpha}_i}\; \varepsilon, \qquad \bar{\alpha}_i = \prod_{j=1}^{i} a_j.</d-math>
-  <p>In continuous time <d-math>t \in [0, 1]</d-math>, with <d-math>\alpha_t = \sqrt{\bar{\alpha}}</d-math> and <d-math>\sigma_t = \sqrt{1 - \bar{\alpha}}</d-math>,</p>
+  <p>In continuous time <d-math>t \in [0, 1]</d-math>, step <d-math>i</d-math> sits at a time <d-math>t_i</d-math> with <d-math>\alpha_{t_i} = \sqrt{\bar{\alpha}_i}</d-math> and <d-math>\sigma_{t_i} = \sqrt{1 - \bar{\alpha}_i}</d-math>.
+    For every <d-math>t</d-math> this gives</p>
   <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, 1), \qquad \alpha_t^2 + \sigma_t^2 = 1.</d-math>
   <p>Conversely, any decreasing <d-math>\alpha_t</d-math> gives a valid chain, with <d-math>a_i = \alpha_{t_i}^2 / \alpha_{t_{i-1}}^2 \in (0, 1)</d-math>.</p>
 
@@ -164,7 +165,7 @@
     The SNR spans several orders of magnitude, so we work with its log.</p>
   <d-math block>\lambda_t = \log \frac{\alpha_t}{\sigma_t} = \frac{1}{2} \log \mathrm{SNR}_t</d-math>
   <p>The truncation keeps <d-math>\lambda_1 \approx -2.5</d-math> finite, where <d-math>\alpha_1 = 0</d-math> would give <d-math>-\infty</d-math>.
-    Near <d-math>t = 0</d-math>, <d-math>\lambda_t \to +\infty</d-math>, so the samplers stop at <d-math>t = 0.001</d-math>, where <d-math>\lambda \approx 5.1</d-math>, as Fig. 3 shows.</p>
+    Near <d-math>t = 0</d-math>, <d-math>\lambda_t \to +\infty</d-math>, so the time grids stop at <d-math>t = 0.001</d-math>, where <d-math>\lambda \approx 5.1</d-math>, as Fig. 3 shows.</p>
 
   <h3>Marginals</h3>
   <p>Each component stays Gaussian under the forward process, so</p>
@@ -185,35 +186,41 @@
   <p>A diffusion model generates data by <b>removing noise step by step</b>, starting from pure noise.</p>
 
   <h3>How DDPM works</h3>
-  <p>DDPM <a class="cite" href="#ref-1">[1]</a> generates data by running the forward chain of Setup in reverse.
-    It starts from pure noise <d-math>x_N \sim \mathcal{N}(0, 1)</d-math>.
-    It then steps back from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math> until it reaches <d-math>x_0</d-math>.</p>
+  <p>DDPM <a class="cite" href="#ref-1">[1]</a> generates data by running the forward chain from Setup backwards.
+    It starts from pure noise <d-math>x_N \sim \mathcal{N}(0, 1)</d-math> and steps from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math> until it reaches <d-math>x_0</d-math>.</p>
   <p>The reverse step has a closed form when <d-math>x_0</d-math> is known.
-    Given <d-math>x_0</d-math>, the pair <d-math>x_{i-1}</d-math> and <d-math>x_i</d-math> is jointly Gaussian.
-    By Bayes' rule, the posterior is therefore Gaussian too.</p>
+    Write <d-math>q</d-math> for the distributions of the forward chain.
+    By Bayes' rule,</p>
+  <d-math block>q(x_{i-1} \mid x_i, x_0) \propto q(x_i \mid x_{i-1})\; q(x_{i-1} \mid x_0).</d-math>
+  <p>The forward chain gives both factors.</p>
+  <d-math block>q(x_i \mid x_{i-1}) = \mathcal{N}\!\left(x_i;\; \sqrt{a_i}\, x_{i-1},\; 1 - a_i\right)</d-math>
+  <d-math block>q(x_{i-1} \mid x_0) = \mathcal{N}\!\left(x_{i-1};\; \sqrt{\bar{\alpha}_{i-1}}\, x_0,\; 1 - \bar{\alpha}_{i-1}\right)</d-math>
+  <p>Both factors are Gaussian in <d-math>x_{i-1}</d-math>, so the posterior is Gaussian too.
+    Completing the square gives its mean <d-math>\tilde{\mu}_i</d-math> and variance <d-math>\tilde{\beta}_i</d-math>.</p>
   <d-math block>q(x_{i-1} \mid x_i, x_0) = \mathcal{N}\!\left(x_{i-1};\; \tilde{\mu}_i,\; \tilde{\beta}_i\right)</d-math>
   <d-math block>\tilde{\mu}_i = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}\, x_0 + \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}\, x_i</d-math>
   <d-math block>\tilde{\beta}_i = \frac{1 - \bar{\alpha}_{i-1}}{1 - \bar{\alpha}_i}\, (1 - a_i)</d-math>
   <p>During sampling, <d-math>x_0</d-math> is unknown.
-    DDPM trains a network <d-math>\varepsilon_\theta(x_i, i)</d-math> to predict the noise <d-math>\varepsilon</d-math> in <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>.
-    Section 2 covers this training.
-    With the prediction <d-math>\hat{\varepsilon} = \varepsilon_\theta(x_i, i)</d-math>, the clean sample is estimated as</p>
-  <d-math block>x_0 = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\, \hat{\varepsilon}}{\sqrt{\bar{\alpha}_i}}.</d-math>
-  <p>Substituting this into <d-math>\tilde{\mu}_i</d-math> gives the DDPM step, Algorithm 2 of Ho et al. <a class="cite" href="#ref-1">[1]</a>.</p>
+    DDPM trains a network <d-math>\varepsilon_\theta(x_i, i)</d-math> to predict the noise <d-math>\varepsilon</d-math> in <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>, as section 2 explains.
+    With the prediction <d-math>\hat{\varepsilon} = \varepsilon_\theta(x_i, i)</d-math>, the estimate of <d-math>x_0</d-math> is</p>
+  <d-math block>\hat{x}_0 = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\, \hat{\varepsilon}}{\sqrt{\bar{\alpha}_i}}.</d-math>
+  <p>Substituting <d-math>\hat{x}_0</d-math> for <d-math>x_0</d-math> in <d-math>\tilde{\mu}_i</d-math> gives the DDPM step, Algorithm 2 of DDPM <a class="cite" href="#ref-1">[1]</a> with <d-math>\sigma_i^2 = \tilde{\beta}_i</d-math>.</p>
   <d-math block>x_{i-1} = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \hat{\varepsilon} \right) + \sqrt{\tilde{\beta}_i}\; z, \qquad z \sim \mathcal{N}(0, 1)</d-math>
-  <p>Each step removes a small part of the predicted noise and adds fresh noise with variance <d-math>\tilde{\beta}_i</d-math>.
-    The last step adds no noise, because <d-math>\bar{\alpha}_0 = 1</d-math> makes <d-math>\tilde{\beta}_1 = 0</d-math>.
-    DDPM uses <d-math>N = 1000</d-math> steps.</p>
+  <p>Each step subtracts a fraction of the predicted noise, rescales by <d-math>1/\sqrt{a_i}</d-math>, and adds fresh noise with variance <d-math>\tilde{\beta}_i</d-math>.
+    The last step adds no noise, because <d-math>\bar{\alpha}_0 = 1</d-math>, the empty product, makes <d-math>\tilde{\beta}_1 = 0</d-math>.</p>
 
   <h3>On this page</h3>
-  <p>We run the same sampler with <d-math>N = 1000</d-math> steps, evenly spaced in time at <d-math>t_i = i / N</d-math>.
-    The coefficients come from the schedule of Setup, with <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
+  <p>Like DDPM, we use <d-math>N = 1000</d-math> steps, evenly spaced in time at <d-math>t_i = i / N</d-math>.
+    The network input <d-math>i</d-math> corresponds to the time <d-math>t_i</d-math>.
+    The coefficients come from the schedule from Setup, with <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
     The noise variances <d-math>\beta_i = 1 - a_i</d-math> then range from about <d-math>4 \times 10^{-5}</d-math> near the data to 0.036 near the noise.
-    This is similar to the range of DDPM, which is <d-math>10^{-4}</d-math> to 0.02.</p>
+    DDPM's linear schedule uses a similar range, from <d-math>10^{-4}</d-math> to 0.02.</p>
+  <p>The demos start from the point <d-math>x_N</d-math> at <d-math>t = 1</d-math>, which their slider calls <d-math>x_1</d-math>.
+    The last step goes from <d-math>t_1 = 0.001</d-math> to <d-math>t_0 = 0</d-math>.</p>
   <p>No network is trained.
-    Instead, the noise prediction is computed exactly from the denoiser of Setup.</p>
-  <d-math block>\hat{\varepsilon}(x_i) = \mathbb{E}[\varepsilon \mid x_i] = \frac{x_i - \alpha_{t_i}\, \hat{x}_0(x_i, t_i)}{\sigma_{t_i}}</d-math>
-  <p>The demo below runs four such samplers from the same starting point.</p>
+    Instead, the noise prediction is computed exactly from the Setup denoiser.</p>
+  <d-math block>\hat{\varepsilon}(x_i) = \mathbb{E}[\varepsilon \mid x_i] = \frac{x_i - \sqrt{\bar{\alpha}_i}\, \hat{x}_0(x_i, t_i)}{\sqrt{1 - \bar{\alpha}_i}}</d-math>
+  <p>The demo below runs this sampler four times from the same start, each with its own fresh noise.</p>
   <figure class="l-body">
     <div id="demo1-plot"></div>
     <div class="slider-row">
@@ -298,7 +305,7 @@
         <span class="details-head">Details</span>
         <ul>
           <li>Forward process: <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, so <d-math>x_t</d-math> given <d-math>x_0</d-math> is <d-math>\mathcal{N}(\alpha_t x_0, \sigma_t^2)</d-math>. The dark area marks <d-math>\pm 2\sigma_t</d-math> around <d-math>\alpha_t x_0</d-math>.</li>
-          <li>Paths: the forward chain of Setup, <d-math>x_i = \sqrt{a_i}\, x_{i-1} + \sqrt{1 - a_i}\, z</d-math>, on the 1000 steps of section 1.</li>
+          <li>Paths: the forward chain from Setup, <d-math>x_i = \sqrt{a_i}\, x_{i-1} + \sqrt{1 - a_i}\, z</d-math>, on the 1000 steps of section 1.</li>
           <li>Training is regression of <d-math>x_0</d-math> from the noisy <d-math>x_t</d-math>, over <d-math>x_0 \sim p_{\text{data}}</d-math>, <d-math>t</d-math>, and <d-math>\varepsilon</d-math>. Predicting <d-math>\varepsilon</d-math> instead is equivalent, via <d-math>\hat{x}_0 = (x_t - \sigma_t \hat{\varepsilon})/\alpha_t</d-math>. The minimizer of <d-math>\mathbb{E}\,\lVert \hat{x}_0(x_t, t) - x_0 \rVert^2</d-math> is the conditional mean <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>, the <d-math>\hat{x}_0</d-math> used in sections 1 and 3.</li>
           <li>Training needs only one <d-math>x_t</d-math> per <d-math>(x_0, t)</d-math>, drawn straight from the dark area. The paths are only for illustration.</li>
         </ul>
@@ -577,16 +584,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=35" charset="utf-8"></script>
-<script src="js/solvers.js?v=35"></script>
-<script src="js/setup.js?v=35"></script>
-<script type="module" src="js/demo1.js?v=35"></script>
-<script type="module" src="js/demo2.js?v=35"></script>
-<script type="module" src="js/demo3.js?v=35"></script>
-<script type="module" src="js/demo4.js?v=35"></script>
-<script type="module" src="js/demo5.js?v=35"></script>
-<script src="js/demo6.js?v=35"></script>
-<script src="js/demo7.js?v=35"></script>
+<script src="js/core.js?v=36" charset="utf-8"></script>
+<script src="js/solvers.js?v=36"></script>
+<script src="js/setup.js?v=36"></script>
+<script type="module" src="js/demo1.js?v=36"></script>
+<script type="module" src="js/demo2.js?v=36"></script>
+<script type="module" src="js/demo3.js?v=36"></script>
+<script type="module" src="js/demo4.js?v=36"></script>
+<script type="module" src="js/demo5.js?v=36"></script>
+<script src="js/demo6.js?v=36"></script>
+<script src="js/demo7.js?v=36"></script>
 
 </body>
 </html>
