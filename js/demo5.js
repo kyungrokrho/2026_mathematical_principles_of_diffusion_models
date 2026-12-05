@@ -5,7 +5,8 @@
 //   the posterior p(x0 | x_t = x) is N(m_k, s_k^2) with weight r_k; we take x0 = m_k - s_k, m_k,
 //   m_k + s_k with weights r_k (e^{-1/2}, 1, e^{-1/2}) / (1 + 2 e^{-1/2}), so the weighted mean of
 //   x0 is exactly x0hat and the weighted mean velocity is exactly v(x, t). Opacity is proportional
-//   to the weight. The exact ODE path through the point (black) and a bold segment of slope v.
+//   to the weight. An orange segment of slope v, with the exact ODE path through the point drawn
+//   thinner on top of it (tangent). Each bundle is labeled at t = 0 with its mode mean mu_k and r_k.
 //   Fig. 9 (#demo5-paths, static): the exact probability-flow paths x_t = F_t^{-1}(F_1(x1)) of the
 //   10%, ..., 90% quantiles (thin gray, the median in black), and 3 DDPM runs (the sampler of
 //   section 1, 1000 steps at t_i = i / 1000) from the median of p_1, light and jagged.
@@ -45,13 +46,20 @@
     const SS = linspace(0, 1, 201);
     const V = model.velocity(X, T), u = model.cdf(X, T);
     const ODE = TE.map((t) => [t, model.quantile(u, t)]);
+    // Each bundle's label sits at t = 0 just outside the bundle, on the side its curves leave
+    // free: below the lowest mode (its curves rise to the right), above the other two.
     svgPlot('demo5-avg', [0, 1], XR, [0, 0.5, 1], XT, 't', 'x', ({ sx, sy, add }) => {
       for (const o of CURVES) add('path', { d: pathD(sx, sy, SS.map((s) => [s, sch.alpha(s) * o.x0 + sch.sigma(s) * o.eps])),
         fill: 'none', stroke: '#555', 'stroke-width': 1.5, 'stroke-opacity': (0.9 * o.w / wMax).toFixed(3) });
-      add('path', { d: pathD(sx, sy, ODE), fill: 'none', stroke: '#222', 'stroke-width': 1.8 });
-      const h = 0.1;   // the segment of slope v spans t +- h
-      add('line', { x1: sx(T - h), y1: sy(X - h * V), x2: sx(T + h), y2: sy(X + h * V), stroke: '#D55E00', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-opacity': 0.9 });
-      add('circle', { cx: sx(T), cy: sy(X), r: 3.5, fill: '#fff', stroke: '#222', 'stroke-width': 1.5 });
+      model.c.forEach((c, k) => {
+        const y = k === 0 ? sy(CURVES[0].x0) + 14 : sy(CURVES[3 * k + 2].x0) - 6;
+        add('text', { x: sx(0) + 6, y, fill: '#777', 'font-size': 11, stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' },
+          `mode ${String(c.mu).replace('-', '−')}, r = ${d.r[k].toFixed(2)}`);
+      });
+      const h = 0.07;   // the segment of slope v spans t +- h
+      add('line', { x1: sx(T - h), y1: sy(X - h * V), x2: sx(T + h), y2: sy(X + h * V), stroke: '#D55E00', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-opacity': 0.55 });
+      add('path', { d: pathD(sx, sy, ODE), fill: 'none', stroke: '#222', 'stroke-width': 1.2 });
+      add('circle', { cx: sx(T), cy: sy(X), r: 3, fill: '#fff', stroke: '#222', 'stroke-width': 1.2 });
     });
   }
 

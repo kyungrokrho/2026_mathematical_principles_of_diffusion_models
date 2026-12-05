@@ -532,47 +532,50 @@
 
   <h2 id="sampling-ode">4. Sampling is solving an ODE</h2>
   <p>Section 3 showed that DDPM needs many steps.
-    The reason is that DDPM copies the whole forward process backward.
-    Section 2 trained each reverse step to match the true reverse step <d-math>p(x_{i-1} \mid x_i)</d-math>.
-    So the reverse chain has the same distribution of paths as the forward chain.
-    Its paths are as jagged as forward paths, and fresh noise enters at every step.</p>
+    The deeper reason is that DDPM tries to copy every path of the forward chain, run backward.
+    Section 2 trains each model step to match the true reverse step <d-math>p(x_{i-1} \mid x_i)</d-math>.
+    If every step matched, the reverse chain would have the same paths as the forward chain, read backward.
+    These paths are jagged, and fresh noise enters at every step.
+    A Gaussian step can only copy a short piece of such a path, so DDPM needs many steps.</p>
   <p>But to make samples we do not need the paths.
-    We only need <d-math>x_0 \sim p_{\text{data}}</d-math> at the end, and on the way each marginal <d-math>p_t</d-math>.
+    We only need <d-math>x_0</d-math> to follow <d-math>p_{\text{data}}</d-math> at the end.
+    It is enough to get each marginal <d-math>p_t</d-math> right along the way.
     Many processes share these marginals.
     We look for one with no randomness.
-    Without noise a path is smooth, so a solver can follow it with large steps.</p>
+    With no noise and a smooth velocity, a path is smooth, so a solver can follow it with large steps.</p>
 
   <h3>A smooth process with the same marginals</h3>
   <p>Recall the forward formula of section 0.</p>
   <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>
   <p>Draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and then let <d-math>t</d-math> run from 0 to 1.
     Each sample moves along a smooth curve.
-    At every <d-math>t</d-math> the samples have the distribution <d-math>p_t</d-math>.
-    So these curves already have the right marginals, and no new noise enters along the way.
+    At every <d-math>t</d-math> the samples have the distribution <d-math>p_t</d-math> of section 0, and no new noise enters along the way.
     The forward chain of section 0 has the same marginals but different paths, because it adds fresh noise at every step.</p>
   <p>With a prime for the derivative in <d-math>t</d-math>, the velocity of one curve is</p>
   <d-math block>\dot{x}_t = \alpha_t' x_0 + \sigma_t' \varepsilon.</d-math>
-  <p>We cannot simply run these curves backward to sample.
-    Each curve depends on its <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>, which we do not know when sampling.
-    Curves from different <d-math>x_0</d-math> also pass through the same point.</p>
+  <p>We cannot run these curves backward to sample, because each needs its own <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>.
+    At a point <d-math>x</d-math> the sampler does not know which curve it is on, since many curves pass through it.</p>
 
   <h3>Average the velocities</h3>
-  <p>Many curves pass through a point <d-math>x</d-math> at time <d-math>t</d-math>.
-    We average their velocities, and weight each curve by how likely it is given <d-math>x_t = x</d-math>.</p>
+  <p>So we average their velocities, weighting each curve by how likely it is given <d-math>x_t = x</d-math>.</p>
   <d-math block>v(x, t) = \mathbb{E}\big[\alpha_t' x_0 + \sigma_t' \varepsilon \mid x_t = x\big]</d-math>
   <d-math block>= \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t)</d-math>
   <p>Here <d-math>\hat{x}_0(x, t) = \mathbb{E}[x_0 \mid x_t = x]</d-math> and <d-math>\hat{\varepsilon}(x, t) = \mathbb{E}[\varepsilon \mid x_t = x]</d-math>.
-    The average depends only on <d-math>x</d-math> and <d-math>t</d-math>.
-    The network gives <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math>, so <d-math>v</d-math> is computable.
+    This is the trick of section 2.
+    We condition on what we do not know, <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>, and then average.
+    So <d-math>v</d-math> is a velocity field.
+    It depends only on where we are and when.
+    The network gives <d-math>\hat{\varepsilon}</d-math>, and <d-math>\hat{x}_0</d-math> follows from it, so <d-math>v</d-math> is computable.
     Fig. 8 shows the curves through one point and their average direction.</p>
   <figure class="l-body setup-fig">
     <div id="demo5-avg"></div>
     <figcaption>Fig. 8. Forward curves through the point <d-math>(t, x) = (0.7, 0.5)</d-math> (gray, darker when more likely) and the exact ODE path through it (black).
-      The bold segment has slope <d-math>v(x, t)</d-math>, the weighted average of the slopes of the curves there.
+      The orange segment has slope <d-math>v(x, t)</d-math>, the weighted average of the slopes of the curves there.
+      The black path is tangent to it.
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
-          <li>Given <d-math>x_t = x</d-math>, the posterior <d-math>p(x_0 \mid x_t = x)</d-math> is a mixture of three Gaussians, one per mode. Their weights are the <d-math>r_k(x)</d-math> of section 0, here 0.33, 0.45 and 0.23.</li>
+          <li>Given <d-math>x_t = x</d-math>, the posterior <d-math>p(x_0 \mid x_t = x)</d-math> is a mixture of three Gaussians, one per mode. Their weights are the <d-math>r_k(x)</d-math> of section 0, here 0.326, 0.445 and 0.229. Each bundle is labeled at <d-math>t = 0</d-math> with its mode and weight.</li>
           <li>For each mode we draw three curves. Their <d-math>x_0</d-math> is the mean of that Gaussian and one standard deviation to either side.</li>
           <li>Each curve has weight <d-math>r_k(x)</d-math> times 1 for the middle curve and <d-math>e^{-1/2}</d-math> for the outer two, normalized to sum to 1. Its opacity is proportional to its weight.</li>
           <li>Each curve uses the noise <d-math>\varepsilon = (x - \alpha_t x_0) / \sigma_t</d-math>, so it passes through the point.</li>
@@ -582,26 +585,25 @@
     </figcaption>
   </figure>
   <p>Now let every sample move with <d-math>v</d-math> instead of with its own curve's velocity.
-    The samples at each point still move with the same mean velocity, so the net flow of samples is unchanged.
-    So the density stays <d-math>p_t</d-math> at every <d-math>t</d-math>.
-    This is the same trick as in section 2.
-    We condition on what we do not know, and then average.</p>
+    At each point the samples still cross with the same mean velocity.
+    So probability flows through each point at the same rate, and the density changes in time exactly as before.
+    Starting from <d-math>p_1</d-math>, it stays <d-math>p_t</d-math> at every <d-math>t</d-math>.</p>
 
   <h3>The probability-flow ODE</h3>
   <p>Start from <d-math>x_1 \sim p_1</d-math> and solve the ODE below backward from <d-math>t = 1</d-math> to <d-math>t = 0</d-math>.</p>
   <d-math block>\frac{dx}{dt} = v(x, t)</d-math>
-  <p><b>Then at each <d-math>t</d-math> the samples have the distribution <d-math>p_t</d-math>, so at <d-math>t = 0</d-math> they follow <d-math>p_{\text{data}}</d-math>.</b>
+  <p><b>Then at <d-math>t = 0</d-math> the samples follow <d-math>p_{\text{data}}</d-math>.</b>
     This is the probability-flow ODE <a class="cite" href="#ref-2">[2]</a>.
     There is no noise in it, so the same <d-math>x_1</d-math> always gives the same <d-math>x_0</d-math>.</p>
 
   <h3>Proof</h3>
   <details class="proof">
     <summary>Show proof</summary>
-    <p>Let <d-math>\varphi</d-math> be any smooth test function with compact support.
+    <p>We make the net-flow argument exact.
+      Let <d-math>\varphi</d-math> be any smooth test function with compact support.
       Here <d-math>\varphi'</d-math> is the derivative in <d-math>x</d-math>.
-      We make the net-flow argument exact.
-      For the curves above, take the mean over <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>.
-      Write <d-math>p_t</d-math> for the density of <d-math>x_t</d-math>.
+      Take the mean over <d-math>x_0</d-math> and <d-math>\varepsilon</d-math> for the curves above.
+      Recall that <d-math>p_t</d-math> is the density of <d-math>x_t</d-math>.
       Given <d-math>x_t</d-math>, the factor <d-math>\varphi'(x_t)</d-math> is a constant.
       So we may replace <d-math>\dot{x}_t</d-math> by its mean given <d-math>x_t</d-math>.</p>
     <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(x_t)] = \mathbb{E}\big[\varphi'(x_t)\, \dot{x}_t\big] = \mathbb{E}\big[\varphi'(x_t)\, \mathbb{E}[\dot{x}_t \mid x_t]\big]</d-math>
@@ -609,15 +611,15 @@
     <p>Now let <d-math>y_t</d-math> solve the ODE with <d-math>y_1 \sim p_1</d-math>.
       Its velocity is <d-math>v(y_t, t)</d-math> itself, so the same identity holds.</p>
     <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(y_t)] = \mathbb{E}\big[\varphi'(y_t)\, v(y_t, t)\big]</d-math>
-    <p>Write <d-math>q_t</d-math> for the density of <d-math>y_t</d-math>.
+    <p>Write <d-math>\rho_t</d-math> for the density of <d-math>y_t</d-math>.
       In integrals, the first identity reads as follows.
       The last step integrates by parts.</p>
     <d-math block>\int \varphi\, \partial_t p_t\, dx = \int \varphi'\, v\, p_t\, dx = -\int \varphi\, \partial_x (p_t\, v)\, dx</d-math>
-    <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>q_t</d-math>.
-      So <d-math>p_t</d-math> and <d-math>q_t</d-math> both solve the continuity equation</p>
+    <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>\rho_t</d-math>.
+      So <d-math>p_t</d-math> and <d-math>\rho_t</d-math> both solve the continuity equation</p>
     <d-math block>\partial_t p + \partial_x (p\, v) = 0.</d-math>
     <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
-      For smooth <d-math>v</d-math> this equation has only one solution from a given <d-math>p_1</d-math>, so <d-math>q_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
+      For <d-math>v</d-math> smooth and Lipschitz in <d-math>x</d-math> this equation has only one solution from a given <d-math>p_1</d-math>, so <d-math>\rho_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
   </details>
 
   <h3>Exact paths in 1D</h3>
