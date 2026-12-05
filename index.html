@@ -198,8 +198,11 @@
   <h3>How DDPM works</h3>
   <p>DDPM <a class="cite" href="#ref-1">[1]</a> runs the forward chain from Setup in reverse.
     It starts from pure noise <d-math>x_N \sim \mathcal{N}(0, 1)</d-math> and steps from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math> until it reaches <d-math>x_0</d-math>.</p>
-  <p>The reverse step has a closed form <b>when <d-math>x_0</d-math> is known</b>.
-    Write <d-math>q</d-math> for the distributions of the forward chain.
+  <p>Write <d-math>q</d-math> for the distributions of the forward chain.
+    The true reverse step <d-math>q(x_{i-1} \mid x_i)</d-math> averages over every clean point <d-math>x_0</d-math> that could have produced <d-math>x_i</d-math>.</p>
+  <d-math block>q(x_{i-1} \mid x_i) = \int q(x_{i-1} \mid x_i, x_0)\, q(x_0 \mid x_i)\, dx_0</d-math>
+  <p>The weight <d-math>q(x_0 \mid x_i)</d-math> depends on the unknown <d-math>p_{\text{data}}</d-math>, so this integral has no closed form in general.</p>
+  <p>The reverse step does have a closed form <b>when <d-math>x_0</d-math> is known</b>, because then the integral drops out.
     By Bayes' rule and the Markov property of the forward chain,</p>
   <d-math block>q(x_{i-1} \mid x_i, x_0) \propto q(x_i \mid x_{i-1}, x_0)\; q(x_{i-1} \mid x_0)</d-math>
   <d-math block>= q(x_i \mid x_{i-1})\; q(x_{i-1} \mid x_0).</d-math>
@@ -599,16 +602,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=40" charset="utf-8"></script>
-<script src="js/solvers.js?v=40"></script>
-<script src="js/setup.js?v=40"></script>
-<script type="module" src="js/demo1.js?v=40"></script>
-<script type="module" src="js/demo2.js?v=40"></script>
-<script type="module" src="js/demo3.js?v=40"></script>
-<script type="module" src="js/demo4.js?v=40"></script>
-<script type="module" src="js/demo5.js?v=40"></script>
-<script src="js/demo6.js?v=40"></script>
-<script src="js/demo7.js?v=40"></script>
+<script src="js/core.js?v=41" charset="utf-8"></script>
+<script src="js/solvers.js?v=41"></script>
+<script src="js/setup.js?v=41"></script>
+<script type="module" src="js/demo1.js?v=41"></script>
+<script type="module" src="js/demo2.js?v=41"></script>
+<script type="module" src="js/demo3.js?v=41"></script>
+<script type="module" src="js/demo4.js?v=41"></script>
+<script type="module" src="js/demo5.js?v=41"></script>
+<script src="js/demo6.js?v=41"></script>
+<script src="js/demo7.js?v=41"></script>
 
 </body>
 </html>
