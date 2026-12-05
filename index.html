@@ -264,14 +264,14 @@
     </div>
     <figcaption>
       <dl class="key">
-        <dt>Surface</dt><dd>p<sub>t</sub>(x) over time; data at t = 0 (solid curve), noise at t = 1 (dashed).</dd>
-        <dt>Colored lines</dt><dd>4 sampling runs from the same start x<sub>1</sub>; fresh noise is added at every step.</dd>
-        <dt>Controls</dt><dd>x<sub>1</sub>: start point · t / Play: time (Play runs t = 1 → 0) · New noise: rerun · drag: rotate.</dd>
+        <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time. The solid curve is the data at t = 0, and the dashed curve is the noise at t = 1.</dd>
+        <dt>Colored lines</dt><dd>Four sampling runs from the same start x<sub>1</sub>. Fresh noise is added at every step.</dd>
+        <dt>Controls</dt><dd>Set the start point with x<sub>1</sub> and the time with t. Play runs t from 1 to 0. New noise reruns the samplers. Drag to rotate the view.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>Sampler: DDPM, as above, with 1000 steps uniform in <d-math>t</d-math>.</li>
+          <li>The sampler is DDPM, as above, with 1000 steps uniform in <d-math>t</d-math>.</li>
           <li>The 4 runs share <d-math>x_1</d-math> and differ only in the noise <d-math>z</d-math>.</li>
         </ul>
       </div>
@@ -309,18 +309,18 @@
     <div id="demo2-pairs"></div>
     <figcaption>
       <dl class="key">
-        <dt>Surface</dt><dd>p<sub>t</sub>(x) over time; data at t = 0 (solid curve), noise at t = 1 (dashed).</dd>
-        <dt>Colored lines</dt><dd>4 noising runs from the same data point x<sub>0</sub>; fresh noise is added at every step.</dd>
-        <dt>Dark area</dt><dd>where x<sub>t</sub> can land: N(α<sub>t</sub>x<sub>0</sub>, σ<sub>t</sub><sup>2</sup>), ±2σ<sub>t</sub>.</dd>
-        <dt>Lower panel</dt><dd>400 training pairs (x<sub>t</sub>, x<sub>0</sub>) at the current t, each with its own fixed noise; shade: mixture component. Colored dots: the 4 runs above.</dd>
-        <dt>Dark curve</dt><dd>E[x<sub>0</sub> | x<sub>t</sub>]: the best a network trained with squared error can do.</dd>
-        <dt>Controls</dt><dd>x<sub>0</sub>: data point · t / Play: time (Play runs t = 0 → 1) · New noise: rerun · drag: rotate.</dd>
+        <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time. The solid curve is the data at t = 0, and the dashed curve is the noise at t = 1.</dd>
+        <dt>Colored lines</dt><dd>Four noising runs from the same data point x<sub>0</sub>. Fresh noise is added at every step.</dd>
+        <dt>Dark area</dt><dd>Where x<sub>t</sub> can land. It spans ±2σ<sub>t</sub> of N(α<sub>t</sub>x<sub>0</sub>, σ<sub>t</sub><sup>2</sup>).</dd>
+        <dt>Lower panel</dt><dd>400 training pairs (x<sub>t</sub>, x<sub>0</sub>) at the current t, each with its own fixed noise. The shade shows the mixture component. The colored dots are the four runs above.</dd>
+        <dt>Dark curve</dt><dd>E[x<sub>0</sub> | x<sub>t</sub>], the best a network trained with squared error can do.</dd>
+        <dt>Controls</dt><dd>Set the data point with x<sub>0</sub> and the time with t. Play runs t from 0 to 1. New noise reruns the noising. Drag to rotate the view.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>Forward process: <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, so <d-math>x_t</d-math> given <d-math>x_0</d-math> is <d-math>\mathcal{N}(\alpha_t x_0, \sigma_t^2)</d-math>. The dark area marks <d-math>\pm 2\sigma_t</d-math> around <d-math>\alpha_t x_0</d-math>.</li>
-          <li>Paths: the forward chain from Setup, <d-math>x_i = \sqrt{a_i}\, x_{i-1} + \sqrt{1 - a_i}\, z</d-math>, on the 1000 steps of section 1.</li>
+          <li>The forward process is <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, so <d-math>x_t</d-math> given <d-math>x_0</d-math> is <d-math>\mathcal{N}(\alpha_t x_0, \sigma_t^2)</d-math>. The dark area marks <d-math>\pm 2\sigma_t</d-math> around <d-math>\alpha_t x_0</d-math>.</li>
+          <li>The paths follow the forward chain from Setup, <d-math>x_i = \sqrt{a_i}\, x_{i-1} + \sqrt{1 - a_i}\, z</d-math>, on the 1000 steps of section 1.</li>
           <li>Training is regression of <d-math>x_0</d-math> from the noisy <d-math>x_t</d-math>, over <d-math>x_0 \sim p_{\text{data}}</d-math>, <d-math>t</d-math>, and <d-math>\varepsilon</d-math>. Predicting <d-math>\varepsilon</d-math> instead is equivalent, via <d-math>\hat{x}_0 = (x_t - \sigma_t \hat{\varepsilon})/\alpha_t</d-math>. The minimizer of <d-math>\mathbb{E}\,\lVert \hat{x}_0(x_t, t) - x_0 \rVert^2</d-math> is the conditional mean <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>, the <d-math>\hat{x}_0</d-math> used in sections 1 and 3.</li>
           <li>Training needs only one <d-math>x_t</d-math> per <d-math>(x_0, t)</d-math>, drawn straight from the dark area. The paths are only for illustration.</li>
         </ul>
@@ -357,18 +357,18 @@
     </div>
     <figcaption>
       <dl class="key">
-        <dt>Line</dt><dd>one DDPM run from x<sub>1</sub>, as in section 1.</dd>
-        <dt>Curve at t = 0</dt><dd>p(x<sub>0</sub> | x<sub>t</sub>): where the run's data point may be, given where it is now.</dd>
-        <dt>Faded dot</dt><dd>its mean, the prediction x&#770;<sub>0</sub> = E[x<sub>0</sub> | x<sub>t</sub>]: the only thing the network learns. Early on it falls between the peaks. Dashed: from the run to its prediction.</dd>
-        <dt>Controls</dt><dd>x<sub>1</sub>: start point · t / Play: time (Play runs t = 1 → 0) · New noise: rerun · drag: rotate.</dd>
+        <dt>Line</dt><dd>One DDPM run from x<sub>1</sub>, as in section 1.</dd>
+        <dt>Curve at t = 0</dt><dd>The posterior p(x<sub>0</sub> | x<sub>t</sub>). It shows where the run's data point may be, given where the run is now.</dd>
+        <dt>Faded dot</dt><dd>The mean of that curve, the prediction x&#770;<sub>0</sub> = E[x<sub>0</sub> | x<sub>t</sub>]. It is the only thing the network learns. Early on it falls between the peaks. The dashed line joins the run to its prediction.</dd>
+        <dt>Controls</dt><dd>Set the start point with x<sub>1</sub> and the time with t. Play runs t from 1 to 0. New noise reruns the samplers. Drag to rotate the view.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>The network from section 2 predicts the clean data, <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math> (a noise prediction <d-math>\hat{\varepsilon}</d-math> is equivalent, section 2); a step needs nothing else.</li>
+          <li>The network from section 2 predicts the clean data <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math>. A noise prediction <d-math>\hat{\varepsilon}</d-math> is equivalent, as section 2 shows. A step needs nothing else.</li>
           <li>Written with <d-math>\hat{x}_0</d-math> instead of <d-math>\hat{\varepsilon}</d-math>, the step of section 1 is <d-math>x_{i-1} = c_1 \hat{x}_0 + c_2 x_i + \sigma_i z</d-math>. For <d-math>t > 0.1</d-math>, <d-math>c_1 < 0.02</d-math> and <d-math>c_2 \approx 0.98</d-math> to 1, so each step moves only a few percent toward <d-math>\hat{x}_0</d-math>. The last steps pull harder, up to <d-math>c_1 \approx 0.5</d-math>.</li>
           <li>Early on, <d-math>p(x_0 \mid x_t)</d-math> is spread over several modes and <d-math>\hat{x}_0</d-math>, its mean, can fall between them, where <d-math>p_{\text{data}}</d-math> is low. As <d-math>t \to 0</d-math> the posterior narrows to one mode and the prediction becomes sharp.</li>
-          <li>Posterior of the mixture: weights <d-math>r_k = P(k \mid x_t)</d-math>, means <d-math>\mu_k + \alpha_t \tau_k^2 (x_t - \alpha_t \mu_k)/v_k</d-math>, variances <d-math>\tau_k^2 \sigma_t^2 / v_k</d-math>, with <d-math>v_k = \alpha_t^2 \tau_k^2 + \sigma_t^2</d-math>. When it is too sharp to fit, the curve is scaled down.</li>
+          <li>The posterior of the mixture has weights <d-math>r_k = P(k \mid x_t)</d-math>, means <d-math>\mu_k + \alpha_t \tau_k^2 (x_t - \alpha_t \mu_k)/v_k</d-math> and variances <d-math>\tau_k^2 \sigma_t^2 / v_k</d-math>, with <d-math>v_k = \alpha_t^2 \tau_k^2 + \sigma_t^2</d-math>. When it is too sharp to fit, the curve is scaled down.</li>
         </ul>
       </div>
     </figcaption>
@@ -599,16 +599,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=39" charset="utf-8"></script>
-<script src="js/solvers.js?v=39"></script>
-<script src="js/setup.js?v=39"></script>
-<script type="module" src="js/demo1.js?v=39"></script>
-<script type="module" src="js/demo2.js?v=39"></script>
-<script type="module" src="js/demo3.js?v=39"></script>
-<script type="module" src="js/demo4.js?v=39"></script>
-<script type="module" src="js/demo5.js?v=39"></script>
-<script src="js/demo6.js?v=39"></script>
-<script src="js/demo7.js?v=39"></script>
+<script src="js/core.js?v=40" charset="utf-8"></script>
+<script src="js/solvers.js?v=40"></script>
+<script src="js/setup.js?v=40"></script>
+<script type="module" src="js/demo1.js?v=40"></script>
+<script type="module" src="js/demo2.js?v=40"></script>
+<script type="module" src="js/demo3.js?v=40"></script>
+<script type="module" src="js/demo4.js?v=40"></script>
+<script type="module" src="js/demo5.js?v=40"></script>
+<script src="js/demo6.js?v=40"></script>
+<script src="js/demo7.js?v=40"></script>
 
 </body>
 </html>
