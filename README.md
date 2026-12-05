@@ -43,13 +43,13 @@ These are the optimal (MSE) predictions, which is exactly what a perfectly train
 
 ## 2. Section-by-section guide
 
-All 3D demos (sections 1–5) draw the surface $p_t(x)$ over $(t, x)$, with the data at $t=0$ (solid curve) and the noise at $t=1$ (dashed). They share the following controls: an $x$ slider, a $t$ slider, **Play**, and **Top / Front / Oblique** camera presets. You can drag to rotate and double-click to reset the view.
+All 3D demos (Setup and sections 1, 3–5) draw the surface $p_t(x)$ over $(t, x)$, with the data at $t=0$ (solid curve) and the noise at $t=1$ (dashed). They share the following controls: an $x$ slider, a $t$ slider, **Play**, and **Top / Front / Oblique** camera presets. You can drag to rotate and double-click to reset the view.
 
 | # | Section | What it shows | Controls | Concept |
 |---|---|---|---|---|
-| 0 | Setup | Static plots: $p_{\text{data}}$ with $\mathcal{N}(0,1)$, and $\alpha_t$, $\sigma_t$. | none | The exact target and the schedule. |
+| 0 | Setup | Static plots: $p_{\text{data}}$ with $\mathcal{N}(0,1)$, and $\alpha_t$, $\sigma_t$, plus a 3D demo of 4 forward noising runs from one $x_0$ with the $\pm2\sigma_t$ band. | $x_0$, $t$/Play, New noise | The exact target and the schedule. |
 | 1 | What is a diffusion model? | 4 DDPM runs (500 steps) from one $x_1$; fresh noise at every step, so they end at different data points. | $x_1$, $t$/Play, New noise | Generation is gradual denoising from noise. |
-| 2 | How we train | 4 forward noising runs from one $x_0$, the $\pm2\sigma_t$ band of $q(x_t\mid x_0)$, and a lower panel of 400 training pairs $(x_t, x_0)$ with the curve $\mathbb{E}[x_0\mid x_t]$. | $x_0$, $t$/Play, New noise | Training is regression; the MSE optimum is the conditional mean. |
+| 2 | How we train | Fig. 6: 400 training pairs $(x_t, x_0)$ at time $t$ with the curve $\mathbb{E}[x_0\mid x_t]$. | $t$/Play | DDPM's ELBO reduces to noise-prediction regression; the optimum is the conditional mean. |
 | 3 | How we sample | One DDPM run, with the posterior $p(x_0\mid x_t)$ standing at $t=0$ and its mean $\hat{x}_0$. | $x_1$, $t$/Play, New noise | Each step moves a little toward $\hat{x}_0$, which early on lies *between* modes. |
 | 4 | What if we take fewer steps? | DDPM with $N \in \{1,2,3,5,10,20,50,500\}$ steps: 4 runs on the surface, and a histogram of 4000 endpoints with $W_1$. | $x_1$, $N$, $t$/Play, New noise | With few steps, samples collapse onto the averages $\hat{x}_0$ and miss the modes. |
 | 5 | Sampling is solving an ODE | Exact probability-flow paths (quantile lines), the exact path from $x_1$, and DDIM with $N$ steps; optional DDPM runs. | $x_1$, $N$, $t$/Play, Show DDPM | Without noise, sampling is a deterministic ODE; in 1D its solution keeps quantiles. |
@@ -181,7 +181,8 @@ js/surface3d.js     shared Three.js scaffold for the 3D p_t(x) surface demos (on
                     sliders, Play, camera presets, line/dot/segment helpers)
 js/setup.js         section 0: SVG of p_data, N(0,1), alpha_t and sigma_t
 js/demo1.js         section 1: DDPM runs from one x1
-js/demo2.js         section 2: forward noising runs, training pairs and E[x0 | x_t]
+js/demo0.js         Setup: forward noising runs from one x0 on the p_t surface
+js/demo2.js         section 2: training pairs (x_t, x0) and the curve E[x0 | x_t] (Fig. 6)
 js/demo3.js         section 3: one DDPM run with the posterior p(x0 | x_t) and its mean
 js/demo4.js         section 4: few-step DDPM, endpoint histogram and W1
 js/demo5.js         section 5: exact PF-ODE flow lines vs DDIM (and optional DDPM runs)

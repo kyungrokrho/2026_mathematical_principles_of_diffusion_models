@@ -153,6 +153,49 @@
   <d-math block>\alpha_t = \frac{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{t\, u_{\max} + s}{1 + s}\right)}{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{s}{1 + s}\right)}</d-math>
   <p>Here <d-math>s = 0.008</d-math> keeps <d-math>\alpha_t</d-math> from falling too fast near <d-math>t = 0</d-math>,
     and <d-math>u_{\max} \approx 0.95</d-math> gives <d-math>\alpha_1 = 0.08</d-math>, close to Stable Diffusion <a class="cite" href="#ref-7">[7]</a>.</p>
+  <p>The demo below runs the forward chain four times from one data point.</p>
+  <figure class="l-body">
+    <div id="demo0-plot"></div>
+    <div class="slider-row">
+      <span class="lbl">x<sub>0</sub></span>
+      <span class="end left">−3.5</span>
+      <input id="demo0-x" type="range" min="-3.5" max="3.5" step="0.01" value="2.2" aria-label="x0 (data point)">
+      <span class="end">3.5</span>
+      <span id="demo0-xval" class="val"></span>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">t</span>
+      <span class="end left">data (t = 0)</span>
+      <input id="demo0-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="1" aria-label="t">
+      <span class="end">noise (t = 1)</span>
+      <span id="demo0-tval" class="val"></span>
+    </div>
+    <div class="demo-controls">
+      <button id="demo0-play">Play</button>
+      <button id="demo0-noise">New noise</button>
+      <span id="demo0-readout" class="demo-readout"></span>
+      <span id="demo0-views" class="views" role="group" aria-label="camera view">
+        <button data-view="top">Top</button>
+        <button data-view="front">Front</button>
+        <button data-view="oblique">Oblique</button>
+      </span>
+    </div>
+    <figcaption>
+      <dl class="key">
+        <dt>Surface</dt><dd>The density of x<sub>t</sub> over time. The solid curve is the data at t = 0, and the dashed curve is the noise at t = 1.</dd>
+        <dt>Colored lines</dt><dd>Four noising runs from the same data point x<sub>0</sub>. Each step adds fresh noise.</dd>
+        <dt>Dark area</dt><dd>Where x<sub>t</sub> lands 95% of the time, between α<sub>t</sub>x<sub>0</sub> − 2σ<sub>t</sub> and α<sub>t</sub>x<sub>0</sub> + 2σ<sub>t</sub>.</dd>
+        <dt>Controls</dt><dd>Set the data point with x<sub>0</sub> and the time with t. Play runs t from 0 to 1. New noise redraws the runs. Drag to rotate the view.</dd>
+      </dl>
+      <div class="details">
+        <span class="details-head">Details</span>
+        <ul>
+          <li>The runs follow the chain <d-math>x_i = \sqrt{a_i}\, x_{i-1} + \sqrt{1 - a_i}\, \varepsilon_i</d-math> over 1000 small steps, evenly spaced in <d-math>t</d-math>.</li>
+          <li>Given <d-math>x_0</d-math>, <d-math>x_t</d-math> is <d-math>\mathcal{N}(\alpha_t x_0, \sigma_t^2)</d-math>.</li>
+        </ul>
+      </div>
+    </figcaption>
+  </figure>
 
   <h3>Log-SNR</h3>
   <figure class="l-body setup-fig">
@@ -285,54 +328,91 @@
   </figure>
 
   <h2 id="how-we-train">2. How we train</h2>
-  <p>Training corrupts each data point x<sub>0</sub> with random noise, and a network learns to <b>predict x<sub>0</sub></b> back from the noisy x<sub>t</sub>.</p>
-  <figure class="l-body">
+  <p>The sampler of section 1 needs the noise prediction <d-math>\hat{\varepsilon}</d-math> at every step.
+    Training is how the network learns to make it.</p>
+
+  <h3>What the model must learn</h3>
+  <p>The model takes each reverse step with a Gaussian that has the same variance as the closed-form step of section 1.</p>
+  <d-math block>p_\theta(x_{i-1} \mid x_i) = \mathcal{N}\!\left(x_{i-1};\; \mu_\theta(x_i, i),\; \tilde{\beta}_i\right)</d-math>
+  <p>Only the mean <d-math>\mu_\theta</d-math> is learned.
+    <b>The model step <d-math>p_\theta(x_{i-1} \mid x_i)</d-math> should match the true reverse step <d-math>q(x_{i-1} \mid x_i)</d-math></b> of section 1.
+    DDPM <a class="cite" href="#ref-1">[1]</a> fits it by maximizing a lower bound on the log-likelihood of the data, called the ELBO.
+    The part of the bound that depends on <d-math>\theta</d-math> is a sum of KL divergences, one per step.</p>
+  <d-math block>L(\theta) = \sum_{i=2}^{N} \mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \right]</d-math>
+  <p>The average is over data <d-math>x_0</d-math> and over <d-math>x_i</d-math> drawn from the forward chain.
+    The bound has two more terms, one for the start <d-math>x_N</d-math> and one for the last step.</p>
+
+  <h3>Train against the known <d-math>x_0</d-math></h3>
+  <p>Each KL term compares the model with <d-math>q(x_{i-1} \mid x_i, x_0)</d-math>, not with the true reverse step.
+    During training <d-math>x_0</d-math> is known, so this closed-form Gaussian of section 1 can serve as the target.
+    The swap costs nothing.
+    <b>Averaged over <d-math>x_0</d-math>, the KL to the conditional target differs from the KL to the true reverse step only by a constant that does not depend on <d-math>\theta</d-math>.</b>
+    Writing <d-math>p_\theta</d-math> for <d-math>p_\theta(x_{i-1} \mid x_i)</d-math>,</p>
+  <d-math block>\mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) \right]</d-math>
+  <d-math block>= \mathbb{E}_{x_i}\left[ D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i) \,\|\, p_\theta \big) \right] + C.</d-math>
+  <p>So both objectives have the same minimizer.
+    The reason is the integral of section 1, which makes <d-math>q(x_{i-1} \mid x_i)</d-math> the average of <d-math>q(x_{i-1} \mid x_i, x_0)</d-math> over <d-math>q(x_0 \mid x_i)</d-math>.
+    Only the term with <d-math>\log p_\theta</d-math> depends on <d-math>\theta</d-math>, and it is linear in the target, so averaging the conditional target over <d-math>x_0</d-math> gives the same term as the true reverse step.</p>
+
+  <h3>From KL to noise prediction</h3>
+  <p>Both Gaussians have variance <d-math>\tilde{\beta}_i</d-math>, so the KL between them is the squared distance between their means divided by <d-math>2 \tilde{\beta}_i</d-math>.</p>
+  <d-math block>D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) = \frac{1}{2 \tilde{\beta}_i} \big( \tilde{\mu}_i - \mu_\theta(x_i, i) \big)^2</d-math>
+  <p>Section 1 wrote <d-math>\tilde{\mu}_i</d-math> with <d-math>x_0</d-math>.
+    Substituting <d-math>x_0 = (x_i - \sqrt{1 - \bar{\alpha}_i}\, \varepsilon) / \sqrt{\bar{\alpha}_i}</d-math> writes it with the noise instead.</p>
+  <d-math block>\tilde{\mu}_i = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \varepsilon \right)</d-math>
+  <p>Given <d-math>x_i</d-math>, only <d-math>\varepsilon</d-math> is unknown.
+    So the model mean takes the same form, with a network <d-math>\varepsilon_\theta(x_i, i)</d-math> in place of <d-math>\varepsilon</d-math>.
+    This is the mean of the Algorithm 2 update in section 1.</p>
+  <d-math block>\mu_\theta(x_i, i) = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \varepsilon_\theta(x_i, i) \right)</d-math>
+  <p>Subtracting the two means shows that <b>the KL at step <d-math>i</d-math> is a constant times the squared error of the noise prediction</b>.</p>
+  <d-math block>\big( \tilde{\mu}_i - \mu_\theta(x_i, i) \big)^2 = \frac{(1 - a_i)^2}{a_i\, (1 - \bar{\alpha}_i)} \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2</d-math>
+  <p>Ho et al. <a class="cite" href="#ref-1">[1]</a> drop these per-step constants and average the plain squared error.</p>
+  <d-math block>L_{\text{simple}}(\theta) = \mathbb{E}_{i, x_0, \varepsilon}\left[ \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2 \right]</d-math>
+  <d-math block>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>
+  <p>This loss is no longer the bound.
+    Ho et al. kept it because it gave better samples.
+    Algorithm 1 in <a class="cite" href="#ref-1">[1]</a> trains on it one random draw at a time.</p>
+  <ol>
+    <li>Draw <d-math>x_0</d-math> from the data.</li>
+    <li>Draw <d-math>i</d-math> uniformly from 1 to <d-math>N</d-math>.</li>
+    <li>Draw <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math>.</li>
+    <li>Form <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math> in one jump.</li>
+    <li>Take a gradient step on <d-math>\big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2</d-math>.</li>
+  </ol>
+  <p>Training never runs the chain.
+    The closed form of Setup jumps from <d-math>x_0</d-math> to any <d-math>x_i</d-math> in one draw.</p>
+
+  <h3>What the network converges to</h3>
+  <p>The minimizer of a squared error is the conditional mean.
+    So at each step the network converges to <d-math>\varepsilon_\theta(x_i, i) = \mathbb{E}[\varepsilon \mid x_i]</d-math>.
+    Since <d-math>x_0</d-math> is a linear function of <d-math>x_i</d-math> and <d-math>\varepsilon</d-math>, the conditional mean carries over to <d-math>x_0</d-math>.</p>
+  <d-math block>\mathbb{E}[x_0 \mid x_i] = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\; \mathbb{E}[\varepsilon \mid x_i]}{\sqrt{\bar{\alpha}_i}}</d-math>
+  <p>This is the formula for <d-math>\hat{x}_0</d-math> in section 1, so the trained network gives <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i]</d-math>.
+    <b>Noise prediction and <d-math>x_0</d-math> prediction are one model read two ways.</b>
+    On this page that conditional mean is the exact denoiser of Setup, so the page needs no training.</p>
+  <figure class="l-body setup-fig">
     <div id="demo2-plot"></div>
-    <div class="slider-row">
-      <span class="lbl">x<sub>0</sub></span>
-      <span class="end left">−3.5</span>
-      <input id="demo2-x" type="range" min="-3.5" max="3.5" step="0.01" value="2.2" aria-label="x0 (data point)">
-      <span class="end">3.5</span>
-      <span id="demo2-xval" class="val"></span>
-    </div>
     <div class="slider-row">
       <span class="lbl">t</span>
       <span class="end left">data (t = 0)</span>
-      <input id="demo2-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="1" aria-label="t">
+      <input id="demo2-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.3" aria-label="t">
       <span class="end">noise (t = 1)</span>
       <span id="demo2-tval" class="val"></span>
     </div>
     <div class="demo-controls">
       <button id="demo2-play">Play</button>
-      <button id="demo2-noise">New noise</button>
-      <span id="demo2-readout" class="demo-readout"></span>
-      <span id="demo2-views" class="views" role="group" aria-label="camera view">
-        <button data-view="top">Top</button>
-        <button data-view="front">Front</button>
-        <button data-view="oblique">Oblique</button>
-      </span>
     </div>
-    <div id="demo2-pairs"></div>
-    <figcaption>
-      <dl class="key">
-        <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time. The solid curve is the data at t = 0, and the dashed curve is p<sub>1</sub>, close to N(0, 1).</dd>
-        <dt>Colored lines</dt><dd>Four noising runs from the same data point x<sub>0</sub>. Fresh noise is added at every step.</dd>
-        <dt>Dark area</dt><dd>Where x<sub>t</sub> lands 95% of the time, α<sub>t</sub>x<sub>0</sub> ± 2σ<sub>t</sub>.</dd>
-        <dt>Lower panel</dt><dd>400 training pairs (x<sub>t</sub>, x<sub>0</sub>) at the current t, each with its own noise. The shade shows which mixture component each pair came from. The colored dots are the four runs above.</dd>
-        <dt>Dark curve</dt><dd>E[x<sub>0</sub> | x<sub>t</sub>], the best a network trained with squared error can do.</dd>
-        <dt>Controls</dt><dd>Set the data point with x<sub>0</sub> and the time with t. Play runs t from 0 to 1. New noise redraws the noise. Drag to rotate the view.</dd>
-      </dl>
-      <div class="details">
-        <span class="details-head">Details</span>
-        <ul>
-          <li>The forward process is <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, so <d-math>x_t</d-math> given <d-math>x_0</d-math> is <d-math>\mathcal{N}(\alpha_t x_0, \sigma_t^2)</d-math>.</li>
-          <li>The paths follow the forward chain from Setup, <d-math>x_i = \sqrt{a_i}\, x_{i-1} + \sqrt{1 - a_i}\, \varepsilon_i</d-math>, on the 1000 steps of section 1.</li>
-          <li>Training regresses <d-math>x_0</d-math> on <d-math>x_t</d-math>, averaging over <d-math>x_0</d-math>, <d-math>t</d-math> and <d-math>\varepsilon</d-math>. Predicting <d-math>\varepsilon</d-math> instead is equivalent, via <d-math>\hat{x}_0 = (x_t - \sigma_t \hat{\varepsilon})/\alpha_t</d-math>. The minimizer of <d-math>\mathbb{E}\,\lvert \hat{x}_0(x_t, t) - x_0 \rvert^2</d-math> is the conditional mean <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>, the <d-math>\hat{x}_0</d-math> used in sections 1 and 3.</li>
-          <li>Training needs only one <d-math>x_t</d-math> per <d-math>(x_0, t)</d-math>, drawn straight from the dark area. The paths are only for illustration.</li>
-        </ul>
-      </div>
-    </figcaption>
+    <figcaption>Fig. 6. Training pairs <d-math>(x_t, x_0)</d-math> at time <d-math>t</d-math> and the best prediction <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>.</figcaption>
   </figure>
+  <p>Fig. 6 shows this regression in continuous time, with <d-math>x_t</d-math> in place of <d-math>x_i</d-math>.
+    Each dot is one training pair, and the curve is the best prediction of <d-math>x_0</d-math> from <d-math>x_t</d-math>.
+    Near <d-math>t = 0</d-math> the noise is small, so the pairs lie near the diagonal and the curve follows it.
+    As <d-math>t</d-math> grows the pairs spread sideways.
+    At <d-math>t = 1</d-math> they form three horizontal bands at the three modes.
+    Every <d-math>x_t</d-math> is then likely under all three, so the curve turns nearly flat and stays close to the data mean <d-math>-0.675</d-math>.
+    This is why one jump collapses in Fig.&nbsp;4.
+    The same curve is the <d-math>\hat{x}_0</d-math> that sections 1 and 3 use at every step.</p>
+
   <h2 id="how-we-sample">3. How we sample</h2>
   <p>At every step the model <b>predicts the clean data</b> x&#770;<sub>0</sub>, then moves a little toward it and adds fresh noise.</p>
   <figure class="l-body">
@@ -604,16 +684,17 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=43" charset="utf-8"></script>
-<script src="js/solvers.js?v=43"></script>
-<script src="js/setup.js?v=43"></script>
-<script type="module" src="js/demo1.js?v=43"></script>
-<script type="module" src="js/demo2.js?v=43"></script>
-<script type="module" src="js/demo3.js?v=43"></script>
-<script type="module" src="js/demo4.js?v=43"></script>
-<script type="module" src="js/demo5.js?v=43"></script>
-<script src="js/demo6.js?v=43"></script>
-<script src="js/demo7.js?v=43"></script>
+<script src="js/core.js?v=44" charset="utf-8"></script>
+<script src="js/solvers.js?v=44"></script>
+<script src="js/setup.js?v=44"></script>
+<script type="module" src="js/demo0.js?v=44"></script>
+<script type="module" src="js/demo1.js?v=44"></script>
+<script type="module" src="js/demo2.js?v=44"></script>
+<script type="module" src="js/demo3.js?v=44"></script>
+<script type="module" src="js/demo4.js?v=44"></script>
+<script type="module" src="js/demo5.js?v=44"></script>
+<script src="js/demo6.js?v=44"></script>
+<script src="js/demo7.js?v=44"></script>
 
 </body>
 </html>

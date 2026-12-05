@@ -8,7 +8,7 @@ const { createSurfaceDemo, pushSurfSegment, DARK } = await import('./surface3d.j
 
 const $ = (id) => document.getElementById(id);
 
-// One color per run: Okabe-Ito (colorblind-safe), without blue (blue is section 2).
+// One color per run: Okabe-Ito (colorblind-safe), without blue.
 const COLORS = ['#E69F00', '#009E73', '#D55E00', '#CC79A7'];
 const K = COLORS.length, N = 1000;
 
