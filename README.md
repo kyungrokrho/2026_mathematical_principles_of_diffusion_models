@@ -49,7 +49,7 @@ All 3D demos (Setup and sections 1, 3–5) draw the surface $p_t(x)$ over $(t, x
 |---|---|---|---|---|
 | 0 | Setup | Static plots: $p_{\text{data}}$ with $\mathcal{N}(0,1)$, and $\alpha_t$, $\sigma_t$, plus a 3D demo of 4 forward noising runs from one $x_0$ with the $\pm2\sigma_t$ lines. | $x_0$, $t$/Play, New noise | The exact target and the schedule. |
 | 1 | What is a diffusion model? | 4 DDPM runs (500 steps) from one $x_1$; fresh noise at every step, so they end at different data points. | $x_1$, $t$/Play, New noise | Generation is gradual denoising from noise. |
-| 2 | How we train | Fig. 6: 400 training pairs $(x_t, x_0)$ at time $t$ with the curve $\mathbb{E}[x_0\mid x_t]$. | $t$/Play | DDPM's ELBO reduces to noise-prediction regression; the optimum is the conditional mean. |
+| 2 | How we train | Fig. 6 (static): for one coarse step, the conditional targets $p(x_{i-1}\mid x_i, x_0)$, their average $p(x_{i-1}\mid x_i)$ and the best model step, which shares its mean. Fig. 7: a small MLP $\varepsilon_\theta$ trained in the browser with Algorithm 1, shown as $\varepsilon$ or as $x_0$ against the exact conditional mean, with the running loss and its floor. | Train/Pause, Reset, $t$, $\varepsilon$ / $x_0$ view | Training against the known $x_0$ has the same minimizer as the true reverse step; it reduces to noise-prediction regression, whose optimum is the conditional mean. |
 | 3 | How we sample | One DDPM run, with the posterior $p(x_0\mid x_t)$ standing at $t=0$ and its mean $\hat{x}_0$. | $x_1$, $t$/Play, New noise | Each step moves a little toward $\hat{x}_0$, which early on lies *between* modes. |
 | 4 | What if we take fewer steps? | DDPM with $N \in \{1,2,3,5,10,20,50,500\}$ steps: 4 runs on the surface, and a histogram of 4000 endpoints with $W_1$. | $x_1$, $N$, $t$/Play, New noise | With few steps, samples collapse onto the averages $\hat{x}_0$ and miss the modes. |
 | 5 | Sampling is solving an ODE | Exact probability-flow paths (quantile lines), the exact path from $x_1$, and DDIM with $N$ steps; optional DDPM runs. | $x_1$, $N$, $t$/Play, Show DDPM | Without noise, sampling is a deterministic ODE; in 1D its solution keeps quantiles. |
@@ -60,7 +60,7 @@ All 3D demos (Setup and sections 1, 3–5) draw the surface $p_t(x)$ over $(t, x
 
 ## 3. Mathematics
 
-**Forward process and DDPM step.** $q(x_t\mid x_0) = \mathcal{N}(\alpha_t x_0, \sigma_t^2)$. For $s<t$ let $\alpha_{t|s} = \alpha_t/\alpha_s$ and $\sigma_{t|s}^2 = \sigma_t^2 - \alpha_{t|s}^2\sigma_s^2$. Then $q(x_t\mid x_s) = \mathcal{N}(\alpha_{t|s}x_s, \sigma_{t|s}^2)$. The DDPM (ancestral) step replaces $x_0$ in the Gaussian posterior $q(x_s\mid x_t, x_0)$ by $\hat{x}_0$:
+**Forward process and DDPM step.** $p(x_t\mid x_0) = \mathcal{N}(\alpha_t x_0, \sigma_t^2)$. For $s<t$ let $\alpha_{t|s} = \alpha_t/\alpha_s$ and $\sigma_{t|s}^2 = \sigma_t^2 - \alpha_{t|s}^2\sigma_s^2$. Then $p(x_t\mid x_s) = \mathcal{N}(\alpha_{t|s}x_s, \sigma_{t|s}^2)$. The DDPM (ancestral) step replaces $x_0$ in the Gaussian posterior $p(x_s\mid x_t, x_0)$ by $\hat{x}_0$:
 
 $$x_s = \frac{\alpha_s\sigma_{t|s}^2}{\sigma_t^2}\,\hat{x}_0 + \frac{\alpha_{t|s}\sigma_s^2}{\sigma_t^2}\,x_t + \sqrt{\frac{\sigma_{t|s}^2\sigma_s^2}{\sigma_t^2}}\,z,\qquad z\sim\mathcal{N}(0,1).$$
 
@@ -179,10 +179,12 @@ js/solvers.js       exactOde (quantile map), DDPM step + batched endpoints, DDIM
                     DEIS (closed-form weights via psi_j), batched endpoint versions, W1 to p_data
 js/surface3d.js     shared Three.js scaffold for the 3D p_t(x) surface demos (on-demand rendering,
                     sliders, Play, camera presets, line/dot/segment helpers)
-js/setup.js         section 0: SVG of p_data, N(0,1), alpha_t and sigma_t
+js/setup.js         static SVG Figs. 1-6: p_data, N(0,1), schedule, log-SNR, one jump, beta_i,
+                    and the conditional targets vs the true reverse step (Fig. 6)
 js/demo1.js         section 1: DDPM runs from one x1
 js/demo0.js         Setup: forward noising runs from one x0 on the p_t surface
-js/demo2.js         section 2: training pairs (x_t, x0) and the curve x0hat = E[x0 | x_t] (Fig. 6)
+js/demo2.js         section 2: Algorithm 1 in the browser, a small MLP eps_theta (manual backprop,
+                    Adam) vs E[eps | x_t] / E[x0 | x_t], loss vs its floor (Fig. 7)
 js/demo3.js         section 3: one DDPM run with the posterior p(x0 | x_t) and its mean
 js/demo4.js         section 4: few-step DDPM, endpoint histogram and W1
 js/demo5.js         section 5: exact PF-ODE flow lines vs DDIM (and optional DDPM runs)

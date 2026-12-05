@@ -271,7 +271,7 @@ function ddpmForward(x, tPrev, t, z, sch = model.sch) {
 // One reverse step t_i -> t_{i-1} (DDPM Algorithm 2) with the noise prediction epshat:
 //   x_{i-1} = (x_i - beta_i / sqrt(1 - abar_i) * epshat) / sqrt(a_i) + sigma_i z,
 //   sigma_i^2 = betatilde_i = (1 - abar_{i-1}) / (1 - abar_i) * beta_i  (0 on the last step).
-// With the exact epshat this is the exact posterior q(x_{i-1} | x_i, x0 = x0hat) step.
+// With the exact epshat this is the exact posterior p(x_{i-1} | x_i, x0 = x0hat) step.
 function ddpmReverse(x, t, tPrev, epshat, z, sch = model.sch) {
   const abar = sch.alpha(t) ** 2, abarPrev = sch.alpha(tPrev) ** 2;
   const ai = abar / abarPrev, beta = 1 - ai;

@@ -52,6 +52,10 @@
   d-article > d-math[block] { display: flex; justify-content: safe center; margin: 10px 0; overflow-x: auto; }
   figure.setup-fig { margin: 14px 0 20px; }
   figure.setup-fig figcaption { margin-top: 4px; text-align: center; }
+  figure.setup-fig figcaption .details { text-align: left; }
+  .demo-controls .views button[aria-pressed="true"] { font-weight: bold; }
+  #demo2-train { min-width: 5.5em; }
+  #demo2-loss { margin-top: 14px; }
   p.gap { margin-top: 2em; }
   a.cite { text-decoration: none; border-bottom: none; color: #555; }
   ol.refs li { margin-bottom: 6px; font-size: 15px; }
@@ -241,23 +245,21 @@
   <h3>How DDPM works</h3>
   <p>DDPM <a class="cite" href="#ref-1">[1]</a> runs the forward chain from Setup in reverse.
     It starts from pure noise <d-math>x_N \sim \mathcal{N}(0, 1)</d-math> and steps from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math> until it reaches <d-math>x_0</d-math>.</p>
-  <p>Write <d-math>q</d-math> for the distributions of the forward chain.
-    <b>The true reverse step <d-math>q(x_{i-1} \mid x_i)</d-math> must average over every clean <d-math>x_0</d-math> that could have produced <d-math>x_i</d-math></b>, weighted by the posterior <d-math>q(x_0 \mid x_i)</d-math>.
-    This posterior is <d-math>p(x_0 \mid x_t)</d-math> from Setup at <d-math>t = t_i</d-math>.</p>
-  <d-math block>q(x_{i-1} \mid x_i) = \int q(x_{i-1} \mid x_i, x_0)\, q(x_0 \mid x_i)\, dx_0</d-math>
-  <p>The weight <d-math>q(x_0 \mid x_i)</d-math> depends on the unknown <d-math>p_{\text{data}}</d-math>, so this integral has no closed form in general.
+  <p><b>The true reverse step <d-math>p(x_{i-1} \mid x_i)</d-math> must average over every clean <d-math>x_0</d-math> that could have produced <d-math>x_i</d-math></b>, weighted by the posterior <d-math>p(x_0 \mid x_i)</d-math>.</p>
+  <d-math block>p(x_{i-1} \mid x_i) = \int p(x_{i-1} \mid x_i, x_0)\, p(x_0 \mid x_i)\, dx_0</d-math>
+  <p>The weight <d-math>p(x_0 \mid x_i)</d-math> depends on the unknown <d-math>p_{\text{data}}</d-math>, so this integral has no closed form in general.
     On this page <d-math>p_{\text{data}}</d-math> is a known mixture, but DDPM is built for unknown data.</p>
   <p><b>The reverse step does have a closed form when <d-math>x_0</d-math> is known.</b>
     By Bayes' rule, as a function of <d-math>x_{i-1}</d-math>,</p>
-  <d-math block>q(x_{i-1} \mid x_i, x_0) \propto q(x_i \mid x_{i-1}, x_0)\; q(x_{i-1} \mid x_0)</d-math>
-  <d-math block>= q(x_i \mid x_{i-1})\; q(x_{i-1} \mid x_0).</d-math>
+  <d-math block>p(x_{i-1} \mid x_i, x_0) \propto p(x_i \mid x_{i-1}, x_0)\; p(x_{i-1} \mid x_0)</d-math>
+  <d-math block>= p(x_i \mid x_{i-1})\; p(x_{i-1} \mid x_0).</d-math>
   <p>The Markov property drops <d-math>x_0</d-math> from the first factor, since <d-math>x_i</d-math> depends on the past only through <d-math>x_{i-1}</d-math>.
     The forward chain gives both factors.</p>
-  <d-math block>q(x_i \mid x_{i-1}) = \mathcal{N}\!\left(x_i;\; \sqrt{a_i}\, x_{i-1},\; 1 - a_i\right)</d-math>
-  <d-math block>q(x_{i-1} \mid x_0) = \mathcal{N}\!\left(x_{i-1};\; \sqrt{\bar{\alpha}_{i-1}}\, x_0,\; 1 - \bar{\alpha}_{i-1}\right)</d-math>
+  <d-math block>p(x_i \mid x_{i-1}) = \mathcal{N}\!\left(x_i;\; \sqrt{a_i}\, x_{i-1},\; 1 - a_i\right)</d-math>
+  <d-math block>p(x_{i-1} \mid x_0) = \mathcal{N}\!\left(x_{i-1};\; \sqrt{\bar{\alpha}_{i-1}}\, x_0,\; 1 - \bar{\alpha}_{i-1}\right)</d-math>
   <p>Both factors are Gaussian in <d-math>x_{i-1}</d-math>, so the posterior is Gaussian too.
     Completing the square gives its mean <d-math>\tilde{\mu}_i</d-math> and variance <d-math>\tilde{\beta}_i</d-math>.</p>
-  <d-math block>q(x_{i-1} \mid x_i, x_0) = \mathcal{N}\!\left(x_{i-1};\; \tilde{\mu}_i,\; \tilde{\beta}_i\right)</d-math>
+  <d-math block>p(x_{i-1} \mid x_i, x_0) = \mathcal{N}\!\left(x_{i-1};\; \tilde{\mu}_i,\; \tilde{\beta}_i\right)</d-math>
   <d-math block>\tilde{\mu}_i = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}\, x_0 + \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}\, x_i</d-math>
   <d-math block>\tilde{\beta}_i = \frac{1 - \bar{\alpha}_{i-1}}{1 - \bar{\alpha}_i}\, (1 - a_i)</d-math>
   <p>During sampling, <d-math>x_0</d-math> is unknown.
@@ -329,27 +331,34 @@
   <h2 id="how-we-train">2. How we train</h2>
   <p>The sampler of section 1 needs the noise prediction <d-math>\hat{\varepsilon}</d-math> at every step, and training is where it comes from.</p>
 
-  <h3>What the model must learn</h3>
-  <p>The model step is a Gaussian with the variance of section 1.</p>
+  <h3>What we want to learn</h3>
+  <p>The model step is a Gaussian with the variance of section 1, so only its mean <d-math>\mu_\theta</d-math> is learned.</p>
   <d-math block>p_\theta(x_{i-1} \mid x_i) = \mathcal{N}\!\left(x_{i-1};\; \mu_\theta(x_i, i),\; \tilde{\beta}_i\right)</d-math>
-  <p><b>It should match the true reverse step <d-math>q(x_{i-1} \mid x_i)</d-math></b> of section 1.
-    DDPM <a class="cite" href="#ref-1">[1]</a> maximizes a lower bound on the log-likelihood, the ELBO.
-    Up to a constant and a last-step term, this means minimizing a sum of KL divergences.</p>
-  <d-math block>L(\theta) = \sum_{i=2}^{N} \mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \right]</d-math>
+  <p><b>It should match the true reverse step <d-math>p(x_{i-1} \mid x_i)</d-math></b> at every step <d-math>i</d-math>.</p>
+  <d-math block>\min_\theta\; \mathbb{E}_{x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \right]</d-math>
+  <p>But this target is the integral of section 1 over the unknown posterior <d-math>p(x_0 \mid x_i)</d-math>, so it is intractable.</p>
 
-  <h3>Train against the known <d-math>x_0</d-math></h3>
-  <p>The ELBO uses the closed form of section 1 as the target, which works because <d-math>x_0</d-math> is known during training.
-    <b>Averaged over <d-math>x_0</d-math>, the KL to this target differs from the KL to the true reverse step only by a constant, so both have the same minimizer.</b>
-    With <d-math>p_\theta</d-math> short for the model step,</p>
-  <d-math block>\mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) \right]</d-math>
-  <d-math block>= \mathbb{E}_{x_i}\left[ D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i) \,\|\, p_\theta \big) \right] + C.</d-math>
-  <p>By the integral of section 1, <d-math>q(x_{i-1} \mid x_i)</d-math> is the <d-math>x_0</d-math>-average of <d-math>q(x_{i-1} \mid x_i, x_0)</d-math>.
-    Each KL is <d-math>\mathbb{E}_q[\log q] - \mathbb{E}_q[\log p_\theta]</d-math>.
-    Only the second part depends on <d-math>\theta</d-math>, and it is linear in <d-math>q</d-math>, so averaging over <d-math>x_0</d-math> gives the same part for <d-math>q(x_{i-1} \mid x_i)</d-math>.</p>
+  <h3>Use <d-math>x_0</d-math> as the target</h3>
+  <p>During training <d-math>x_0</d-math> is known, so the closed form <d-math>p(x_{i-1} \mid x_i, x_0)</d-math> of section 1 is available.
+    Can it replace the true reverse step as the target?
+    With <d-math>p_\theta</d-math> short for the model step, the two objectives differ by a constant <d-math>C</d-math>.</p>
+  <d-math block>\mathbb{E}_{x_0, x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) \right]</d-math>
+  <d-math block>= \mathbb{E}_{x_i}\left[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta \big) \right] + C</d-math>
+  <p><b>So training against the known <d-math>x_0</d-math> gives the same minimizer as training against the true reverse step.</b>
+    The reason is that <d-math>p(x_{i-1} \mid x_i)</d-math> is the <d-math>x_0</d-math>-average of <d-math>p(x_{i-1} \mid x_i, x_0)</d-math>, and each KL is <d-math>\mathbb{E}_p[\log p] - \mathbb{E}_p[\log p_\theta]</d-math> for its target <d-math>p</d-math>.
+    Only the second part depends on <d-math>\theta</d-math>, and it is linear in the target, so averaging over <d-math>x_0</d-math> gives the same part for <d-math>p(x_{i-1} \mid x_i)</d-math>.</p>
+  <p>Fig. 6 takes one large step from <d-math>t_i = 0.6</d-math> to <d-math>t_{i-1} = 0.3</d-math> at <d-math>x_i = 0.3</d-math>, so the curves are visible.
+    Each thin target assumes a different <d-math>x_0</d-math>, so the targets disagree.
+    Their average is the true reverse step, and as Fig. 6 shows, the best model step has the same mean.</p>
+  <figure class="l-body setup-fig">
+    <div id="setup-fig6"></div>
+    <figcaption>Fig. 6. Conditional targets for many <d-math>x_0</d-math> (thin), their average (solid) and the best model step (dashed).</figcaption>
+  </figure>
+  <p>Summed over <d-math>i</d-math>, this conditional objective is also what DDPM <a class="cite" href="#ref-1">[1]</a> derives from the ELBO.</p>
 
-  <h3>From KL to noise prediction</h3>
+  <h3>From KL to Algorithm 1</h3>
   <p>Both Gaussians have variance <d-math>\tilde{\beta}_i</d-math>, so the KL is the squared distance between their means divided by <d-math>2 \tilde{\beta}_i</d-math>.</p>
-  <d-math block>D_{\mathrm{KL}}\big( q(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) = \frac{1}{2 \tilde{\beta}_i} \big( \tilde{\mu}_i - \mu_\theta(x_i, i) \big)^2</d-math>
+  <d-math block>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta \big) = \frac{1}{2 \tilde{\beta}_i} \big( \tilde{\mu}_i - \mu_\theta(x_i, i) \big)^2</d-math>
   <p>Substituting <d-math>x_0 = (x_i - \sqrt{1 - \bar{\alpha}_i}\, \varepsilon) / \sqrt{\bar{\alpha}_i}</d-math> writes <d-math>\tilde{\mu}_i</d-math> in terms of the noise.
     DDPM gives <d-math>\mu_\theta</d-math> the same form, with a network <d-math>\varepsilon_\theta</d-math> in place of <d-math>\varepsilon</d-math>.</p>
   <d-math block>\tilde{\mu}_i = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \varepsilon \right)</d-math>
@@ -358,7 +367,7 @@
   <d-math block>\big( \tilde{\mu}_i - \mu_\theta(x_i, i) \big)^2 = \frac{(1 - a_i)^2}{a_i\, (1 - \bar{\alpha}_i)} \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2</d-math>
   <p>Ho et al. <a class="cite" href="#ref-1">[1]</a> drop these per-step weights and treat the last step the same way.</p>
   <d-math block>L_{\text{simple}}(\theta) = \mathbb{E}_{i, x_0, \varepsilon}\left[ \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2 \right]</d-math>
-  <p>This is no longer the bound, but it gave better samples.
+  <p>This drops the weights of the ELBO, but it gave better samples.
     Algorithm 1 in <a class="cite" href="#ref-1">[1]</a> trains on it.</p>
   <ol>
     <li>Draw <d-math>x_0</d-math> from the data.</li>
@@ -373,26 +382,43 @@
     Since <d-math>x_0</d-math> is linear in <d-math>x_i</d-math> and <d-math>\varepsilon</d-math>, the formula for <d-math>\hat{x}_0</d-math> in section 1 then gives</p>
   <d-math block>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i] = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\; \mathbb{E}[\varepsilon \mid x_i]}{\sqrt{\bar{\alpha}_i}}.</d-math>
   <p><b>Predicting the noise and predicting <d-math>x_0</d-math> give the same model.</b>
-    On this page that is the exact denoiser of Setup.</p>
+    The other demos use this exact denoiser instead of a trained network.</p>
+  <p>Pressing Train in Fig. 7 runs Algorithm 1 on a small network.
+    The solid curve moves onto the dashed exact curve.
+    Switching the view reads the same network as <d-math>\varepsilon</d-math> or as <d-math>x_0</d-math>.
+    The loss levels off above zero at the best possible value, because each target <d-math>\varepsilon</d-math> is noisy.</p>
   <figure class="l-body setup-fig">
     <div id="demo2-plot"></div>
     <div class="slider-row">
       <span class="lbl">t</span>
       <span class="end left">data (t = 0)</span>
-      <input id="demo2-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.3" aria-label="t">
+      <input id="demo2-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.5" aria-label="t">
       <span class="end">noise (t = 1)</span>
       <span id="demo2-tval" class="val"></span>
     </div>
     <div class="demo-controls">
-      <button id="demo2-play">Play</button>
+      <button id="demo2-train">Train</button>
+      <button id="demo2-reset">Reset</button>
+      <span id="demo2-readout" class="demo-readout"></span>
+      <span id="demo2-views" class="views" role="group" aria-label="vertical axis">
+        <button data-view="eps">ε view</button>
+        <button data-view="x0">x<sub>0</sub> view</button>
+      </span>
     </div>
-    <figcaption>Fig. 6. Training pairs <d-math>(x_t, x_0)</d-math> at time <d-math>t</d-math> and the best prediction <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>.</figcaption>
+    <div id="demo2-loss"></div>
+    <figcaption>Fig. 7. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).
+      <div class="details">
+        <span class="details-head">Details</span>
+        <ul>
+          <li>The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> has two hidden layers of 32 tanh units. Its inputs are <d-math>x_t</d-math>, <d-math>\lambda_t</d-math> and two sines and two cosines of <d-math>t</d-math>. It trains with Adam on minibatches of 128 for 8000 steps.</li>
+          <li>The time <d-math>t</d-math> is drawn uniformly from <d-math>[0.001, 1]</d-math>, a continuous stand-in for a uniform step <d-math>i</d-math>.</li>
+          <li>The faint dots are fixed training pairs at the slider's <d-math>t</d-math>. The dark dots are recent training samples with <d-math>t</d-math> within 0.05 of it, and their segments are the errors being squared.</li>
+          <li>The <d-math>x_0</d-math> view divides the error of <d-math>\varepsilon_\theta</d-math> by <d-math>\alpha_t / \sigma_t</d-math>, so it is least accurate near <d-math>t = 1</d-math>.</li>
+          <li>The best possible loss is <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_t])^2\big]</d-math>, averaged over <d-math>t</d-math>.</li>
+        </ul>
+      </div>
+    </figcaption>
   </figure>
-  <p>Fig. 6 writes <d-math>x_t</d-math> for <d-math>x_i</d-math> at <d-math>t = t_i</d-math>.
-    Its dots are training pairs colored by mixture component, the dashed line is <d-math>x_0 = x_t</d-math>, and the curve is <d-math>\hat{x}_0</d-math>.
-    Near <d-math>t = 0</d-math> the curve follows the diagonal.
-    At <d-math>t = 1</d-math> the pairs form three bands, and the curve flattens toward the data mean <d-math>-0.675</d-math>.
-    This is why one jump collapses in Fig.&nbsp;4.</p>
 
   <h2 id="how-we-sample">3. How we sample</h2>
   <p>At every step the model <b>predicts the clean data</b> x&#770;<sub>0</sub>, then moves a little toward it and adds fresh noise.</p>
@@ -665,17 +691,17 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=47" charset="utf-8"></script>
-<script src="js/solvers.js?v=47"></script>
-<script src="js/setup.js?v=47"></script>
-<script type="module" src="js/demo0.js?v=47"></script>
-<script type="module" src="js/demo1.js?v=47"></script>
-<script type="module" src="js/demo2.js?v=47"></script>
-<script type="module" src="js/demo3.js?v=47"></script>
-<script type="module" src="js/demo4.js?v=47"></script>
-<script type="module" src="js/demo5.js?v=47"></script>
-<script src="js/demo6.js?v=47"></script>
-<script src="js/demo7.js?v=47"></script>
+<script src="js/core.js?v=48" charset="utf-8"></script>
+<script src="js/solvers.js?v=48"></script>
+<script src="js/setup.js?v=48"></script>
+<script type="module" src="js/demo0.js?v=48"></script>
+<script type="module" src="js/demo1.js?v=48"></script>
+<script type="module" src="js/demo2.js?v=48"></script>
+<script type="module" src="js/demo3.js?v=48"></script>
+<script type="module" src="js/demo4.js?v=48"></script>
+<script type="module" src="js/demo5.js?v=48"></script>
+<script src="js/demo6.js?v=48"></script>
+<script src="js/demo7.js?v=48"></script>
 
 </body>
 </html>

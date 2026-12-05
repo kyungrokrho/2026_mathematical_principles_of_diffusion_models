@@ -1,6 +1,6 @@
 // demo0.js (Setup, forward process): K forward (noising) runs from one data point x0 at
 // t = 0 up to t = 1, drawn on the p_t(x) surface, one color per run; two dark
-// +-2 sigma_t lines show q(x_t | x0) = N(alpha_t x0, sigma_t^2). Mirrors demo1.js with time
+// +-2 sigma_t lines show p(x_t | x0) = N(alpha_t x0, sigma_t^2). Mirrors demo1.js with time
 // running the other way. ES module; needs core.js (globals).
 // Local modules are loaded with this module's own ?v= query (set once in index.html), so a
 // release never mixes new and cached files.
@@ -36,7 +36,7 @@ const demo = createSurfaceDemo({
   onX: (v) => setStart(v, seed + 1),   // every move of x0 is a fresh set of runs
 });
 
-// The two edges alpha_t x0 +- 2 sigma_t of the 95% range of q(x_t | x0), dark lines only.
+// The two edges alpha_t x0 +- 2 sigma_t of the 95% range of p(x_t | x0), dark lines only.
 // Each edge is a dark line over a white halo (as the moving slice in surface3d.js), so it stands
 // out on the gray surface. The halo writes no depth, so the dark line never z-fights it.
 const edge = () => {
