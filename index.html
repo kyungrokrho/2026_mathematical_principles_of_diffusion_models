@@ -185,20 +185,33 @@
   <p>A diffusion model generates data by <b>removing noise step by step</b>, starting from pure noise.</p>
 
   <h3>How DDPM works</h3>
-  <p>DDPM <a class="cite" href="#ref-1">[1]</a> runs the forward chain of Setup backward.
-    Training gives a network <d-math>\varepsilon_\theta(x_i, i)</d-math> that predicts the noise <d-math>\varepsilon</d-math> in <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>, as section 2 explains.
-    Sampling starts from <d-math>x_N \sim \mathcal{N}(0, 1)</d-math> and takes <d-math>N</d-math> reverse steps from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math>.</p>
-  <d-math block>x_{i-1} = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \hat{\varepsilon} \right) + \sigma_i z, \qquad z \sim \mathcal{N}(0, 1)</d-math>
-  <p>Here <d-math>\hat{\varepsilon} = \varepsilon_\theta(x_i, i)</d-math> is the predicted noise.
-    The first term removes a little of it, and the second term adds a little fresh noise with variance</p>
-  <d-math block>\sigma_i^2 = \frac{1 - \bar{\alpha}_{i-1}}{1 - \bar{\alpha}_i}\, (1 - a_i).</d-math>
-  <p>The last step adds no noise, since <d-math>\bar{\alpha}_0 = 1</d-math>. DDPM uses <d-math>N = 1000</d-math> steps.</p>
+  <p>DDPM <a class="cite" href="#ref-1">[1]</a> generates data by running the forward chain of Setup in reverse.
+    It starts from pure noise <d-math>x_N \sim \mathcal{N}(0, 1)</d-math>.
+    It then steps back from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math> until it reaches <d-math>x_0</d-math>.</p>
+  <p>The reverse step has a closed form when <d-math>x_0</d-math> is known.
+    Given <d-math>x_0</d-math>, the pair <d-math>x_{i-1}</d-math> and <d-math>x_i</d-math> is jointly Gaussian.
+    By Bayes' rule, the posterior is therefore Gaussian too.</p>
+  <d-math block>q(x_{i-1} \mid x_i, x_0) = \mathcal{N}\!\left(x_{i-1};\; \tilde{\mu}_i,\; \tilde{\beta}_i\right)</d-math>
+  <d-math block>\tilde{\mu}_i = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}\, x_0 + \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}\, x_i</d-math>
+  <d-math block>\tilde{\beta}_i = \frac{1 - \bar{\alpha}_{i-1}}{1 - \bar{\alpha}_i}\, (1 - a_i)</d-math>
+  <p>During sampling, <d-math>x_0</d-math> is unknown.
+    DDPM trains a network <d-math>\varepsilon_\theta(x_i, i)</d-math> to predict the noise <d-math>\varepsilon</d-math> in <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>.
+    Section 2 covers this training.
+    With the prediction <d-math>\hat{\varepsilon} = \varepsilon_\theta(x_i, i)</d-math>, the clean sample is estimated as</p>
+  <d-math block>x_0 = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\, \hat{\varepsilon}}{\sqrt{\bar{\alpha}_i}}.</d-math>
+  <p>Substituting this into <d-math>\tilde{\mu}_i</d-math> gives the DDPM step, Algorithm 2 of Ho et al. <a class="cite" href="#ref-1">[1]</a>.</p>
+  <d-math block>x_{i-1} = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \hat{\varepsilon} \right) + \sqrt{\tilde{\beta}_i}\; z, \qquad z \sim \mathcal{N}(0, 1)</d-math>
+  <p>Each step removes a small part of the predicted noise and adds fresh noise with variance <d-math>\tilde{\beta}_i</d-math>.
+    The last step adds no noise, because <d-math>\bar{\alpha}_0 = 1</d-math> makes <d-math>\tilde{\beta}_1 = 0</d-math>.
+    DDPM uses <d-math>N = 1000</d-math> steps.</p>
 
   <h3>On this page</h3>
-  <p>We also take <d-math>N = 1000</d-math> steps, uniform in time with <d-math>t_i = i / N</d-math>.
-    The schedule of Setup fixes every coefficient through <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
-    The noise variance <d-math>\beta_i = 1 - a_i</d-math> then grows from about <d-math>4 \times 10^{-5}</d-math> near the data to 0.036 near the noise, close to the range of DDPM, which is <d-math>10^{-4}</d-math> to 0.02.
-    In place of a trained network, the noise prediction is computed exactly from the denoiser of Setup.</p>
+  <p>We run the same sampler with <d-math>N = 1000</d-math> steps, evenly spaced in time at <d-math>t_i = i / N</d-math>.
+    The coefficients come from the schedule of Setup, with <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
+    The noise variances <d-math>\beta_i = 1 - a_i</d-math> then range from about <d-math>4 \times 10^{-5}</d-math> near the data to 0.036 near the noise.
+    This is similar to the range of DDPM, which is <d-math>10^{-4}</d-math> to 0.02.</p>
+  <p>No network is trained.
+    Instead, the noise prediction is computed exactly from the denoiser of Setup.</p>
   <d-math block>\hat{\varepsilon}(x_i) = \mathbb{E}[\varepsilon \mid x_i] = \frac{x_i - \alpha_{t_i}\, \hat{x}_0(x_i, t_i)}{\sigma_{t_i}}</d-math>
   <p>The demo below runs four such samplers from the same starting point.</p>
   <figure class="l-body">
@@ -564,16 +577,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=34" charset="utf-8"></script>
-<script src="js/solvers.js?v=34"></script>
-<script src="js/setup.js?v=34"></script>
-<script type="module" src="js/demo1.js?v=34"></script>
-<script type="module" src="js/demo2.js?v=34"></script>
-<script type="module" src="js/demo3.js?v=34"></script>
-<script type="module" src="js/demo4.js?v=34"></script>
-<script type="module" src="js/demo5.js?v=34"></script>
-<script src="js/demo6.js?v=34"></script>
-<script src="js/demo7.js?v=34"></script>
+<script src="js/core.js?v=35" charset="utf-8"></script>
+<script src="js/solvers.js?v=35"></script>
+<script src="js/setup.js?v=35"></script>
+<script type="module" src="js/demo1.js?v=35"></script>
+<script type="module" src="js/demo2.js?v=35"></script>
+<script type="module" src="js/demo3.js?v=35"></script>
+<script type="module" src="js/demo4.js?v=35"></script>
+<script type="module" src="js/demo5.js?v=35"></script>
+<script src="js/demo6.js?v=35"></script>
+<script src="js/demo7.js?v=35"></script>
 
 </body>
 </html>
