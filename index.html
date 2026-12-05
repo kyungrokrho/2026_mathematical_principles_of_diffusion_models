@@ -532,40 +532,75 @@
 
   <h2 id="sampling-ode">4. Sampling is solving an ODE</h2>
   <p>Section 3 showed that DDPM needs many steps.
-    To make samples, we only need each marginal <d-math>p_t</d-math> to be right, not the individual paths.
-    DDPM is one process with these marginals.
-    There is also one with no randomness at all.
-    Without noise, a path is smooth, so a solver can follow it with large steps.</p>
+    The reason is that DDPM copies the whole forward process backward.
+    Section 2 trained each reverse step to match the true reverse step <d-math>p(x_{i-1} \mid x_i)</d-math>.
+    So the reverse chain has the same distribution of paths as the forward chain.
+    Its paths are as jagged as forward paths, and fresh noise enters at every step.</p>
+  <p>But to make samples we do not need the paths.
+    We only need <d-math>x_0 \sim p_{\text{data}}</d-math> at the end, and on the way each marginal <d-math>p_t</d-math>.
+    Many processes share these marginals.
+    We look for one with no randomness.
+    Without noise a path is smooth, so a solver can follow it with large steps.</p>
 
-  <h3>One particle</h3>
-  <p>Fix a data point <d-math>x_0</d-math> and a noise <d-math>\varepsilon</d-math>.
-    Then <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> is a smooth curve in <d-math>t</d-math>.
-    With a prime for the derivative in <d-math>t</d-math>, its velocity is</p>
-  <d-math block>\dot{x}_t = \frac{d x_t}{dt} = \alpha_t' x_0 + \sigma_t' \varepsilon.</d-math>
-  <p>When sampling we know neither <d-math>x_0</d-math> nor <d-math>\varepsilon</d-math>.</p>
+  <h3>A smooth process with the same marginals</h3>
+  <p>Recall the forward formula of section 0.</p>
+  <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>
+  <p>Draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and then let <d-math>t</d-math> run from 0 to 1.
+    Each sample moves along a smooth curve.
+    At every <d-math>t</d-math> the samples have the distribution <d-math>p_t</d-math>.
+    So these curves already have the right marginals, and no new noise enters along the way.
+    The forward chain of section 0 has the same marginals but different paths, because it adds fresh noise at every step.</p>
+  <p>With a prime for the derivative in <d-math>t</d-math>, the velocity of one curve is</p>
+  <d-math block>\dot{x}_t = \alpha_t' x_0 + \sigma_t' \varepsilon.</d-math>
+  <p>We cannot simply run these curves backward to sample.
+    Each curve depends on its <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>, which we do not know when sampling.
+    Curves from different <d-math>x_0</d-math> also pass through the same point.</p>
 
-  <h3>Average velocity</h3>
-  <p>Many pairs <d-math>(x_0, \varepsilon)</d-math> pass through the same point <d-math>x</d-math> at time <d-math>t</d-math>.
-    We average their velocities.</p>
+  <h3>Average the velocities</h3>
+  <p>Many curves pass through a point <d-math>x</d-math> at time <d-math>t</d-math>.
+    We average their velocities, and weight each curve by how likely it is given <d-math>x_t = x</d-math>.</p>
   <d-math block>v(x, t) = \mathbb{E}\big[\alpha_t' x_0 + \sigma_t' \varepsilon \mid x_t = x\big]</d-math>
   <d-math block>= \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t)</d-math>
   <p>Here <d-math>\hat{x}_0(x, t) = \mathbb{E}[x_0 \mid x_t = x]</d-math> and <d-math>\hat{\varepsilon}(x, t) = \mathbb{E}[\varepsilon \mid x_t = x]</d-math>.
-    The network gives both, so <d-math>v</d-math> is computable.
-    This is the same trick as in section 2, where we condition on the unknown <d-math>x_0</d-math> and then average.</p>
+    The average depends only on <d-math>x</d-math> and <d-math>t</d-math>.
+    The network gives <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math>, so <d-math>v</d-math> is computable.
+    Fig. 8 shows the curves through one point and their average direction.</p>
+  <figure class="l-body setup-fig">
+    <div id="demo5-avg"></div>
+    <figcaption>Fig. 8. Forward curves through the point <d-math>(t, x) = (0.7, 0.5)</d-math> (gray, darker when more likely) and the exact ODE path through it (black).
+      The bold segment has slope <d-math>v(x, t)</d-math>, the weighted average of the slopes of the curves there.
+      <details class="details">
+        <summary class="details-head">Details</summary>
+        <ul>
+          <li>Given <d-math>x_t = x</d-math>, the posterior <d-math>p(x_0 \mid x_t = x)</d-math> is a mixture of three Gaussians, one per mode. Their weights are the <d-math>r_k(x)</d-math> of section 0, here 0.33, 0.45 and 0.23.</li>
+          <li>For each mode we draw three curves. Their <d-math>x_0</d-math> is the mean of that Gaussian and one standard deviation to either side.</li>
+          <li>Each curve has weight <d-math>r_k(x)</d-math> times 1 for the middle curve and <d-math>e^{-1/2}</d-math> for the outer two, normalized to sum to 1. Its opacity is proportional to its weight.</li>
+          <li>Each curve uses the noise <d-math>\varepsilon = (x - \alpha_t x_0) / \sigma_t</d-math>, so it passes through the point.</li>
+          <li>With these weights the mean of <d-math>x_0</d-math> is exactly <d-math>\hat{x}_0(x, t)</d-math>. So the weighted mean slope is exactly <d-math>v(x, t) \approx 0.273</d-math>, the slope of the black path.</li>
+        </ul>
+      </details>
+    </figcaption>
+  </figure>
+  <p>Now let every sample move with <d-math>v</d-math> instead of with its own curve's velocity.
+    The samples at each point still move with the same mean velocity, so the net flow of samples is unchanged.
+    So the density stays <d-math>p_t</d-math> at every <d-math>t</d-math>.
+    This is the same trick as in section 2.
+    We condition on what we do not know, and then average.</p>
 
   <h3>The probability-flow ODE</h3>
   <p>Start from <d-math>x_1 \sim p_1</d-math> and solve the ODE below backward from <d-math>t = 1</d-math> to <d-math>t = 0</d-math>.</p>
   <d-math block>\frac{dx}{dt} = v(x, t)</d-math>
-  <p><b>Then <d-math>x_t \sim p_t</d-math> for every <d-math>t</d-math>, so <d-math>x_0 \sim p_{\text{data}}</d-math>.</b>
+  <p><b>Then at each <d-math>t</d-math> the samples have the distribution <d-math>p_t</d-math>, so at <d-math>t = 0</d-math> they follow <d-math>p_{\text{data}}</d-math>.</b>
     This is the probability-flow ODE <a class="cite" href="#ref-2">[2]</a>.
-    It has no noise term, so each start <d-math>x_1</d-math> gives one fixed sample.</p>
+    There is no noise in it, so the same <d-math>x_1</d-math> always gives the same <d-math>x_0</d-math>.</p>
 
   <h3>Proof</h3>
   <details class="proof">
     <summary>Show proof</summary>
     <p>Let <d-math>\varphi</d-math> be any smooth test function with compact support.
       Here <d-math>\varphi'</d-math> is the derivative in <d-math>x</d-math>.
-      For the particle above, take the mean over <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>.
+      We make the net-flow argument exact.
+      For the curves above, take the mean over <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>.
       Write <d-math>p_t</d-math> for the density of <d-math>x_t</d-math>.
       Given <d-math>x_t</d-math>, the factor <d-math>\varphi'(x_t)</d-math> is a constant.
       So we may replace <d-math>\dot{x}_t</d-math> by its mean given <d-math>x_t</d-math>.</p>
@@ -591,13 +626,13 @@
     So each sample keeps its quantile.
     With <d-math>F_t</d-math> the cdf of <d-math>p_t</d-math>, the exact path from <d-math>x_1</d-math> is</p>
   <d-math block>x_t = F_t^{-1}\big(F_1(x_1)\big).</d-math>
-  <p>Fig. 8 draws these exact paths with three DDPM runs from one start.
+  <p>Fig. 9 draws these exact paths with three DDPM runs from one start.
     Both processes have the same marginals <d-math>p_t</d-math>.
     The ODE path is smooth and fixed by its start.
-    Each DDPM run wanders and can end in a different mode.</p>
+    Each DDPM run wanders like a forward path and can end in a different mode.</p>
   <figure class="l-body setup-fig">
-    <div id="demo5-fig8"></div>
-    <figcaption>Fig. 8. Exact ODE paths from every 10% quantile of <d-math>p_1</d-math> (gray), with the path from the median in black.
+    <div id="demo5-paths"></div>
+    <figcaption>Fig. 9. Exact ODE paths from every 10% quantile of <d-math>p_1</d-math> (gray), with the path from the median in black.
       Three DDPM runs start from the same median (colored).
       Sampling runs from right to left.
       <details class="details">
@@ -629,10 +664,10 @@
     <b>DDIM keeps more of <d-math>x_i</d-math> than DDPM and adds no noise.</b></p>
   <p>Over a step, DDIM holds <d-math>\hat{\varepsilon}</d-math> fixed at its value at <d-math>t_i</d-math>.
     For a step of length <d-math>h</d-math> in <d-math>\lambda</d-math>, its error per step is of order <d-math>h^2</d-math>.
-    So it is a first-order solver, as the Details of Fig. 9 explain.
-    Fig. 9 runs DDIM from five starts.
+    So it is a first-order solver, as the Details of Fig. 10 explain.
+    Fig. 10 runs DDIM from five starts.
     Each step keeps the prediction made at its start, so it misses how the exact path bends.
-    Fig. 9 draws each step as a straight segment.
+    Fig. 10 draws each step as a straight segment.
     The gap between where DDIM lands and the gray path is the solver's error, and it shrinks as <d-math>N</d-math> grows.
     The mean error of <d-math>x_0</d-math> falls from 1.29 with one step to 0.02 with 50 steps.
     With 10 steps or fewer, the top start still lands well below the narrow mode at 2.2.</p>
@@ -652,10 +687,10 @@
     <div class="demo-controls">
       <span id="demo5-readout" class="demo-readout"></span>
     </div>
-    <div id="demo5-fig9"></div>
-    <figcaption>Fig. 9. DDIM with <d-math>N</d-math> steps (blue) from the 10%, 30%, 50%, 70% and 90% quantiles of <d-math>p_1</d-math>.
+    <div id="demo5-ddim"></div>
+    <figcaption>Fig. 10. DDIM with <d-math>N</d-math> steps (blue) from the 10%, 30%, 50%, 70% and 90% quantiles of <d-math>p_1</d-math>.
       Dots mark the steps.
-      Gray lines are the exact paths of Fig. 8.
+      Gray lines are the exact paths of Fig. 9.
       The readout is the mean of <d-math>|x_0^{\text{DDIM}} - x_0^{\text{exact}}|</d-math> over the five starts.
       <details class="details">
         <summary class="details-head">Details</summary>
@@ -782,16 +817,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=61" charset="utf-8"></script>
-<script src="js/solvers.js?v=61"></script>
-<script src="js/setup.js?v=61"></script>
-<script type="module" src="js/demo0.js?v=61"></script>
-<script type="module" src="js/demo1.js?v=61"></script>
-<script type="module" src="js/demo2.js?v=61"></script>
-<script type="module" src="js/demo4.js?v=61"></script>
-<script src="js/demo5.js?v=61"></script>
-<script src="js/demo6.js?v=61"></script>
-<script src="js/demo7.js?v=61"></script>
+<script src="js/core.js?v=62" charset="utf-8"></script>
+<script src="js/solvers.js?v=62"></script>
+<script src="js/setup.js?v=62"></script>
+<script type="module" src="js/demo0.js?v=62"></script>
+<script type="module" src="js/demo1.js?v=62"></script>
+<script type="module" src="js/demo2.js?v=62"></script>
+<script type="module" src="js/demo4.js?v=62"></script>
+<script src="js/demo5.js?v=62"></script>
+<script src="js/demo6.js?v=62"></script>
+<script src="js/demo7.js?v=62"></script>
 
 </body>
 </html>
