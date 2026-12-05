@@ -183,19 +183,14 @@
   <p>This closed form replaces the trained network, so every error on the page comes from the sampler.</p>
 
   <h3>Why not jump straight to <d-math>\hat{x}_0</d-math>?</h3>
-  <p>For any <d-math>x_t</d-math>, the denoiser already returns an estimate <d-math>\hat{x}_0(x_t, t)</d-math>.
-    One might simply output it in a single step.
-    But <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math> is the mean of the posterior <d-math>p(x_0 \mid x_t)</d-math>, not a sample from it.
-    Near <d-math>t = 1</d-math>, <d-math>x_t</d-math> says almost nothing about <d-math>x_0</d-math>.
-    The posterior then spreads over all three modes, and its mean falls between them, often where <d-math>p_{\text{data}}</d-math> is low.</p>
-  <p>At <d-math>t = 1</d-math>, every start <d-math>x</d-math> in <d-math>[-3, 3]</d-math> gives <d-math>\hat{x}_0(x, 1)</d-math> between <d-math>-1.15</d-math> and <d-math>-0.05</d-math>, close to the overall mean <d-math>\sum_k w_k \mu_k = -0.675</d-math>.
-    This whole range lies between the first two modes, <d-math>-1.8</d-math> and <d-math>0.3</d-math>, far from the third at <d-math>2.2</d-math>.</p>
-  <p>Jumping straight from noise to <d-math>\hat{x}_0</d-math> therefore turns every start into nearly the same average point.
-    The samples collapse rather than cover the three modes.
-    A diffusion model instead takes many small steps.
-    Each step moves only a little toward <d-math>\hat{x}_0</d-math> and adds fresh noise.
-    As <d-math>t</d-math> falls, the posterior narrows onto one mode, and the run gradually commits to it.
-    Section 3 shows how <d-math>\hat{x}_0</d-math> changes along a run.</p>
+  <figure class="l-body setup-fig">
+    <div id="setup-fig4"></div>
+    <figcaption>Fig. 4. One jump from <d-math>x_1 \sim p_1</d-math> straight to <d-math>\hat{x}_0(x_1, 1)</d-math> (shaded) lands between the modes of <d-math>p_{\text{data}}</d-math> (solid).</figcaption>
+  </figure>
+  <p>The denoiser returns <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math>, the mean of the posterior <d-math>p(x_0 \mid x_t)</d-math>, not a sample from it.
+    Near <d-math>t = 1</d-math> the posterior spreads over all three modes, so its mean falls between them.
+    Jumping straight from noise to <d-math>\hat{x}_0</d-math> therefore collapses every sample into the gap between the first two modes, as Fig. 4 shows.
+    A diffusion model instead takes many small steps with fresh noise, so the posterior narrows onto one mode as <d-math>t</d-math> falls.</p>
 
   <h2 id="what-is-diffusion">1. What is a diffusion model?</h2>
   <p>A diffusion model generates data by <b>removing noise step by step</b>, starting from noise.</p>
@@ -203,11 +198,13 @@
   <h3>How DDPM works</h3>
   <p>DDPM <a class="cite" href="#ref-1">[1]</a> runs the forward chain from Setup in reverse.
     It starts from pure noise <d-math>x_N \sim \mathcal{N}(0, 1)</d-math> and steps from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math> until it reaches <d-math>x_0</d-math>.</p>
-  <p>The reverse step has a closed form when <d-math>x_0</d-math> is known.
+  <p>The reverse step has a closed form <b>when <d-math>x_0</d-math> is known</b>.
     Write <d-math>q</d-math> for the distributions of the forward chain.
-    By Bayes' rule,</p>
-  <d-math block>q(x_{i-1} \mid x_i, x_0) \propto q(x_i \mid x_{i-1})\; q(x_{i-1} \mid x_0).</d-math>
-  <p>The forward chain gives both factors.</p>
+    By Bayes' rule and the Markov property of the forward chain,</p>
+  <d-math block>q(x_{i-1} \mid x_i, x_0) \propto q(x_i \mid x_{i-1}, x_0)\; q(x_{i-1} \mid x_0)</d-math>
+  <d-math block>= q(x_i \mid x_{i-1})\; q(x_{i-1} \mid x_0).</d-math>
+  <p>The last equality is the Markov property, since <d-math>x_i</d-math> depends on the past only through <d-math>x_{i-1}</d-math>.
+    The forward chain gives both factors.</p>
   <d-math block>q(x_i \mid x_{i-1}) = \mathcal{N}\!\left(x_i;\; \sqrt{a_i}\, x_{i-1},\; 1 - a_i\right)</d-math>
   <d-math block>q(x_{i-1} \mid x_0) = \mathcal{N}\!\left(x_{i-1};\; \sqrt{\bar{\alpha}_{i-1}}\, x_0,\; 1 - \bar{\alpha}_{i-1}\right)</d-math>
   <p>Both factors are Gaussian in <d-math>x_{i-1}</d-math>, so the posterior is Gaussian too.
@@ -228,8 +225,11 @@
   <p>Like DDPM, we use <d-math>N = 1000</d-math> steps, evenly spaced in time at <d-math>t_i = i / N</d-math>.
     The network input <d-math>i</d-math> corresponds to the time <d-math>t_i</d-math>.
     The coefficients come from the Setup schedule, with <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
-    The noise variances <d-math>\beta_i = 1 - a_i</d-math> then range from about <d-math>4 \times 10^{-5}</d-math> at <d-math>t \approx 0</d-math> to 0.036 at <d-math>t = 1</d-math>.
-    DDPM's linear schedule uses a similar range, from <d-math>10^{-4}</d-math> to 0.02.</p>
+    Fig. 5 compares the resulting noise variances <d-math>\beta_i = 1 - a_i</d-math> with the linear schedule of DDPM.</p>
+  <figure class="l-body setup-fig">
+    <div id="setup-fig5"></div>
+    <figcaption>Fig. 5. Per-step noise variance <d-math>\beta_i</d-math> on this page (solid) and in DDPM (dashed).</figcaption>
+  </figure>
   <p>The demos start from <d-math>x_N</d-math> at <d-math>t = 1</d-math>.
     Their slider labels this start by its time, so <d-math>x_1</d-math> there means the point at <d-math>t = 1</d-math>.
     The last step goes from <d-math>t_1 = 0.001</d-math> to <d-math>t_0 = 0</d-math>.</p>
@@ -599,16 +599,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=38" charset="utf-8"></script>
-<script src="js/solvers.js?v=38"></script>
-<script src="js/setup.js?v=38"></script>
-<script type="module" src="js/demo1.js?v=38"></script>
-<script type="module" src="js/demo2.js?v=38"></script>
-<script type="module" src="js/demo3.js?v=38"></script>
-<script type="module" src="js/demo4.js?v=38"></script>
-<script type="module" src="js/demo5.js?v=38"></script>
-<script src="js/demo6.js?v=38"></script>
-<script src="js/demo7.js?v=38"></script>
+<script src="js/core.js?v=39" charset="utf-8"></script>
+<script src="js/solvers.js?v=39"></script>
+<script src="js/setup.js?v=39"></script>
+<script type="module" src="js/demo1.js?v=39"></script>
+<script type="module" src="js/demo2.js?v=39"></script>
+<script type="module" src="js/demo3.js?v=39"></script>
+<script type="module" src="js/demo4.js?v=39"></script>
+<script type="module" src="js/demo5.js?v=39"></script>
+<script src="js/demo6.js?v=39"></script>
+<script src="js/demo7.js?v=39"></script>
 
 </body>
 </html>

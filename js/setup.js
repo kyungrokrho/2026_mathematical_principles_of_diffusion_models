@@ -1,8 +1,10 @@
-// setup.js: the three static figures of section 0, one plain SVG each; needs core.js (globals).
+// setup.js: the static figures of sections 0 and 1, one plain SVG each; needs core.js (globals).
 //   Fig. 1 (#setup-fig1): target p_data (solid) and prior N(0,1) (dashed).
 //   Fig. 2 (#setup-fig2): the schedule alpha_t (solid), sigma_t (dashed).
 //   Fig. 3 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
 //   10-step grid uniform in lambda (logSnrGrid, used by sections 4-7).
+//   Fig. 4 (#setup-fig4): p_data (solid) and the density of one jump x0hat(x_1, 1) (shaded).
+//   Fig. 5 (#setup-fig5, in section 1): beta_i on this page's grid (solid) and in DDPM (dashed).
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -75,5 +77,37 @@
       add('line', { x1: sx(t), y1: sy(-3), x2: sx(t), y2: sy(-3) - 6, stroke: '#333' });
       add('circle', { cx: sx(t), cy: sy(lam(t)), r: 3, fill: '#fff', stroke: '#333', 'stroke-width': 1.5 });
     }
+  });
+
+  // Fig. 4: p_data (solid) and the exact density of one jump x0hat(x_1, 1), x_1 ~ p_1 (shaded).
+  // x0hat(., 1) is increasing, so by change of variables the jump density at y = x0hat(x, 1) is
+  // p_1(x) / (d x0hat / dx). Its peak is about 2.15, so the y range goes to 2.4 (no clipping).
+  plot('setup-fig4', [-4, 4], [0, 2.4], [-4, -2, 0, 2, 4], [0, 1, 2], 'x', 'density', ({ sx, sy, add, curve }) => {
+    const xs = linspace(-4, 4, 401);
+    const jump = (x) => model.denoise(x, 1).x0, h = 1e-4;
+    const pts = linspace(-6, 6, 1201).map((x) => [jump(x), model.pdf(x, 1) / ((jump(x + h) - jump(x - h)) / (2 * h))]);
+    const d = pts.map(([y, g], i) => (i ? 'L' : 'M') + sx(y).toFixed(1) + ',' + sy(g).toFixed(1)).join('');
+    add('path', { d: d + `L${sx(pts[pts.length - 1][0]).toFixed(1)},${sy(0)}L${sx(pts[0][0]).toFixed(1)},${sy(0)}Z`,
+      fill: '#D55E00', 'fill-opacity': 0.2, stroke: 'none' });
+    add('path', { d, fill: 'none', stroke: '#D55E00', 'stroke-width': 1.5 });
+    curve((x) => model.pdf(x, 0), xs, { stroke: '#3d4452', 'stroke-width': 2.5 });
+    add('text', { x: sx(2.5), y: sy(0.75), fill: '#3d4452' }, sub('p', 'data'));
+    add('text', { x: sx(-0.3), y: sy(2.0), fill: '#D55E00' }, 'one jump');
+  });
+
+  // Fig. 5: per-step noise variance beta_i = 1 - a_i on log10 axes, for this page's grid
+  // t_i = i / 1000 (solid) and DDPM's linear schedule 1e-4 .. 0.02 over 1000 steps (dashed).
+  const sup = (a, b) => `${a}<tspan baseline-shift="super" font-size="9">${b}</tspan>`;
+  plot('setup-fig5', [0, 1], [-5, -1], [0, 0.5, 1], [], 't', sub('β', 'i'), ({ sx, sy, add }) => {
+    for (let e = -5; e <= -1; e++) add('text', { x: sx(0) - 6, y: sy(e) + 4, 'text-anchor': 'end', fill: '#777' }, sup('10', '−' + -e));
+    const N = 1000, ab = (t) => model.sch.alpha(t) ** 2;
+    const ours = [], ddpm = [];
+    for (let i = 1; i <= N; i++) {
+      ours.push([i / N, Math.log10(1 - ab(i / N) / ab((i - 1) / N))]);
+      ddpm.push([i / N, Math.log10(1e-4 + (0.02 - 1e-4) * (i - 1) / (N - 1))]);
+    }
+    const path = (pts) => pts.map(([t, y], i) => (i ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(y).toFixed(1)).join('');
+    add('path', { d: path(ddpm), fill: 'none', stroke: '#8a929c', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+    add('path', { d: path(ours), fill: 'none', stroke: '#3d4452', 'stroke-width': 2.5 });
   });
 })();
