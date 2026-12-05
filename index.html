@@ -625,7 +625,7 @@
     Since <d-math>1 - \bar{\alpha}_i = \sigma_i^2</d-math>, it is this <d-math>c_2</d-math> times a factor.
     Let <d-math>\lambda_i</d-math> be the log-SNR of section 0 at <d-math>t_i</d-math>.</p>
   <d-math block>c_2^{\text{DDPM}} = \frac{\alpha_i\, \sigma_{i-1}}{\alpha_{i-1}\, \sigma_i}\, c_2 = e^{\lambda_i - \lambda_{i-1}}\, c_2</d-math>
-  <p>It falls as <d-math>t</d-math> grows, so the factor is below 1.
+  <p>The log-SNR <d-math>\lambda_i</d-math> falls as <d-math>t</d-math> grows, so the factor is below 1.
     <b>DDIM keeps more of <d-math>x_i</d-math> than DDPM and adds no noise.</b></p>
   <p>Over a step, DDIM holds <d-math>\hat{\varepsilon}</d-math> fixed at its value at <d-math>t_i</d-math>.
     For a step of length <d-math>h</d-math> in <d-math>\lambda</d-math>, its error per step is of order <d-math>h^2</d-math>.
