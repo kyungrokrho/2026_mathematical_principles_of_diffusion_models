@@ -133,7 +133,7 @@
   </table>
 
   <h3>Forward process</h3>
-  <p>As in DDPM <a class="cite" href="#ref-1">[1]</a>, a Markov chain adds a little Gaussian noise at each step <d-math>i = 1</d-math> to <d-math>N</d-math>:</p>
+  <p>As in DDPM <a class="cite" href="#ref-1">[1]</a>, a Markov chain adds a little Gaussian noise at each step <d-math>i = 1</d-math> to <d-math>N</d-math>.</p>
   <d-math block>x_i = \sqrt{a_i}\; x_{i-1} + \sqrt{1 - a_i}\; \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}(0, 1)</d-math>
   <p>where <d-math>a_i = 1 - \beta_i</d-math> and <d-math>\beta_i</d-math> is a small noise variance.
     Two independent Gaussian noises merge into one, with variance <d-math>a_i (1 - a_{i-1}) + (1 - a_i) = 1 - a_i a_{i-1}</d-math>, so</p>
@@ -144,7 +144,7 @@
   <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, 1), \qquad \alpha_t^2 + \sigma_t^2 = 1.</d-math>
   <p>Conversely, any decreasing <d-math>\alpha_t</d-math> gives a valid chain, with <d-math>a_i = \alpha_{t_i}^2 / \alpha_{t_{i-1}}^2 \in (0, 1)</d-math>.</p>
 
-  <p class="gap">This page uses the cosine schedule <a class="cite" href="#ref-6">[6]</a>, truncated:</p>
+  <p class="gap">This page uses a truncated version of the cosine schedule <a class="cite" href="#ref-6">[6]</a>.</p>
   <d-math block>\alpha_t = \frac{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{t\, u_{\max} + s}{1 + s}\right)}{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{s}{1 + s}\right)}</d-math>
   <p>Here <d-math>s = 0.008</d-math> keeps <d-math>\alpha_t</d-math> from falling too fast near <d-math>t = 0</d-math>,
     and <d-math>u_{\max} \approx 0.95</d-math> gives <d-math>\alpha_1 = 0.08</d-math>, close to Stable Diffusion <a class="cite" href="#ref-7">[7]</a>.</p>
@@ -154,24 +154,26 @@
   </figure>
 
   <h3>Log-SNR</h3>
-  <p>The signal-to-noise ratio of <d-math>x_t</d-math> is <d-math>\mathrm{SNR}_t = \alpha_t^2 / \sigma_t^2</d-math>.
-    Its log is the natural time variable of the samplers in sections 4&ndash;7:</p>
-  <d-math block>\lambda_t = \log \frac{\alpha_t}{\sigma_t} = \frac{1}{2} \log \mathrm{SNR}_t.</d-math>
+  <p>The signal-to-noise ratio <d-math>\mathrm{SNR}_t = \alpha_t^2 / \sigma_t^2</d-math> compares the strength of the data part of <d-math>x_t</d-math> with the strength of its noise part.
+    A large SNR means that <d-math>x_t</d-math> still looks like the data, and an SNR near zero means that it is almost pure noise.
+    At <d-math>\mathrm{SNR}_t = 1</d-math> the two parts are equally strong.
+    The SNR spans several orders of magnitude, so we work with its log.</p>
+  <d-math block>\lambda_t = \log \frac{\alpha_t}{\sigma_t} = \frac{1}{2} \log \mathrm{SNR}_t</d-math>
   <p>With <d-math>\alpha_1 = 0</d-math>, <d-math>\lambda_t</d-math> would reach <d-math>-\infty</d-math> at <d-math>t = 1</d-math>.
-    Truncated, it stays finite: <d-math>\lambda_1 \approx -2.5</d-math>.</p>
+    The truncated schedule keeps it finite, with <d-math>\lambda_1 \approx -2.5</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="setup-fig3"></div>
-    <figcaption>Fig. 3. The log-SNR <d-math>\lambda_t</d-math>; dots mark 10 steps uniform in <d-math>\lambda</d-math>.</figcaption>
+    <figcaption>Fig. 3. The log-SNR <d-math>\lambda_t</d-math>, with dots marking 10 steps uniform in <d-math>\lambda</d-math>.</figcaption>
   </figure>
 
   <h3>Marginals</h3>
   <p>Each component stays Gaussian under the forward process, so</p>
   <d-math block>p_t(x) = \sum_{k=1}^{3} w_k\, \mathcal{N}\!\left(x;\; \alpha_t \mu_k,\; \alpha_t^2 \tau_k^2 + \sigma_t^2\right).</d-math>
-  <p>At <d-math>t = 1</d-math>, <d-math>p_1 \approx \mathcal{N}(-0.05,\, 1.00^2)</d-math>: close to, but not exactly, <d-math>\mathcal{N}(0, 1)</d-math>.
+  <p>At <d-math>t = 1</d-math>, <d-math>p_1 \approx \mathcal{N}(-0.05,\, 1.00^2)</d-math>, which is close to but not exactly <d-math>\mathcal{N}(0, 1)</d-math>.
     The samplers start from the exact <d-math>p_1</d-math>, so the start adds no error.</p>
 
   <h3>Denoiser</h3>
-  <p>Everything below is computed analytically, with no trained network:</p>
+  <p>Everything below is computed analytically, with no trained network.</p>
   <d-math block>\hat{x}_0(x_t, t) = \mathbb{E}[x_0 \mid x_t] = \sum_{k=1}^{3} r_k(x_t)\, m_k(x_t)</d-math>
   <d-math block>r_k(x_t) = \frac{w_k\, \mathcal{N}\!\left(x_t;\; \alpha_t \mu_k,\; \alpha_t^2 \tau_k^2 + \sigma_t^2\right)}{\displaystyle\sum_{j=1}^{3} w_j\, \mathcal{N}\!\left(x_t;\; \alpha_t \mu_j,\; \alpha_t^2 \tau_j^2 + \sigma_t^2\right)}</d-math>
   <d-math block>m_k(x_t) = \mu_k + \frac{\alpha_t \tau_k^2}{\alpha_t^2 \tau_k^2 + \sigma_t^2}\, \big(x_t - \alpha_t \mu_k\big)</d-math>
@@ -550,16 +552,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=29" charset="utf-8"></script>
-<script src="js/solvers.js?v=29"></script>
-<script src="js/setup.js?v=29"></script>
-<script type="module" src="js/demo1.js?v=29"></script>
-<script type="module" src="js/demo2.js?v=29"></script>
-<script type="module" src="js/demo3.js?v=29"></script>
-<script type="module" src="js/demo4.js?v=29"></script>
-<script type="module" src="js/demo5.js?v=29"></script>
-<script src="js/demo6.js?v=29"></script>
-<script src="js/demo7.js?v=29"></script>
+<script src="js/core.js?v=30" charset="utf-8"></script>
+<script src="js/solvers.js?v=30"></script>
+<script src="js/setup.js?v=30"></script>
+<script type="module" src="js/demo1.js?v=30"></script>
+<script type="module" src="js/demo2.js?v=30"></script>
+<script type="module" src="js/demo3.js?v=30"></script>
+<script type="module" src="js/demo4.js?v=30"></script>
+<script type="module" src="js/demo5.js?v=30"></script>
+<script src="js/demo6.js?v=30"></script>
+<script src="js/demo7.js?v=30"></script>
 
 </body>
 </html>
