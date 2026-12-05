@@ -534,7 +534,8 @@
   <p>Section 3 showed that DDPM needs many steps.
     To make samples, we only need each marginal <d-math>p_t</d-math> to be right, not the individual paths.
     DDPM is one process with these marginals.
-    There is also one with no randomness at all.</p>
+    There is also one with no randomness at all.
+    Without noise, a path is smooth, so a solver can follow it with large steps.</p>
 
   <h3>One particle</h3>
   <p>Fix a data point <d-math>x_0</d-math> and a noise <d-math>\varepsilon</d-math>.
@@ -557,44 +558,48 @@
   <d-math block>\frac{dx}{dt} = v(x, t)</d-math>
   <p><b>Then <d-math>x_t \sim p_t</d-math> for every <d-math>t</d-math>, so <d-math>x_0 \sim p_{\text{data}}</d-math>.</b>
     This is the probability-flow ODE <a class="cite" href="#ref-2">[2]</a>.
-    It has no noise term, so each start <d-math>x_1</d-math> gives one fixed sample.
-    The proof follows.</p>
+    It has no noise term, so each start <d-math>x_1</d-math> gives one fixed sample.</p>
 
   <h3>Proof</h3>
   <details class="proof">
     <summary>Show proof</summary>
-    <p>Let <d-math>\varphi</d-math> be any smooth test function.
+    <p>Let <d-math>\varphi</d-math> be any smooth test function with compact support.
+      Here <d-math>\varphi'</d-math> is the derivative in <d-math>x</d-math>.
       For the particle above, take the mean over <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>.
-      Since <d-math>\varphi'(x_t)</d-math> is fixed once <d-math>x_t</d-math> is, we can first average <d-math>\dot{x}_t</d-math> given <d-math>x_t</d-math>.</p>
+      Write <d-math>p_t</d-math> for the density of <d-math>x_t</d-math>.
+      Given <d-math>x_t</d-math>, the factor <d-math>\varphi'(x_t)</d-math> is a constant.
+      So we may replace <d-math>\dot{x}_t</d-math> by its mean given <d-math>x_t</d-math>.</p>
     <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(x_t)] = \mathbb{E}\big[\varphi'(x_t)\, \dot{x}_t\big] = \mathbb{E}\big[\varphi'(x_t)\, \mathbb{E}[\dot{x}_t \mid x_t]\big]</d-math>
     <d-math block>= \mathbb{E}\big[\varphi'(x_t)\, v(x_t, t)\big]</d-math>
     <p>Now let <d-math>y_t</d-math> solve the ODE with <d-math>y_1 \sim p_1</d-math>.
       Its velocity is <d-math>v(y_t, t)</d-math> itself, so the same identity holds.</p>
     <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(y_t)] = \mathbb{E}\big[\varphi'(y_t)\, v(y_t, t)\big]</d-math>
     <p>Write <d-math>q_t</d-math> for the density of <d-math>y_t</d-math>.
-      As integrals, the first identity reads as below, where the last step integrates by parts.</p>
+      In integrals, the first identity reads as follows.
+      The last step integrates by parts.</p>
     <d-math block>\int \varphi\, \partial_t p_t\, dx = \int \varphi'\, v\, p_t\, dx = -\int \varphi\, \partial_x (p_t\, v)\, dx</d-math>
     <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>q_t</d-math>.
       So <d-math>p_t</d-math> and <d-math>q_t</d-math> both solve the continuity equation</p>
     <d-math block>\partial_t p + \partial_x (p\, v) = 0.</d-math>
     <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
-      For smooth <d-math>v</d-math> this equation has only one solution with a given start, so <d-math>q_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
+      For smooth <d-math>v</d-math> this equation has only one solution from a given <d-math>p_1</d-math>, so <d-math>q_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
   </details>
 
   <h3>Exact paths in 1D</h3>
-  <p>In 1D two ODE paths cannot cross.
-    At a crossing point the same <d-math>x</d-math> and <d-math>t</d-math> would need two velocities.
-    So the samples never change order, and each sample keeps its quantile.
+  <p>Two paths that meet at the same <d-math>x</d-math> and <d-math>t</d-math> follow the same ODE from there, so they are the same path.
+    In 1D, paths that never meet cannot change order.
+    So each sample keeps its quantile.
     With <d-math>F_t</d-math> the cdf of <d-math>p_t</d-math>, the exact path from <d-math>x_1</d-math> is</p>
   <d-math block>x_t = F_t^{-1}\big(F_1(x_1)\big).</d-math>
   <p>Fig. 8 draws these exact paths with three DDPM runs from one start.
     Both processes have the same marginals <d-math>p_t</d-math>.
     The ODE path is smooth and fixed by its start.
-    Each DDPM run wanders and ends somewhere else.</p>
+    Each DDPM run wanders and can end in a different mode.</p>
   <figure class="l-body setup-fig">
     <div id="demo5-fig8"></div>
-    <figcaption>Fig. 8. Exact ODE paths of the 10% to 90% quantiles of <d-math>p_1</d-math> (gray), with the path from the median in black.
+    <figcaption>Fig. 8. Exact ODE paths from every 10% quantile of <d-math>p_1</d-math> (gray), with the path from the median in black.
       Three DDPM runs start from the same median (colored).
+      Sampling runs from right to left.
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
@@ -606,7 +611,7 @@
   </figure>
 
   <h3>Solving the ODE</h3>
-  <p>In general the ODE has no closed form, so we solve it in <d-math>N</d-math> steps on a time grid <d-math>t_N = 1 > \cdots > t_0</d-math>, with <d-math>t_0</d-math> at or near 0.
+  <p>Outside this 1D toy example the ODE has no closed form, so we solve it in <d-math>N</d-math> steps on a time grid <d-math>t_N = 1 > \cdots > t_0</d-math>, with <d-math>t_0</d-math> at or near 0.
     Each step calls the network once, so <d-math>N</d-math> steps cost <d-math>N</d-math> NFE, as counted in section 3.
     Write <d-math>\alpha_i</d-math> and <d-math>\sigma_i</d-math> for <d-math>\alpha_{t_i}</d-math> and <d-math>\sigma_{t_i}</d-math>, so <d-math>\alpha_i = \sqrt{\bar{\alpha}_i}</d-math>.
     The DDIM step <a class="cite" href="#ref-3">[3]</a> from <d-math>t_i</d-math> to <d-math>t_{i-1}</d-math> is</p>
@@ -617,15 +622,18 @@
   <d-math block>x_{i-1} = c_1\, \hat{x}_0 + c_2\, x_i</d-math>
   <d-math block>c_1 = \alpha_{i-1} - \frac{\sigma_{i-1}\, \alpha_i}{\sigma_i}, \qquad c_2 = \frac{\sigma_{i-1}}{\sigma_i}</d-math>
   <p>Write <d-math>c_2^{\text{DDPM}}</d-math> for the <d-math>c_2</d-math> of section 3 on the same grid.
-    Since <d-math>1 - \bar{\alpha}_i = \sigma_i^2</d-math>, it is this <d-math>c_2</d-math> times a factor.</p>
+    Since <d-math>1 - \bar{\alpha}_i = \sigma_i^2</d-math>, it is this <d-math>c_2</d-math> times a factor.
+    Let <d-math>\lambda_i</d-math> be the log-SNR of section 0 at <d-math>t_i</d-math>.</p>
   <d-math block>c_2^{\text{DDPM}} = \frac{\alpha_i\, \sigma_{i-1}}{\alpha_{i-1}\, \sigma_i}\, c_2 = e^{\lambda_i - \lambda_{i-1}}\, c_2</d-math>
-  <p>Here <d-math>\lambda_i</d-math> is the log-SNR of section 0 at <d-math>t_i</d-math>.
-    It falls as <d-math>t</d-math> grows, so the factor is below 1.
-    <b>DDIM keeps more of <d-math>x_i</d-math> than DDPM and adds no noise.</b>
-    Over a step, DDIM holds <d-math>\hat{\varepsilon}</d-math> fixed at its value at <d-math>t_i</d-math>, so it is a first-order ODE solver.</p>
-  <p>Fig. 9 runs DDIM from five starts and draws each step as a straight segment.
-    Each segment follows the direction at its start, so it cuts the corner of the curved exact path.
-    That gap is the solver's error, and it shrinks as <d-math>N</d-math> grows.
+  <p>It falls as <d-math>t</d-math> grows, so the factor is below 1.
+    <b>DDIM keeps more of <d-math>x_i</d-math> than DDPM and adds no noise.</b></p>
+  <p>Over a step, DDIM holds <d-math>\hat{\varepsilon}</d-math> fixed at its value at <d-math>t_i</d-math>.
+    For a step of length <d-math>h</d-math> in <d-math>\lambda</d-math>, its error per step is of order <d-math>h^2</d-math>.
+    So it is a first-order solver, as the Details of Fig. 9 explain.
+    Fig. 9 runs DDIM from five starts.
+    Each step keeps the prediction made at its start, so it misses how the exact path bends.
+    Fig. 9 draws each step as a straight segment.
+    The gap between where DDIM lands and the gray path is the solver's error, and it shrinks as <d-math>N</d-math> grows.
     The mean error of <d-math>x_0</d-math> falls from 1.29 with one step to 0.02 with 50 steps.
     With 10 steps or fewer, the top start still lands well below the narrow mode at 2.2.</p>
   <figure class="l-body setup-fig nfe-fig">
@@ -645,14 +653,16 @@
       <span id="demo5-readout" class="demo-readout"></span>
     </div>
     <div id="demo5-fig9"></div>
-    <figcaption>Fig. 9. DDIM with <d-math>N</d-math> steps (blue, dots at its steps) from the 10, 30, 50, 70 and 90% quantiles of <d-math>p_1</d-math>, over the exact paths (gray).
+    <figcaption>Fig. 9. DDIM with <d-math>N</d-math> steps (blue) from the 10%, 30%, 50%, 70% and 90% quantiles of <d-math>p_1</d-math>.
+      Dots mark the steps.
+      Gray lines are the exact paths of Fig. 8.
       The readout is the mean of <d-math>|x_0^{\text{DDIM}} - x_0^{\text{exact}}|</d-math> over the five starts.
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
           <li>The steps are uniform in the log-SNR <d-math>\lambda</d-math>, as Fig. 3 shows for 10 steps. So they are short near <d-math>t = 0</d-math>. The grid ends at <d-math>t = 0.001</d-math>, and the error is measured there.</li>
           <li>Written in <d-math>\lambda</d-math>, the DDIM step is exact when <d-math>\hat{\varepsilon}</d-math> stays constant along the path. Its error over one step of length <d-math>h</d-math> in <d-math>\lambda</d-math> is of order <d-math>h^2</d-math>. Over <d-math>N</d-math> steps this adds up to an error of order <d-math>1/N</d-math>, which is what first order means. Section 5 derives this form of the step.</li>
-          <li>From 20 to 50 steps the mean error falls by a factor of 2.7, close to the 2.5 of order one.</li>
+          <li>From 20 to 50 steps the mean error falls by a factor of 2.7, A first-order solver would give 50/20 = 2.5.</li>
         </ul>
       </details>
     </figcaption>
