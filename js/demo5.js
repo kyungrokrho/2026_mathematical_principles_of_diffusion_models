@@ -1,4 +1,4 @@
-// demo5.js (section 5, sampling as an ODE): exact probability-flow trajectories on the p_t(x)
+// demo5.js (section 4, sampling as an ODE): exact probability-flow trajectories on the p_t(x)
 // surface (9 thin flow lines at fixed quantiles, and the one from x1 in dark), DDIM with N
 // steps from the same x1 (blue, with step dots), and optionally 4 DDPM runs (500 steps) from
 // x1 for contrast. ES module; needs core.js and solvers.js (globals).

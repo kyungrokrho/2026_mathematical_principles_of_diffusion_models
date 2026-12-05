@@ -1,4 +1,4 @@
-// demo6.js (section 6, one step three ways): epshat along one big step [lambda_t, lambda_s] of
+// demo6.js (section 5, one step three ways): epshat along one big step [lambda_t, lambda_s] of
 // an N-step log-SNR grid, on the exact ODE path through x_t (black), and how DDIM, DEIS-3 and
 // DPM-Solver-2 approximate it. Lower panel: where each lands, x_s, against the exact x_s.
 // Every solver starts the step from the same exact x_t; DEIS's earlier values are the exact

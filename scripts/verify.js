@@ -1,7 +1,7 @@
 // verify.js: numeric checks of the samplers in js/solvers.js, run in node (no dependencies):
 //   node scripts/verify.js
 // Prints (1) sanity checks: exact ODE (quantile map) vs RK4, DEIS weights vs quadrature,
-// path vs batched solvers, W1 of the exact ODE; (2) the error-vs-NFE table of section 7
+// path vs batched solvers, W1 of the exact ODE; (2) the error-vs-NFE table of section 6
 // (mean |x0_solver - x0_exact| over the 2000 p_1 quantile starts, and W1 to p_data);
 // (3) measured orders of convergence.
 'use strict';

@@ -1,9 +1,9 @@
-// solvers.js: the samplers of sections 4-7, all driven by the exact denoiser of core.js.
+// solvers.js: the samplers of sections 3-6, all driven by the exact denoiser of core.js.
 // Classic script (globals), like core.js; also loadable in node (module.exports guard).
 //
 // Notation. alpha_t, sigma_t: the schedule; lambda_t = log(alpha_t / sigma_t), which
 // decreases in t. A step goes from t to s < t, so h = lambda_s - lambda_t > 0.
-// Every solver steps on logSnrGrid (uniform in lambda, from t = 1 down to T_MIN) and returns
+// Every ODE solver steps on logSnrGrid (uniform in lambda, from t = 1 down to T_MIN) and returns
 // the full path: an array of { t, x } points, first { t: 1, x: x1 }, last { t: T_MIN, ... },
 // with the number of denoiser calls in path.nfe.
 //
@@ -17,7 +17,7 @@
 
 const SV = (typeof module !== 'undefined' && typeof model === 'undefined')
   ? require('./core.js')
-  : { model, logSnrGrid, T_MIN, gaussRng };
+  : { model, logSnrGrid, ddpmGrid, T_MIN, gaussRng };
 
 const svAlpha = (t) => SV.model.sch.alpha(t);
 const svSigma = (t) => SV.model.sch.sigma(t);
@@ -44,6 +44,9 @@ function exactOde(x1, ts) {
 // Ancestral sampling, the same step as section 1 (demo1.js): with a_ts = a_t / a_s and
 // v_ts = sigma_t^2 - a_ts^2 sigma_s^2,
 //   x_s = (a_s v_ts / sigma_t^2) x0hat + (a_ts sigma_s^2 / sigma_t^2) x_t + sqrt(v_ts sigma_s^2 / sigma_t^2) z.
+// On a grid uniform in t this is exactly core.js ddpmReverse (the c_1 x0hat + c_2 x_i + sqrt(betatilde) z
+// form of section 3). grid(n): the time grid, logSnrGrid by default (section 4's contrast runs);
+// section 3 passes ddpmGrid, N steps uniform in t ending at t = 0, the sampler of section 1.
 // rng(): a standard normal draw (e.g. gaussRng(seed)).
 function ddpmStep(x, t, s, z) {
   const at = svAlpha(t), st = svSigma(t), as = svAlpha(s), ss = svSigma(s);
@@ -51,20 +54,20 @@ function ddpmStep(x, t, s, z) {
   const x0 = SV.model.denoise(x, t).x0;
   return (as * vts / (st * st)) * x0 + (ats * ss * ss / (st * st)) * x + Math.sqrt(vts * ss * ss / (st * st)) * z;
 }
-function ddpm(x1, nSteps, rng) {
-  const G = SV.logSnrGrid(nSteps), path = [{ t: G[0], x: x1 }];
+function ddpm(x1, nSteps, rng, grid = SV.logSnrGrid) {
+  const G = grid(nSteps), path = [{ t: G[0], x: x1 }];
   let x = x1;
   for (let n = 0; n < nSteps; n++) { x = ddpmStep(x, G[n], G[n + 1], rng()); path.push({ t: G[n + 1], x }); }
   path.nfe = nSteps;
   return path;
 }
 
-// Endpoints only, for many starts at once (section 4's histograms): the same step, with the
+// Endpoints only, for many starts at once (section 3's histograms): the same step, with the
 // step coefficients and the mixture's per-component constants computed once per grid step
 // and the denoiser x0hat = sum_k r_k (mu_k + a tau_k^2 (x - a mu_k) / v_k) inlined (the same
-// formula as model.denoise). Returns a Float64Array of x at T_MIN.
-function ddpmEndpoints(x1s, nSteps, rng) {
-  const G = SV.logSnrGrid(nSteps), out = Float64Array.from(x1s), C = SV.model.c, K = C.length;
+// formula as model.denoise). Returns a Float64Array of x at the grid's last time.
+function ddpmEndpoints(x1s, nSteps, rng, grid = SV.logSnrGrid) {
+  const G = grid(nSteps), out = Float64Array.from(x1s), C = SV.model.c, K = C.length;
   const am = new Float64Array(K), iv = new Float64Array(K), lc = new Float64Array(K), g = new Float64Array(K);
   const lw = new Float64Array(K);
   for (let n = 0; n < nSteps; n++) {
@@ -185,7 +188,7 @@ function deis(x1, nfe, order = 3) {
 }
 
 // ---------------------------------------------------------------- endpoints of many starts
-// The same three solvers for many starts at once (section 7): the grid, the step
+// The same three solvers for many starts at once (section 6): the grid, the step
 // coefficients and the DEIS weights are computed once per step instead of once per start.
 // Same arithmetic as ddim / dpmSolver2 / deis above (checked equal in node). Returns a
 // Float64Array of x at T_MIN.

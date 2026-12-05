@@ -1,4 +1,4 @@
-// demo7.js (section 7, speed vs accuracy): mean endpoint error against the exact ODE vs NFE
+// demo7.js (section 6, speed vs accuracy): mean endpoint error against the exact ODE vs NFE
 // (log-log) for DDIM, DEIS-2, DEIS-3 and DPM-Solver-2; below, at the chosen NFE, endpoint
 // histograms of DDIM, DEIS-3 and DPM-Solver-2 against p_data, with W1.
 // The starts are the 2000 quantiles (i + 1/2) / 2000 of the exact p_1 (close to, not exactly,
