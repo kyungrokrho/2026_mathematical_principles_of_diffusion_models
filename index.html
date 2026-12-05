@@ -80,6 +80,17 @@
   table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
   table.params th { font-weight: normal; border-bottom: 1px solid #999; }
   d-article > d-math.fit { font-size: 0.88em; }
+  /* Collapsible proof: small grey summary with a disclosure triangle, slight indent, no borders. */
+  details.proof { margin: 6px 0 14px; }
+  details.proof > summary { cursor: pointer; color: #777; font-size: 14px; user-select: none; width: max-content; }
+  details.proof > summary:hover { color: #333; }
+  details.proof[open] > summary { margin-bottom: 6px; }
+  details.proof > :not(summary) { margin-left: 1.1em; }
+  details.proof > d-math[block] { display: flex; justify-content: safe center; margin: 8px 0 8px 1.1em; overflow-x: auto; }
+  details.proof > d-math[block] + d-math[block] { margin-top: -10px; }
+  /* Collapsible Details under a caption. */
+  figcaption details.details > summary { cursor: pointer; width: max-content; user-select: none; }
+  figcaption details.details[open] > summary { margin-bottom: 2px; }
   /* A display split over several lines: pull each continuation line up toward the line above. */
   d-article > d-math[block] + d-math[block] { margin-top: -18px; }
   /* Algorithm float in the style of a paper: rules above, under the header and below. */
@@ -363,7 +374,30 @@
   <p><b>So training on the closed-form target gives the same model as training on the true one.</b>
     <d-math>C</d-math> has no <d-math>\theta</d-math>, so both objectives have the same gradient in <d-math>\theta</d-math>.
     The gradient from one sampled <d-math>x_0</d-math> is an unbiased estimate of it.
-    The proof is given at the end of this section.</p>
+    The proof follows.</p>
+
+  <h3>Proof</h3>
+  <details class="proof">
+    <summary>Show proof</summary>
+    <p>We show the identity above with</p>
+    <d-math block>C = \mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p(x_{i-1} \mid x_i) \big) \big].</d-math>
+    <p>Fix <d-math>i \geq 2</d-math>, so that <d-math>\tilde{\beta}_i > 0</d-math>, and fix <d-math>x_i</d-math>.
+      We assume all the means below are finite.
+      By the product rule <d-math>p(x_{i-1}, x_0 \mid x_i) = p(x_{i-1} \mid x_i, x_0)\, p(x_0 \mid x_i)</d-math>, and integrating out <d-math>x_0</d-math> gives</p>
+    <d-math block>p(x_{i-1} \mid x_i) = \int p(x_{i-1} \mid x_i, x_0)\, p(x_0 \mid x_i)\, dx_0.</d-math>
+    <p>So for any function of <d-math>x_{i-1}</d-math> alone, its mean under <d-math>p(x_{i-1} \mid x_i, x_0)</d-math>, averaged over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>, is its mean under <d-math>p(x_{i-1} \mid x_i)</d-math>.</p>
+    <p>Now average the KL over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>.
+      Inside the log ratio, add and subtract <d-math>\log p(x_{i-1} \mid x_i)</d-math>.
+      The part <d-math>\log p(x_{i-1} \mid x_i) - \log p_\theta(x_{i-1} \mid x_i)</d-math> depends on <d-math>x_{i-1}</d-math> alone.
+      By the fact above its averaged mean is its mean under <d-math>p(x_{i-1} \mid x_i)</d-math>, which is a KL.
+      The other part averages to a KL from <d-math>p(x_{i-1} \mid x_i, x_0)</d-math> to <d-math>p(x_{i-1} \mid x_i)</d-math>.
+      So the averaged KL equals the sum below, where <d-math>\mathbb{E}_{x_0 \mid x_i}</d-math> is the mean over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>.</p>
+    <d-math block>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math>
+    <d-math block>+ \;\mathbb{E}_{x_0 \mid x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p(x_{i-1} \mid x_i) \big) \big].</d-math>
+    <p>Finally, average over <d-math>x_i \sim p(x_i)</d-math>.
+      Since <d-math>p(x_i)\, p(x_0 \mid x_i) = p(x_0)\, p(x_i \mid x_0)</d-math>, the two averages make <d-math>\mathbb{E}_{x_0, x_i}</d-math>.
+      This gives the identity, and <d-math>C \geq 0</d-math> because a KL is never negative. ∎</p>
+  </details>
 
   <h3>From KL to Algorithm 1</h3>
   <p>Both Gaussians have variance <d-math>\tilde{\beta}_i</d-math>, so the KL is the squared distance between their means divided by <d-math>2 \tilde{\beta}_i</d-math>.</p>
@@ -399,27 +433,15 @@
   <d-math block>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i] = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\; \mathbb{E}[\varepsilon \mid x_i]}{\sqrt{\bar{\alpha}_i}}.</d-math>
   <p><b>Predicting the noise and predicting <d-math>x_0</d-math> give the same model.</b>
     The other demos use this exact denoiser.</p>
-  <p>Fig. 5 uses continuous time, so it writes <d-math>x_t</d-math> and <d-math>t</d-math> in place of <d-math>x_i</d-math> and <d-math>t_i</d-math>.
-    It trains a small network with Algorithm 1 to learn <d-math>\mathbb{E}[\varepsilon \mid x_t]</d-math>.
-    The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> has two layers of 32 tanh units.
-    Each gradient step uses a minibatch of 128 samples, and training runs for 8000 iterations with Adam.
-    The time <d-math>t</d-math> is drawn uniformly on <d-math>[0.001, 1]</d-math> as a continuous stand-in for a uniform step <d-math>i</d-math>.
-    Pressing Train shows the training as it happens.
-    The faint dots are fixed training pairs at the slider's <d-math>t</d-math>.
-    The dark dots are recent training samples near that <d-math>t</d-math>, and their thin segments are the errors being squared.
-    The solid orange curve is the network's current prediction, and the dashed curve is the exact conditional mean.
-    The view buttons show the same network as a noise prediction or as an <d-math>x_0</d-math> prediction.</p>
-  <p>In the <d-math>\varepsilon</d-math> view the network fits well at large <d-math>t</d-math> but is off near <d-math>t = 0</d-math>.
-    At large <d-math>t</d-math> the term <d-math>\sigma_t x_t</d-math> of the network already gives most of the answer.
+  <p>Fig. 5 uses continuous time, with <d-math>x_t</d-math> and <d-math>t</d-math> in place of <d-math>x_i</d-math> and <d-math>t_i</d-math>.
+    It trains a small network with Algorithm 1 to learn <d-math>\mathbb{E}[\varepsilon \mid x_t]</d-math>, and pressing Train shows the training as it happens.</p>
+  <p>In the <d-math>\varepsilon</d-math> view the fit is good at large <d-math>t</d-math> but off near <d-math>t = 0</d-math>.
     In the <d-math>x_0</d-math> view it is the opposite.
-    It is good near <d-math>t = 0</d-math> and wavy near <d-math>t = 1</d-math>.
     The two views are linked by <d-math>\hat{x}_0 = (x_t - \sigma_t\, \varepsilon_\theta(x_t, t)) / \alpha_t</d-math>.
-    So an error in <d-math>\varepsilon</d-math> shows up in <d-math>x_0</d-math> multiplied by <d-math>\sigma_t / \alpha_t</d-math>.
-    This factor is near 0 at small <d-math>t</d-math>, which hides the errors in <d-math>\varepsilon</d-math> there.
-    At <d-math>t = 1</d-math> it is about 12, which magnifies them.
-    Near <d-math>t = 0</d-math> the target <d-math>\mathbb{E}[\varepsilon \mid x_t] = (x_t - \alpha_t \hat{x}_0) / \sigma_t</d-math> changes slowly inside the two wide modes.
-    It jumps sharply in the gaps between modes, where few training samples land.
-    So it is hard to fit there.
+    So an error in <d-math>\varepsilon</d-math> is multiplied by <d-math>\sigma_t / \alpha_t</d-math> in <d-math>x_0</d-math>.
+    This factor is near 0 at small <d-math>t</d-math> and about 12 at <d-math>t = 1</d-math>.
+    Near <d-math>t = 0</d-math> the network misses the sharp jump of <d-math>\mathbb{E}[\varepsilon \mid x_t]</d-math> just below the narrow mode at <d-math>x = 2.2</d-math> and its steep rise just above it.
+    Almost no training samples land there.
     The loss levels off near <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_t])^2\big]</d-math>, not zero, because <d-math>x_t</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="demo2-plot"></div>
@@ -440,59 +462,19 @@
       </span>
     </div>
     <div id="demo2-loss"></div>
-    <figcaption>Fig. 5. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).</figcaption>
+    <figcaption>Fig. 5. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).
+      <details class="details">
+        <summary class="details-head">Details</summary>
+        <ul>
+          <li>The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> has two layers of 32 tanh units. At large <d-math>t</d-math> the term <d-math>\sigma_t x_t</d-math> already gives most of the answer.</li>
+          <li>Each gradient step uses a minibatch of 128 samples, and training runs for 8000 iterations with Adam. The time <d-math>t</d-math> is drawn uniformly on <d-math>[0.001, 1]</d-math> as a stand-in for a uniform step <d-math>i</d-math>.</li>
+          <li>The faint dots are fixed training pairs at the slider's <d-math>t</d-math>. The dark dots are recent training samples near that <d-math>t</d-math>, and their thin segments are the errors being squared.</li>
+          <li>The solid orange curve is the network's current prediction, and the dashed curve is the exact conditional mean.</li>
+          <li>The view buttons show the same network as a noise prediction or as an <d-math>x_0</d-math> prediction.</li>
+        </ul>
+      </details>
+    </figcaption>
   </figure>
-
-  <h3>Proof</h3>
-  <p>This subsection proves the identity used in "Condition on <d-math>x_0</d-math>".
-    The pair <d-math>(x_0, x_i)</d-math> comes from the forward process, with <d-math>x_0 \sim p_{\text{data}}</d-math>.
-    We write <d-math>\mathbb{E}_{x_{i-1} \mid x_i, x_0}</d-math> for the mean over <d-math>x_{i-1} \sim p(x_{i-1} \mid x_i, x_0)</d-math>.
-    Likewise <d-math>\mathbb{E}_{x_{i-1} \mid x_i}</d-math> uses <d-math>p(x_{i-1} \mid x_i)</d-math>, and <d-math>\mathbb{E}_{x_0 \mid x_i}</d-math> uses <d-math>p(x_0 \mid x_i)</d-math>.
-    We take <d-math>i \geq 2</d-math>, since <d-math>\tilde{\beta}_1 = 0</d-math> leaves the KL at <d-math>i = 1</d-math> undefined.
-    We assume all the means below are finite.</p>
-  <p><b>Theorem.</b> For each <d-math>i \geq 2</d-math>,</p>
-  <d-math block>\mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \big]</d-math>
-  <d-math block>= \mathbb{E}_{x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \big] + C,</d-math>
-  <p>where</p>
-  <d-math block>C = \mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p(x_{i-1} \mid x_i) \big) \big] \geq 0.</d-math>
-  <p>The constant <d-math>C</d-math> does not depend on <d-math>\theta</d-math>.</p>
-  <p><b>Lemma.</b> Fix <d-math>x_i</d-math>.
-    Averaging the conditional reverse step over the posterior gives the true reverse step, as in section 1.</p>
-  <d-math block>p(x_{i-1} \mid x_i) = \int p(x_{i-1} \mid x_i, x_0)\, p(x_0 \mid x_i)\, dx_0</d-math>
-  <p>Hence, for any function of <d-math>x_{i-1}</d-math> alone, its mean under <d-math>p(x_{i-1} \mid x_i, x_0)</d-math>, averaged over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>, equals its mean under <d-math>p(x_{i-1} \mid x_i)</d-math>.</p>
-  <p><i>Proof of the lemma.</i> By the product rule, <d-math>p(x_{i-1}, x_0 \mid x_i) = p(x_{i-1} \mid x_i, x_0)\, p(x_0 \mid x_i)</d-math>.
-    Integrating out <d-math>x_0</d-math> gives the first statement.
-    For the second, write the averaged mean as a double integral over <d-math>x_{i-1}</d-math> and <d-math>x_0</d-math>.
-    The function does not depend on <d-math>x_0</d-math>, so we can integrate over <d-math>x_0</d-math> first.
-    That inner integral is <d-math>p(x_{i-1} \mid x_i)</d-math> by the first statement.
-    What remains is the mean under <d-math>p(x_{i-1} \mid x_i)</d-math>. ∎</p>
-  <p><i>Proof of the theorem.</i> Fix <d-math>x_i</d-math> and <d-math>x_0</d-math>.
-    By the definition of KL,</p>
-  <d-math block>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math>
-  <d-math block>= \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p(x_{i-1} \mid x_i, x_0) \big]</d-math>
-  <d-math block>\quad - \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p_\theta(x_{i-1} \mid x_i) \big].</d-math>
-  <p>Now average both sides over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>.
-    The first term has no <d-math>\theta</d-math>.
-    In the second term, <d-math>\log p_\theta(x_{i-1} \mid x_i)</d-math> is a function of <d-math>x_{i-1}</d-math> alone, so the lemma gives</p>
-  <d-math block>\mathbb{E}_{x_0 \mid x_i}\, \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p_\theta(x_{i-1} \mid x_i) \big]</d-math>
-  <d-math block>= \mathbb{E}_{x_{i-1} \mid x_i}\big[ \log p_\theta(x_{i-1} \mid x_i) \big].</d-math>
-  <p>By the definition of KL again, minus this mean is</p>
-  <d-math block>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math>
-  <d-math block>\quad - \mathbb{E}_{x_{i-1} \mid x_i}\big[ \log p(x_{i-1} \mid x_i) \big].</d-math>
-  <p>So the averaged KL equals <d-math>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math> plus the remainder below, which has no <d-math>\theta</d-math>.</p>
-  <d-math block>\mathbb{E}_{x_0 \mid x_i}\, \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p(x_{i-1} \mid x_i, x_0) \big]</d-math>
-  <d-math block>\quad - \mathbb{E}_{x_{i-1} \mid x_i}\big[ \log p(x_{i-1} \mid x_i) \big]</d-math>
-  <p>The function <d-math>\log p(x_{i-1} \mid x_i)</d-math> also depends on <d-math>x_{i-1}</d-math> alone.
-    So the lemma turns the second term into <d-math>\mathbb{E}_{x_0 \mid x_i}\, \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p(x_{i-1} \mid x_i) \big]</d-math>.
-    The two terms then combine into one averaged KL, and for each <d-math>x_i</d-math></p>
-  <d-math block>\mathbb{E}_{x_0 \mid x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \big]</d-math>
-  <d-math block>= D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math>
-  <d-math block>\quad + \mathbb{E}_{x_0 \mid x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p(x_{i-1} \mid x_i) \big) \big].</d-math>
-  <p>Finally, average over <d-math>x_i \sim p(x_i)</d-math>.
-    Since <d-math>p(x_i)\, p(x_0 \mid x_i) = p(x_0)\, p(x_i \mid x_0)</d-math>, averaging over <d-math>x_i</d-math> and then over <d-math>x_0 \mid x_i</d-math> is the average over the forward pair <d-math>(x_0, x_i)</d-math>.
-    The left side becomes the left side of the theorem, and the last term becomes <d-math>C</d-math>.
-    A KL divergence is never negative, so <d-math>C \geq 0</d-math>.
-    This proves the theorem. ∎</p>
 
   <h2 id="why-many-steps">3. Why DDPM needs many steps</h2>
   <p>To make one sample, DDPM calls the network <d-math>N = 1000</d-math> times in sequence.
@@ -713,16 +695,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=58" charset="utf-8"></script>
-<script src="js/solvers.js?v=58"></script>
-<script src="js/setup.js?v=58"></script>
-<script type="module" src="js/demo0.js?v=58"></script>
-<script type="module" src="js/demo1.js?v=58"></script>
-<script type="module" src="js/demo2.js?v=58"></script>
-<script type="module" src="js/demo4.js?v=58"></script>
-<script type="module" src="js/demo5.js?v=58"></script>
-<script src="js/demo6.js?v=58"></script>
-<script src="js/demo7.js?v=58"></script>
+<script src="js/core.js?v=59" charset="utf-8"></script>
+<script src="js/solvers.js?v=59"></script>
+<script src="js/setup.js?v=59"></script>
+<script type="module" src="js/demo0.js?v=59"></script>
+<script type="module" src="js/demo1.js?v=59"></script>
+<script type="module" src="js/demo2.js?v=59"></script>
+<script type="module" src="js/demo4.js?v=59"></script>
+<script type="module" src="js/demo5.js?v=59"></script>
+<script src="js/demo6.js?v=59"></script>
+<script src="js/demo7.js?v=59"></script>
 
 </body>
 </html>
