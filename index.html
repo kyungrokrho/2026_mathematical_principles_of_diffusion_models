@@ -79,16 +79,9 @@
   table.params { border-collapse: collapse; margin: 8px auto 16px; font-size: 15px; }
   table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
   table.params th { font-weight: normal; border-bottom: 1px solid #999; }
-  /* Collapsible proof: small grey summary with a triangle. */
-  details.proof { margin: 6px 0 14px; }
-  details.proof > summary { cursor: pointer; color: #777; font-size: 14px; user-select: none; width: max-content; }
-  details.proof > summary:hover { color: #333; }
-  details.proof[open] > summary { margin-bottom: 6px; }
-  details.proof > :not(summary) { margin-left: 1.1em; }
-  details.proof p { font-size: 16px; }
   d-article > d-math.fit { font-size: 0.88em; }
-  details.proof > d-math.fit { font-size: 0.94em; }
-  details.proof > d-math[block] { display: flex; justify-content: safe center; margin: 8px 0 8px 1.1em; overflow-x: auto; }
+  /* A display split over several lines: pull each continuation line up toward the line above. */
+  d-article > d-math[block] + d-math[block] { margin-top: -18px; }
   /* Algorithm float in the style of a paper: rules above, under the header and below. */
   .algo { max-width: 600px; margin: 18px auto 22px; border-top: 1.5px solid #222; border-bottom: 1.5px solid #222;
     font-size: 15px; line-height: 1.7; }
@@ -345,7 +338,7 @@
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>The sampler is DDPM, as above, with 1000 steps uniform in <d-math>t</d-math>.</li>
+          <li>The sampler is DDPM, as above, with 1000 steps at <d-math>t_i = i/N</d-math>.</li>
           <li>The four runs share <d-math>x_1</d-math> and differ only in the noise <d-math>z</d-math>.</li>
         </ul>
       </div>
@@ -369,34 +362,8 @@
   <d-math block class="fit">\mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta ) \big] = \mathbb{E}_{x_i}\big[ D_{\mathrm{KL}}( p(x_{i-1} \mid x_i) \,\|\, p_\theta ) \big] + C</d-math>
   <p><b>So training on the closed-form target gives the same model as training on the true one.</b>
     <d-math>C</d-math> has no <d-math>\theta</d-math>, so both objectives have the same gradient in <d-math>\theta</d-math>.
-    The gradient from one sampled <d-math>x_0</d-math> is an unbiased estimate of it.</p>
-  <details class="proof">
-    <summary>Proof</summary>
-    <p>Fix <d-math>i \geq 2</d-math> and <d-math>x_i</d-math>.
-      Write <d-math>P_0 = p(x_{i-1} \mid x_i, x_0)</d-math>, which depends on <d-math>x_0</d-math>, and <d-math>P = p(x_{i-1} \mid x_i)</d-math>.
-      As above, <d-math>p_\theta</d-math> is the model step <d-math>p_\theta(x_{i-1} \mid x_i)</d-math>.</p>
-    <p><b>Step 1.</b> By the definition of KL,</p>
-    <d-math block>D_{\mathrm{KL}}(P_0 \,\|\, p_\theta) = \mathbb{E}_{P_0}[\log P_0] - \mathbb{E}_{P_0}[\log p_\theta].</d-math>
-    <p><b>Step 2.</b> Average both sides over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>.</p>
-    <d-math block class="fit">\mathbb{E}_{x_0 \mid x_i}[D_{\mathrm{KL}}(P_0 \,\|\, p_\theta)] = \mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log P_0] - \mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log p_\theta]</d-math>
-    <p><b>Step 3.</b> Section 1 gives <d-math>\int p(x_0 \mid x_i)\, P_0\, dx_0 = P</d-math>.
-      So for any <d-math>f(x_{i-1})</d-math> that does not depend on <d-math>x_0</d-math>, swapping the two integrals gives</p>
-    <d-math block>\mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[f] = \int\!\!\int p(x_0 \mid x_i)\, P_0\, f \; dx_{i-1}\, dx_0</d-math>
-    <d-math block>= \int f \left( \int p(x_0 \mid x_i)\, P_0\, dx_0 \right) dx_{i-1} = \mathbb{E}_P[f].</d-math>
-    <p><b>Step 4.</b> With <d-math>f = \log p_\theta</d-math>, the last term of step 2 becomes</p>
-    <d-math block>\mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log p_\theta] = \mathbb{E}_P[\log p_\theta].</d-math>
-    <p><b>Step 5.</b> By the definition of KL again,</p>
-    <d-math block>-\mathbb{E}_P[\log p_\theta] = D_{\mathrm{KL}}(P \,\|\, p_\theta) - \mathbb{E}_P[\log P].</d-math>
-    <p><b>Step 6.</b> Put steps 4 and 5 into step 2, and call the two terms without <d-math>p_\theta</d-math> together <d-math>R</d-math>.</p>
-    <d-math block>\mathbb{E}_{x_0 \mid x_i}[D_{\mathrm{KL}}(P_0 \,\|\, p_\theta)] = D_{\mathrm{KL}}(P \,\|\, p_\theta) + R</d-math>
-    <p><b>Step 7.</b> The term <d-math>R</d-math> has no <d-math>\theta</d-math>.
-      Step 3 with <d-math>f = \log P</d-math> turns <d-math>\mathbb{E}_P[\log P]</d-math> into <d-math>\mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log P]</d-math>, so <d-math>R</d-math> is one KL.</p>
-    <d-math block>R = \mathbb{E}_{x_0 \mid x_i}\mathbb{E}_{P_0}[\log P_0] - \mathbb{E}_P[\log P] = \mathbb{E}_{x_0 \mid x_i}[D_{\mathrm{KL}}(P_0 \,\|\, P)]</d-math>
-    <p><b>Step 8.</b> Average over <d-math>x_i \sim p(x_i)</d-math>.
-      Since <d-math>p(x_i)\, p(x_0 \mid x_i) = p(x_0)\, p(x_i \mid x_0)</d-math>, the two averages make <d-math>\mathbb{E}_{x_0, x_i}</d-math>.
-      This is the identity, with a constant that is at least zero and has no <d-math>\theta</d-math>.</p>
-    <d-math block>C = \mathbb{E}_{x_0, x_i}[D_{\mathrm{KL}}(P_0 \,\|\, P)] \geq 0</d-math>
-  </details>
+    The gradient from one sampled <d-math>x_0</d-math> is an unbiased estimate of it.
+    The proof is given at the end of this section.</p>
 
   <h3>From KL to Algorithm 1</h3>
   <p>Both Gaussians have variance <d-math>\tilde{\beta}_i</d-math>, so the KL is the squared distance between their means divided by <d-math>2 \tilde{\beta}_i</d-math>.</p>
@@ -432,12 +399,26 @@
   <d-math block>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i] = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\; \mathbb{E}[\varepsilon \mid x_i]}{\sqrt{\bar{\alpha}_i}}.</d-math>
   <p><b>Predicting the noise and predicting <d-math>x_0</d-math> give the same model.</b>
     The other demos use this exact denoiser.</p>
-  <p>Press Train in Fig. 5 to run Algorithm 1 on a small network.
-    The solid curve approaches the dashed exact one.
-    The view buttons show the same network as a noise prediction or as an <d-math>x_0</d-math> prediction.
-    Near <d-math>t = 1</d-math> the <d-math>x_0</d-math> view stays wavy.
-    There a small error in <d-math>\varepsilon</d-math> is multiplied by <d-math>\sigma_t / \alpha_t</d-math>, which is about 12.
-    The loss stops at the best possible value <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_i])^2\big]</d-math>, not zero, since <d-math>x_i</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
+  <p>Fig. 5 trains a small network with Algorithm 1 to learn <d-math>\mathbb{E}[\varepsilon \mid x_t]</d-math>.
+    It uses continuous time, so it writes <d-math>x_t</d-math> and <d-math>t</d-math> in place of <d-math>x_i</d-math> and <d-math>t_i</d-math>.
+    The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> has two layers of 32 tanh units.
+    Each gradient step uses a minibatch of 128 samples, and training runs for 8000 iterations with Adam.
+    The time <d-math>t</d-math> is drawn uniformly on <d-math>[0.001, 1]</d-math> as a continuous stand-in for a uniform step <d-math>i</d-math>.
+    Pressing Train shows the training as it happens.
+    The faint dots are fixed training pairs at the slider's <d-math>t</d-math>.
+    The dark dots are recent training samples near that <d-math>t</d-math>, and their thin segments are the errors being squared.
+    The solid orange curve is the network's current prediction, and the dashed curve is the exact conditional mean.
+    The view buttons show the same network as a noise prediction or as an <d-math>x_0</d-math> prediction.</p>
+  <p>In the <d-math>\varepsilon</d-math> view the network fits well at large <d-math>t</d-math> but is off near <d-math>t = 0</d-math>.
+    In the <d-math>x_0</d-math> view it is the opposite.
+    It is good near <d-math>t = 0</d-math> and wavy near <d-math>t = 1</d-math>.
+    The two views are linked by <d-math>\hat{x}_0 = (x_t - \sigma_t\, \varepsilon_\theta(x_t, t)) / \alpha_t</d-math>.
+    So an error in <d-math>\varepsilon</d-math> shows up in <d-math>x_0</d-math> multiplied by <d-math>\sigma_t / \alpha_t</d-math>.
+    This factor is near 0 at small <d-math>t</d-math>, which hides the errors in <d-math>\varepsilon</d-math> there.
+    At <d-math>t = 1</d-math> it is about 12, which magnifies them.
+    Near <d-math>t = 0</d-math> the target <d-math>\mathbb{E}[\varepsilon \mid x_t] = (x_t - \alpha_t \hat{x}_0) / \sigma_t</d-math> also changes very steeply with <d-math>x_t</d-math>, because <d-math>\sigma_t</d-math> is tiny.
+    So it is hard to fit there.
+    The loss stops at the best possible value <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_t])^2\big]</d-math>, not zero, since <d-math>x_t</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="demo2-plot"></div>
     <div class="slider-row">
@@ -459,32 +440,82 @@
     <div id="demo2-loss"></div>
     <figcaption>Fig. 5. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).</figcaption>
   </figure>
-  <p>The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> is a small MLP with two layers of 32 tanh units.
-    It trains with Adam on minibatches of 128 for 8000 steps, with <d-math>t</d-math> drawn uniformly from <d-math>[0.001, 1]</d-math> as a continuous stand-in for a uniform step <d-math>i</d-math>.
-    The faint dots are fixed training pairs at the slider's <d-math>t</d-math>, the dark dots are recent samples near that <d-math>t</d-math>, and their segments are the errors being squared.</p>
+
+  <h3>Proof</h3>
+  <p>This subsection proves the identity used in "Condition on <d-math>x_0</d-math>".
+    The pair <d-math>(x_0, x_i)</d-math> comes from the forward process, with <d-math>x_0 \sim p_{\text{data}}</d-math>.
+    We write <d-math>\mathbb{E}_{x_{i-1} \mid x_i, x_0}</d-math> for the mean over <d-math>x_{i-1} \sim p(x_{i-1} \mid x_i, x_0)</d-math>.
+    Likewise <d-math>\mathbb{E}_{x_{i-1} \mid x_i}</d-math> uses <d-math>p(x_{i-1} \mid x_i)</d-math>, and <d-math>\mathbb{E}_{x_0 \mid x_i}</d-math> uses <d-math>p(x_0 \mid x_i)</d-math>.
+    We take <d-math>i \geq 2</d-math>, since <d-math>\tilde{\beta}_1 = 0</d-math> leaves the KL at <d-math>i = 1</d-math> undefined.</p>
+  <p><b>Theorem.</b> For each <d-math>i \geq 2</d-math>,</p>
+  <d-math block>\mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \big]</d-math>
+  <d-math block>= \mathbb{E}_{x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \big] + C,</d-math>
+  <p>where</p>
+  <d-math block>C = \mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p(x_{i-1} \mid x_i) \big) \big] \geq 0.</d-math>
+  <p>The constant <d-math>C</d-math> does not depend on <d-math>\theta</d-math>.</p>
+  <p><b>Lemma.</b> Fix <d-math>x_i</d-math>.
+    Averaging the conditional reverse step over the posterior gives the true reverse step, as in section 1.</p>
+  <d-math block>p(x_{i-1} \mid x_i) = \int p(x_{i-1} \mid x_i, x_0)\, p(x_0 \mid x_i)\, dx_0</d-math>
+  <p>Hence, for any function of <d-math>x_{i-1}</d-math> alone, its mean under <d-math>p(x_{i-1} \mid x_i, x_0)</d-math>, averaged over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>, equals its mean under <d-math>p(x_{i-1} \mid x_i)</d-math>.</p>
+  <p><i>Proof of the lemma.</i> The first statement is the integral of section 1.
+    For the second, write the averaged mean as a double integral over <d-math>x_{i-1}</d-math> and <d-math>x_0</d-math>.
+    The function does not depend on <d-math>x_0</d-math>, so we can integrate over <d-math>x_0</d-math> first.
+    That inner integral is <d-math>p(x_{i-1} \mid x_i)</d-math> by the first statement.
+    What remains is the mean under <d-math>p(x_{i-1} \mid x_i)</d-math>. ∎</p>
+  <p><i>Proof of the theorem.</i> Fix <d-math>x_i</d-math> and <d-math>x_0</d-math>.
+    By the definition of KL,</p>
+  <d-math block>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math>
+  <d-math block>= \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p(x_{i-1} \mid x_i, x_0) \big]</d-math>
+  <d-math block>\quad - \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p_\theta(x_{i-1} \mid x_i) \big].</d-math>
+  <p>Now average both sides over <d-math>x_0 \sim p(x_0 \mid x_i)</d-math>.
+    The first term has no <d-math>\theta</d-math>.
+    In the second term, <d-math>\log p_\theta(x_{i-1} \mid x_i)</d-math> is a function of <d-math>x_{i-1}</d-math> alone, so the lemma gives</p>
+  <d-math block>\mathbb{E}_{x_0 \mid x_i}\, \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p_\theta(x_{i-1} \mid x_i) \big]</d-math>
+  <d-math block>= \mathbb{E}_{x_{i-1} \mid x_i}\big[ \log p_\theta(x_{i-1} \mid x_i) \big].</d-math>
+  <p>By the definition of KL again, minus this mean is</p>
+  <d-math block>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math>
+  <d-math block>\quad - \mathbb{E}_{x_{i-1} \mid x_i}\big[ \log p(x_{i-1} \mid x_i) \big].</d-math>
+  <p>So the averaged KL equals <d-math>D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math> plus a remainder without <d-math>\theta</d-math>.</p>
+  <d-math block>\mathbb{E}_{x_0 \mid x_i}\, \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p(x_{i-1} \mid x_i, x_0) \big]</d-math>
+  <d-math block>\quad - \mathbb{E}_{x_{i-1} \mid x_i}\big[ \log p(x_{i-1} \mid x_i) \big]</d-math>
+  <p>The function <d-math>\log p(x_{i-1} \mid x_i)</d-math> also depends on <d-math>x_{i-1}</d-math> alone.
+    So the lemma turns the second term into <d-math>\mathbb{E}_{x_0 \mid x_i}\, \mathbb{E}_{x_{i-1} \mid x_i, x_0}\big[ \log p(x_{i-1} \mid x_i) \big]</d-math>.
+    The two terms then combine into one averaged KL, and for each <d-math>x_i</d-math></p>
+  <d-math block>\mathbb{E}_{x_0 \mid x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta(x_{i-1} \mid x_i) \big) \big]</d-math>
+  <d-math block>= D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i) \,\|\, p_\theta(x_{i-1} \mid x_i) \big)</d-math>
+  <d-math block>\quad + \mathbb{E}_{x_0 \mid x_i}\big[ D_{\mathrm{KL}}\big( p(x_{i-1} \mid x_i, x_0) \,\|\, p(x_{i-1} \mid x_i) \big) \big].</d-math>
+  <p>Finally, average over <d-math>x_i \sim p(x_i)</d-math>.
+    Since <d-math>p(x_i)\, p(x_0 \mid x_i) = p(x_0)\, p(x_i \mid x_0)</d-math>, averaging over <d-math>x_i</d-math> and then over <d-math>x_0 \mid x_i</d-math> is the average over the forward pair <d-math>(x_0, x_i)</d-math>.
+    The left side becomes the left side of the theorem, and the last term becomes <d-math>C</d-math>.
+    A KL divergence is never negative, so <d-math>C \geq 0</d-math>.
+    This proves the theorem. ∎</p>
 
   <h2 id="why-many-steps">3. Why DDPM needs many steps</h2>
-  <p>The denoiser returns <b>an average, not a sample</b>.
-    When <d-math>t</d-math> is large, the posterior <d-math>p(x_0 \mid x_i)</d-math> has several peaks, and its mean <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i]</d-math> falls between them.
-    So DDPM should move only a little toward <d-math>\hat{x}_0</d-math> at each step, add fresh noise, and ask again.</p>
+  <p>To make one sample, DDPM calls the trained network <d-math>N = 1000</d-math> times in sequence.
+    Can the same trained network make samples with fewer calls?
+    We count cost by the number of function evaluations (NFE), the number of network calls a sampler makes.
+    DDPM with <d-math>N</d-math> steps uses <d-math>N</d-math> NFE.</p>
+  <p>The difficulty is that the network predicts <b>an average, not a sample</b>.
+    Early in sampling, when <d-math>i</d-math> is large, the posterior <d-math>p(x_0 \mid x_i)</d-math> has several peaks.
+    Its mean <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i]</d-math> falls between them.</p>
   <p>In <d-math>\tilde{\mu}_i</d-math> of section 1, <d-math>x_0</d-math> and <d-math>x_i</d-math> have the weights</p>
   <d-math block>c_1 = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}, \qquad c_2 = \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}.</d-math>
   <p>Putting <d-math>\hat{x}_0</d-math> in place of <d-math>x_0</d-math> writes the step of section 1 as</p>
   <d-math block>x_{i-1} = c_1\, \hat{x}_0 + c_2\, x_i + \sqrt{\tilde{\beta}_i}\; z, \qquad z \sim \mathcal{N}(0, 1).</d-math>
   <p><d-math>c_1</d-math> sets how far one step moves toward <d-math>\hat{x}_0</d-math>.
     With fewer steps we keep <d-math>t_i = i/N</d-math> and recompute <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math> on that grid, as in <a class="cite" href="#ref-6">[6]</a>.
-    As Fig. 6 shows, with 1000 steps <d-math>c_1</d-math> stays below 0.01 from <d-math>t = 1</d-math> down to <d-math>t = 0.2</d-math>.
-    With 10 steps it is about 0.2 or more at every step, so each step moves much further toward <d-math>\hat{x}_0</d-math>.
+    Fig. 6 shows the trade-off.
+    With 1000 steps <d-math>c_1</d-math> stays below 0.01 from <d-math>t_i = 1</d-math> down to <d-math>t_i = 0.2</d-math>.
+    So each step only nudges the sample toward <d-math>\hat{x}_0</d-math> and adds fresh noise, and the average never takes over.
+    But this costs 1000 network calls.
+    With 10 steps <d-math>c_1</d-math> is about 0.2 or more at every step, so each step jumps far toward the average.
     At the last step <d-math>\bar{\alpha}_0 = 1</d-math> gives <d-math>c_1 = 1</d-math> for every <span class="nowrap"><d-math>N</d-math>,</span> so the sample lands on <d-math>\hat{x}_0</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="setup-c1"></div>
-    <figcaption>Fig. 6. The weight <d-math>c_1</d-math> of <d-math>\hat{x}_0</d-math> at each step, for <d-math>N</d-math> steps uniform in <d-math>t</d-math>.</figcaption>
+    <figcaption>Fig. 6. The weight <d-math>c_1</d-math> of <d-math>\hat{x}_0</d-math> at each step, for <d-math>N</d-math> steps at <d-math>t_i = i/N</d-math>.</figcaption>
   </figure>
-  <p>Each step calls the network once.
-    We count cost by the number of function evaluations (NFE), the number of network calls a sampler makes.
-    DDPM with <d-math>N</d-math> steps uses <d-math>N</d-math> NFE, and Fig. 7 runs it with <d-math>N</d-math> from 1 to 1000.</p>
+  <p>Fig. 7 runs DDPM with <d-math>N</d-math> from 1 to 1000 and shows where the samples end.</p>
   <figure class="l-body nfe-fig">
-    <div id="demo4-plot"></div>
     <div class="slider-row">
       <span class="lbl">N</span>
       <span class="end left"></span>
@@ -498,11 +529,8 @@
       <span></span><span></span>
     </div>
     <div id="demo4-hist"></div>
-    <figcaption>Fig. 7. DDPM with <d-math>N</d-math> steps, as runs over time (top) and as a histogram of where samples end (bottom).
-      <div class="cap-more">The top panel shows eight runs from fixed starts, moving from noise at the right to data at the left.
-        The shading is <d-math>p_t(x)</d-math>.
-        The bottom panel shows the endpoints of 4000 runs against <d-math>p_{\text{data}}</d-math>.
-        Bars taller than 1.2 are cut and marked with a triangle.</div>
+    <figcaption>Fig. 7. A histogram of where 4000 DDPM samples with <d-math>N</d-math> steps end, against <d-math>p_{\text{data}}</d-math>.
+      <div class="cap-more">Bars taller than 1.2 are cut and marked with a triangle.</div>
     </figcaption>
   </figure>
   <p>With one step <d-math>c_1 = 1</d-math>, so each sample is <d-math>\hat{x}_0(x_1, 1)</d-math>, and all of them land between the first two modes, as Fig. 7 shows.
@@ -682,16 +710,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=56" charset="utf-8"></script>
-<script src="js/solvers.js?v=56"></script>
-<script src="js/setup.js?v=56"></script>
-<script type="module" src="js/demo0.js?v=56"></script>
-<script type="module" src="js/demo1.js?v=56"></script>
-<script type="module" src="js/demo2.js?v=56"></script>
-<script type="module" src="js/demo4.js?v=56"></script>
-<script type="module" src="js/demo5.js?v=56"></script>
-<script src="js/demo6.js?v=56"></script>
-<script src="js/demo7.js?v=56"></script>
+<script src="js/core.js?v=57" charset="utf-8"></script>
+<script src="js/solvers.js?v=57"></script>
+<script src="js/setup.js?v=57"></script>
+<script type="module" src="js/demo0.js?v=57"></script>
+<script type="module" src="js/demo1.js?v=57"></script>
+<script type="module" src="js/demo2.js?v=57"></script>
+<script type="module" src="js/demo4.js?v=57"></script>
+<script type="module" src="js/demo5.js?v=57"></script>
+<script src="js/demo6.js?v=57"></script>
+<script src="js/demo7.js?v=57"></script>
 
 </body>
 </html>
