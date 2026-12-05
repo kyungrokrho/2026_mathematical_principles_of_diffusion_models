@@ -55,10 +55,22 @@
   figure.setup-fig figcaption .details { text-align: left; }
   .demo-controls .views button[aria-pressed="true"] { font-weight: bold; }
   #demo2-train { min-width: 5.5em; }
-  /* Section 3 demo: the N value reads "NFE = 1000", so its value column is wider (all rows, to keep the sliders aligned). */
-  .nfe-fig .slider-row { grid-template-columns: 1.8em 6.6em 1fr 6.6em 10ch; }
+  /* Fig. 7: one N slider whose stops are labeled under it, so no end labels; the value reads "N = 1000". */
+  .nfe-fig .slider-row { grid-template-columns: 1.8em 0 1fr 0 10ch; }
   #demo2-loss { margin-top: 14px; }
   figcaption .cap-more { margin-top: 6px; }
+  /* Fig. 7: stop labels under the N slider, each centered on its snap position (thumb width 16px). */
+  .slider-row.stops { margin-top: 0; }   /* same font size as the slider row, so the em columns match */
+  .stop-labels { position: relative; height: 1.4em; margin: 0 8px; font-size: 12px; color: #777; }
+  .stop-labels > span { position: absolute; transform: translateX(-50%); }
+  .stop-labels > span:nth-child(1) { left: 0; }
+  .stop-labels > span:nth-child(2) { left: 16.667%; }
+  .stop-labels > span:nth-child(3) { left: 33.333%; }
+  .stop-labels > span:nth-child(4) { left: 50%; }
+  .stop-labels > span:nth-child(5) { left: 66.667%; }
+  .stop-labels > span:nth-child(6) { left: 83.333%; }
+  .stop-labels > span:nth-child(7) { left: 100%; }
+  #demo4-hist { margin-top: 6px; }
   .nowrap { white-space: nowrap; }
   p.gap { margin-top: 2em; }
   a.cite { text-decoration: none; border-bottom: none; color: #555; }
@@ -355,9 +367,9 @@
     We would like to use it as the target instead.
     With <d-math>p_\theta</d-math> short for the model step, the two objectives differ by a constant <d-math>C</d-math> that does not depend on <d-math>\theta</d-math>.</p>
   <d-math block class="fit">\mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta ) \big] = \mathbb{E}_{x_i}\big[ D_{\mathrm{KL}}( p(x_{i-1} \mid x_i) \,\|\, p_\theta ) \big] + C</d-math>
-  <p><b>So we can train on the easy target and still get the model that the true target would give.</b>
-    The constant <d-math>C</d-math> does not depend on <d-math>\theta</d-math>, so both objectives have the same gradient in <d-math>\theta</d-math>.
-    Exact gradient descent on either one takes the same steps, and sampled gradients agree in expectation.</p>
+  <p><b>So training on the closed-form target gives the same model as training on the true one.</b>
+    <d-math>C</d-math> has no <d-math>\theta</d-math>, so both objectives have the same gradient in <d-math>\theta</d-math>.
+    The gradient from one sampled <d-math>x_0</d-math> is an unbiased estimate of it.</p>
   <details class="proof">
     <summary>Proof</summary>
     <p>Fix <d-math>i \geq 2</d-math> and <d-math>x_i</d-math>.
@@ -423,7 +435,7 @@
   <p>Press Train in Fig. 5 to run Algorithm 1 on a small network.
     The solid curve approaches the dashed exact one.
     The view buttons show the same network as a noise prediction or as an <d-math>x_0</d-math> prediction.
-    Near <d-math>t = 1</d-math> the <d-math>x_0</d-math> reading stays wavy.
+    Near <d-math>t = 1</d-math> the <d-math>x_0</d-math> view stays wavy.
     There a small error in <d-math>\varepsilon</d-math> is multiplied by <d-math>\sigma_t / \alpha_t</d-math>, which is about 12.
     The loss stops at the best possible value <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_i])^2\big]</d-math>, not zero, since <d-math>x_i</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
   <figure class="l-body setup-fig">
@@ -452,42 +464,51 @@
     The faint dots are fixed training pairs at the slider's <d-math>t</d-math>, the dark dots are recent samples near that <d-math>t</d-math>, and their segments are the errors being squared.</p>
 
   <h2 id="why-many-steps">3. Why DDPM needs many steps</h2>
-  <p>The network returns <b>an average, not a sample</b>.
+  <p>The denoiser returns <b>an average, not a sample</b>.
     When <d-math>t</d-math> is large, the posterior <d-math>p(x_0 \mid x_i)</d-math> has several peaks, and its mean <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i]</d-math> falls between them.
     So DDPM should move only a little toward <d-math>\hat{x}_0</d-math> at each step, add fresh noise, and ask again.</p>
   <p>In <d-math>\tilde{\mu}_i</d-math> of section 1, <d-math>x_0</d-math> and <d-math>x_i</d-math> have the weights</p>
   <d-math block>c_1 = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}, \qquad c_2 = \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}.</d-math>
   <p>Putting <d-math>\hat{x}_0</d-math> in place of <d-math>x_0</d-math> writes the step of section 1 as</p>
   <d-math block>x_{i-1} = c_1\, \hat{x}_0 + c_2\, x_i + \sqrt{\tilde{\beta}_i}\; z, \qquad z \sim \mathcal{N}(0, 1).</d-math>
-  <p>So <d-math>c_1</d-math> sets how far one step moves toward <d-math>\hat{x}_0</d-math>.
+  <p><d-math>c_1</d-math> sets how far one step moves toward <d-math>\hat{x}_0</d-math>.
+    With fewer steps we keep <d-math>t_i = i/N</d-math> and recompute <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math> on that grid, as in <a class="cite" href="#ref-6">[6]</a>.
     As Fig. 6 shows, with 1000 steps <d-math>c_1</d-math> stays below 0.01 from <d-math>t = 1</d-math> down to <d-math>t = 0.2</d-math>.
-    With 10 steps it is at least 0.2 at every step, so each step moves much further toward <d-math>\hat{x}_0</d-math>.
+    With 10 steps it is about 0.2 or more at every step, so each step moves much further toward <d-math>\hat{x}_0</d-math>.
     At the last step <d-math>\bar{\alpha}_0 = 1</d-math> gives <d-math>c_1 = 1</d-math> for every <span class="nowrap"><d-math>N</d-math>,</span> so the sample lands on <d-math>\hat{x}_0</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="setup-c1"></div>
     <figcaption>Fig. 6. The weight <d-math>c_1</d-math> of <d-math>\hat{x}_0</d-math> at each step, for <d-math>N</d-math> steps uniform in <d-math>t</d-math>.</figcaption>
   </figure>
-  <p>Fewer, bigger steps move further toward the average, so the samples fill the gaps between modes or crowd into the modes too tightly.
-    Each step calls the network once.
+  <p>Each step calls the network once.
     We count cost by the number of function evaluations (NFE), the number of network calls a sampler makes.
-    DDPM with <d-math>N</d-math> steps uses <d-math>N</d-math> NFE.</p>
-  <p>Fig. 7 runs DDPM with <d-math>N</d-math> from 1 to 1000 steps.</p>
+    DDPM with <d-math>N</d-math> steps uses <d-math>N</d-math> NFE, and Fig. 7 runs it with <d-math>N</d-math> from 1 to 1000.</p>
   <figure class="l-body nfe-fig">
     <div id="demo4-plot"></div>
-    <div id="demo4-hist"></div>
     <div class="slider-row">
       <span class="lbl">N</span>
-      <span class="end left">1 step</span>
-      <input id="demo4-n" type="range" min="0" max="6" step="1" value="2" aria-label="number of steps (NFE)">
-      <span class="end">1000 steps</span>
+      <span class="end left"></span>
+      <input id="demo4-n" type="range" min="0" max="6" step="1" value="2" aria-label="number of steps N (NFE)">
+      <span class="end"></span>
       <span id="demo4-nval" class="val"></span>
     </div>
+    <div class="slider-row stops">
+      <span></span><span></span>
+      <span class="stop-labels"><span>1</span><span>2</span><span>5</span><span>10</span><span>20</span><span>100</span><span>1000</span></span>
+      <span></span><span></span>
+    </div>
+    <div id="demo4-hist"></div>
     <figcaption>Fig. 7. DDPM with <d-math>N</d-math> steps, as runs over time (top) and as a histogram of where samples end (bottom).
-      <div class="cap-more">The top panel shows eight runs from fixed starts over the shaded density <d-math>p_t(x)</d-math>, and the bottom panel shows the endpoints of 4000 runs against <d-math>p_{\text{data}}</d-math>.
-        Every <d-math>N</d-math> here divides 1000, so the <d-math>N</d-math>-step grid is every <d-math>(1000/N)</d-math>-th point of the 1000-step grid.
-        At <d-math>N = 1</d-math> every sample lands at <d-math>\hat{x}_0(x_1, 1)</d-math>.</div>
+      <div class="cap-more">The top panel shows eight runs from fixed starts, moving from noise at the right to data at the left.
+        The shading is <d-math>p_t(x)</d-math>.
+        The bottom panel shows the endpoints of 4000 runs against <d-math>p_{\text{data}}</d-math>.
+        Bars taller than 1.2 are cut and marked with a triangle.</div>
     </figcaption>
   </figure>
+  <p>With one step <d-math>c_1 = 1</d-math>, so each sample is <d-math>\hat{x}_0(x_1, 1)</d-math>, and all of them land between the first two modes, as Fig. 7 shows.
+    With 2 steps the samples fill the gap between the two left modes and almost miss the mode at 2.2.
+    With 5 steps they crowd into the modes too tightly.
+    By 20 steps the histogram is close to <d-math>p_{\text{data}}</d-math>.</p>
 
   <h2 id="sampling-ode">4. Sampling is solving an ODE</h2>
   <p>Drop the noise and sampling becomes a <b>deterministic ODE</b>; in 1D its exact solution keeps each sample's quantile.</p>
@@ -661,16 +682,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=55" charset="utf-8"></script>
-<script src="js/solvers.js?v=55"></script>
-<script src="js/setup.js?v=55"></script>
-<script type="module" src="js/demo0.js?v=55"></script>
-<script type="module" src="js/demo1.js?v=55"></script>
-<script type="module" src="js/demo2.js?v=55"></script>
-<script type="module" src="js/demo4.js?v=55"></script>
-<script type="module" src="js/demo5.js?v=55"></script>
-<script src="js/demo6.js?v=55"></script>
-<script src="js/demo7.js?v=55"></script>
+<script src="js/core.js?v=56" charset="utf-8"></script>
+<script src="js/solvers.js?v=56"></script>
+<script src="js/setup.js?v=56"></script>
+<script type="module" src="js/demo0.js?v=56"></script>
+<script type="module" src="js/demo1.js?v=56"></script>
+<script type="module" src="js/demo2.js?v=56"></script>
+<script type="module" src="js/demo4.js?v=56"></script>
+<script type="module" src="js/demo5.js?v=56"></script>
+<script src="js/demo6.js?v=56"></script>
+<script src="js/demo7.js?v=56"></script>
 
 </body>
 </html>

@@ -13,7 +13,8 @@
   const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="9">${b}</tspan>`;
 
   // One plot in container `id`: data ranges [x0, x1] x [y0, y1]; draw(p) adds the content.
-  function plot(id, [x0, x1], [y0, y1], xticks, yticks, xlabel, ylabel, draw) {
+  // right: the right margin (wider when labels sit right of the plot).
+  function plot(id, [x0, x1], [y0, y1], xticks, yticks, xlabel, ylabel, draw, right = RIGHT) {
     const el = document.getElementById(id);
     const svg = document.createElementNS(NS, 'svg');
     svg.style.cssText = 'display: block; margin: 0 auto; font: 12px sans-serif;';
@@ -26,7 +27,7 @@
       return e;
     };
     function render() {
-      const W = el.clientWidth, PW = W - LEFT - RIGHT;
+      const W = el.clientWidth, PW = W - LEFT - right;
       svg.setAttribute('width', W);
       svg.setAttribute('height', H);
       svg.replaceChildren();
@@ -98,7 +99,8 @@
 
   // Fig. 6 (#setup-c1): c_1 = sqrt(abar_{i-1}) (1 - a_i) / (1 - abar_i), the weight of x0hat in the
   // DDPM step, at t = t_i on the uniform grid t_i = i / N, log10 axis. Lines for N >= 100, dots
-  // joined for fewer steps; each curve is labeled by N near its right end. The last step
+  // joined for fewer steps; each curve is labeled by N just right of its last point (t = 1),
+  // in a wider right margin. The last step
   // (t = 1 / N) has c_1 = 1 for every N.
   plot('setup-c1', [0, 1], [-3, 0], [0, 0.5, 1], [], 't', sub('c', '1'), ({ sx, sy, add }) => {
     for (let e = -3; e <= 0; e++) add('text', { x: sx(0) - 6, y: sy(e) + 4, 'text-anchor': 'end', fill: '#777' }, e === 0 ? '1' : sup('10', '−' + -e));
@@ -111,7 +113,7 @@
         fill: 'none', stroke: STY[N], 'stroke-width': N >= 100 ? 2 : 1.5 });
       if (N < 100) for (const [t, y] of pts) add('circle', { cx: sx(t), cy: sy(y), r: 3, fill: STY[N] });
       const yEnd = pts[N - 1][1];
-      add('text', { x: sx(0.97), y: sy(yEnd) + 16, 'text-anchor': 'end', fill: STY[N] }, 'N = ' + N);
+      add('text', { x: sx(1) + 8, y: sy(yEnd) + 4, 'text-anchor': 'start', fill: STY[N] }, 'N = ' + N);
     }
-  });
+  }, 76);
 })();

@@ -2,7 +2,8 @@
 // (t_i = i / N, core.js ddpmGrid; NFE = N), the sampler of section 1. One control, an NFE slider.
 // Top panel: 8 runs from fixed starts x1 (the p_1 quantiles 1/16, 3/16, ..., 15/16, each run with
 // its own fixed noise seed) drawn over a faint grayscale image of p_t(x), t from 0 (left) to 1
-// (right); dots at the steps when N <= 20. Bottom panel: a density histogram of the endpoints of
+// (right), its ends labeled data (t = 0) and noise (t = 1); dots at the steps when N <= 20.
+// The N slider sits between the two panels. Bottom panel: a density histogram of the endpoints of
 // 4000 DDPM samples from x1 ~ p_1 against p_data, on a FIXED y axis [0, 1.2]; bars taller than
 // the axis are cut at the top and marked with a small caret. Plain SVG; needs core.js and
 // solvers.js (globals).
@@ -92,7 +93,6 @@
   const TOP = 34, PH = 240, LEFT = 44, RIGHT = 30;          // top panel
   const HTOP = 30, HPH = 150, YMAX = 1.2;                   // bottom panel
   const svg = newSvg(elTop, TOP + PH + 30), svgH = newSvg(elHist, HTOP + HPH + 30);
-  svgH.style.marginTop = '10px';
   const CX = linspace(HLO, HHI, 401), PD = CX.map((x) => model.pdf(x, 0));
   let PW = 0, idx = +slider.value, gRuns, gHist;
   const sx = (t) => LEFT + t * PW;
@@ -110,7 +110,10 @@
     add(svg, 'image', { href: IMG, x: LEFT, y: TOP, width: PW, height: PH, preserveAspectRatio: 'none' });
     add(svg, 'line', { x1: sx(0), y1: sy(XR[0]), x2: sx(1), y2: sy(XR[0]), stroke: '#ccc' });
     add(svg, 'line', { x1: sx(0), y1: sy(XR[0]), x2: sx(0), y2: sy(XR[1]), stroke: '#ccc' });
-    for (const v of [0, 0.5, 1]) tick(svg, sx(v), sy(XR[0]) + 15, String(v), 'middle');
+    // time axis: the ends say which is data and which is noise (sampling runs right to left)
+    tick(svg, sx(0), sy(XR[0]) + 15, 'data (t = 0)', 'start');
+    tick(svg, sx(0.5), sy(XR[0]) + 15, '0.5', 'middle');
+    tick(svg, sx(1), sy(XR[0]) + 15, 'noise (t = 1)', 'end');
     for (const v of [-4, -2, 0, 2, 4]) tick(svg, sx(0) - 6, sy(v) + 4, String(v), 'end');
     axisLabel(svg, sx(1) + 10, sy(XR[0]) + 5, 't', 'start');
     axisLabel(svg, sx(0), TOP - 16, 'x', 'middle');
@@ -131,7 +134,7 @@
 
   function update() {
     const N = STEPS[idx];
-    nVal.textContent = 'NFE = ' + N;
+    nVal.textContent = 'N = ' + N;
     if (!gRuns) return;
     // runs
     gRuns.replaceChildren();
