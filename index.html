@@ -367,7 +367,7 @@
   <d-math block>\big( \tilde{\mu}_i - \mu_\theta(x_i, i) \big)^2 = \frac{(1 - a_i)^2}{a_i\, (1 - \bar{\alpha}_i)} \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2</d-math>
   <p>Ho et al. <a class="cite" href="#ref-1">[1]</a> drop these per-step weights and treat the last step the same way.</p>
   <d-math block>L_{\text{simple}}(\theta) = \mathbb{E}_{i, x_0, \varepsilon}\left[ \big( \varepsilon - \varepsilon_\theta(x_i, i) \big)^2 \right]</d-math>
-  <p>This drops the weights of the ELBO, but it gave better samples.
+  <p>This is no longer the ELBO, but it gave better samples.
     Algorithm 1 in <a class="cite" href="#ref-1">[1]</a> trains on it.</p>
   <ol>
     <li>Draw <d-math>x_0</d-math> from the data.</li>
