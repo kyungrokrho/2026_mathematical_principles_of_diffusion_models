@@ -119,7 +119,7 @@
   <h2 id="setup">0. Setup</h2>
 
   <h3>Target</h3>
-  <p>The data is a mixture of three Gaussians in one dimension.</p>
+  <p>The data is a mixture of three Gaussians in one dimension (Fig. 1).</p>
   <figure class="l-body setup-fig">
     <div id="setup-fig1"></div>
     <figcaption>Fig. 1. The target <d-math>p_{\text{data}}</d-math> (solid) and the prior <d-math>\mathcal{N}(0, 1)</d-math> (dashed).</figcaption>
@@ -148,7 +148,7 @@
     <div id="setup-fig2"></div>
     <figcaption>Fig. 2. The signal scale <d-math>\alpha_t</d-math> (solid) falls from 1 to 0.08 as the noise scale <d-math>\sigma_t</d-math> (dashed) rises.</figcaption>
   </figure>
-  <p class="gap">This page uses a truncated version of the cosine schedule <a class="cite" href="#ref-6">[6]</a>.</p>
+  <p class="gap">This page uses a truncated version of the cosine schedule <a class="cite" href="#ref-6">[6]</a> (Fig. 2).</p>
   <d-math block>\alpha_t = \frac{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{t\, u_{\max} + s}{1 + s}\right)}{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{s}{1 + s}\right)}</d-math>
   <p>Here <d-math>s = 0.008</d-math> keeps <d-math>\alpha_t</d-math> from falling too fast near <d-math>t = 0</d-math>,
     and <d-math>u_{\max} \approx 0.95</d-math> gives <d-math>\alpha_1 = 0.08</d-math>, close to Stable Diffusion <a class="cite" href="#ref-7">[7]</a>.</p>
@@ -163,9 +163,8 @@
     At <d-math>\mathrm{SNR}_t = 1</d-math> the two parts are equally strong.
     The SNR spans several orders of magnitude, so we work with its log.</p>
   <d-math block>\lambda_t = \log \frac{\alpha_t}{\sigma_t} = \frac{1}{2} \log \mathrm{SNR}_t</d-math>
-  <p>With <d-math>\alpha_1 = 0</d-math>, <d-math>\lambda_t</d-math> would reach <d-math>-\infty</d-math> at <d-math>t = 1</d-math>.
-    The truncated schedule keeps it finite, with <d-math>\lambda_1 \approx -2.5</d-math>.
-    At the other end, <d-math>\lambda_t \to +\infty</d-math> as <d-math>t \to 0</d-math>, so the samplers stop at <d-math>t = 0.001</d-math>, where <d-math>\lambda \approx 5.1</d-math>.</p>
+  <p>The truncation keeps <d-math>\lambda_1 \approx -2.5</d-math> finite, where <d-math>\alpha_1 = 0</d-math> would give <d-math>-\infty</d-math>.
+    Near <d-math>t = 0</d-math>, <d-math>\lambda_t \to +\infty</d-math>, so the samplers stop at <d-math>t = 0.001</d-math> (<d-math>\lambda \approx 5.1</d-math>, Fig. 3).</p>
 
   <h3>Marginals</h3>
   <p>Each component stays Gaussian under the forward process, so</p>
@@ -553,16 +552,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=31" charset="utf-8"></script>
-<script src="js/solvers.js?v=31"></script>
-<script src="js/setup.js?v=31"></script>
-<script type="module" src="js/demo1.js?v=31"></script>
-<script type="module" src="js/demo2.js?v=31"></script>
-<script type="module" src="js/demo3.js?v=31"></script>
-<script type="module" src="js/demo4.js?v=31"></script>
-<script type="module" src="js/demo5.js?v=31"></script>
-<script src="js/demo6.js?v=31"></script>
-<script src="js/demo7.js?v=31"></script>
+<script src="js/core.js?v=32" charset="utf-8"></script>
+<script src="js/solvers.js?v=32"></script>
+<script src="js/setup.js?v=32"></script>
+<script type="module" src="js/demo1.js?v=32"></script>
+<script type="module" src="js/demo2.js?v=32"></script>
+<script type="module" src="js/demo3.js?v=32"></script>
+<script type="module" src="js/demo4.js?v=32"></script>
+<script type="module" src="js/demo5.js?v=32"></script>
+<script src="js/demo6.js?v=32"></script>
+<script src="js/demo7.js?v=32"></script>
 
 </body>
 </html>
