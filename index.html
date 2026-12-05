@@ -47,6 +47,13 @@
   figcaption .details ul { margin: 2px 0 0; padding-left: 1.2em; }
   figcaption .details li { margin-bottom: 2px; }
   figcaption .details d-math[block] { margin: 4px 0; overflow-x: auto; }
+  /* Setup: display equations and a small parameter table. */
+  ul.setup > li { margin-bottom: 14px; }
+  ul.setup d-math[block] { margin: 6px 0; overflow-x: auto; }
+  ul.setup ul { margin-top: 4px; }
+  table.params { border-collapse: collapse; margin: 6px 0; font-size: 15px; }
+  table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
+  table.params th { font-weight: normal; border-bottom: 1px solid #999; }
 </style>
 </head>
 <body>
@@ -86,11 +93,9 @@
     The exact setting makes the <b>speed&ndash;accuracy trade-off</b> of each sampler directly visible.</p>
 
   <h2 id="contents">Table of Contents</h2>
+  <h4>Diffusion basics</h4>
   <ol start="0">
     <li><a href="#setup">Setup</a></li>
-  </ol>
-  <h4>Diffusion basics</h4>
-  <ol>
     <li><a href="#what-is-diffusion">What is a diffusion model?</a></li>
     <li><a href="#how-we-train">How we train</a></li>
     <li><a href="#how-we-sample">How we sample</a></li>
@@ -104,12 +109,39 @@
   </ol>
 
   <h2 id="setup">0. Setup</h2>
-  <ul>
-    <li>Target: <d-math>p_{\text{data}}(x) = 0.6 \mathcal{N}(-1.8, 0.35^2)</d-math> <d-math>+\, 0.25 \mathcal{N}(0.3, 0.2^2)</d-math> <d-math>+\, 0.15 \mathcal{N}(2.2, 0.1^2)</d-math></li>
-    <li>Prior: <d-math>\mathcal{N}(0, 1)</d-math>; the forward process ends at <d-math>p_1 \approx \mathcal{N}(0, 1)</d-math>; the samplers of sections 4 and 7 start from the exact <d-math>p_1</d-math></li>
-    <li>Noising: <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math>, <d-math>t \in [0, 1]</d-math>, with <d-math>\alpha_t^2 + \sigma_t^2 = 1</d-math></li>
-    <li>Schedule (cosine, truncated so that <d-math>\alpha_1 = 0.08</d-math>): <d-math>\alpha_t = \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{u+s}{1+s}\big) \big/ \cos\!\big(\tfrac{\pi}{2} \cdot \tfrac{s}{1+s}\big)</d-math>, <d-math>u = t\, u_{\max}</d-math>, <d-math>s = 0.008</d-math>, <d-math>u_{\max} \approx 0.949</d-math></li>
-    <li>Exact: <d-math>p_t(x) = \sum_k w_k\, \mathcal{N}(x;\, \alpha_t \mu_k,\, \alpha_t^2 \tau_k^2 + \sigma_t^2)</d-math>, where <d-math>(w_k, \mu_k, \tau_k)</d-math> are the weights, means, and stds of the target. Every quantity on this page is computed exactly, with no trained network.</li>
+  <ul class="setup">
+    <li><b>Target</b>
+      <d-math block>p_{\text{data}}(x) = \sum_{k=1}^{3} w_k\, \mathcal{N}\!\left(x;\, \mu_k,\, \tau_k^2\right)</d-math>
+      <table class="params">
+        <tr><th>k</th><th><d-math>w_k</d-math></th><th><d-math>\mu_k</d-math></th><th><d-math>\tau_k</d-math></th></tr>
+        <tr><td>1</td><td>0.6</td><td>−1.8</td><td>0.35</td></tr>
+        <tr><td>2</td><td>0.25</td><td>0.3</td><td>0.2</td></tr>
+        <tr><td>3</td><td>0.15</td><td>2.2</td><td>0.1</td></tr>
+      </table>
+    </li>
+    <li><b>Forward process</b>
+      <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, 1), \qquad \alpha_t^2 + \sigma_t^2 = 1</d-math>
+      <d-math block>\alpha_t = \frac{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{t\, u_{\max} + s}{1 + s}\right)}{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{s}{1 + s}\right)}, \qquad s = 0.008</d-math>
+      <ul>
+        <li>Cosine schedule, truncated: <d-math>u_{\max} \approx 0.949</d-math> gives <d-math>\alpha_1 = 0.08</d-math> instead of 0, close to Stable Diffusion's <d-math>\alpha_T \approx 0.07</d-math>.</li>
+        <li>This keeps <d-math>\lambda_1 = \log(\alpha_1 / \sigma_1) \approx -2.5</d-math> finite.</li>
+      </ul>
+    </li>
+    <li><b>Marginals</b>
+      <d-math block>p_t(x) = \sum_{k=1}^{3} w_k\, \mathcal{N}\!\left(x;\; \alpha_t \mu_k,\; \alpha_t^2 \tau_k^2 + \sigma_t^2\right)</d-math>
+      <ul>
+        <li>At <d-math>t = 1</d-math>: <d-math>p_1 \approx \mathcal{N}(-0.05,\, 1.00^2)</d-math>, close to but not exactly <d-math>\mathcal{N}(0, 1)</d-math>.</li>
+        <li>The samplers start from the exact <d-math>p_1</d-math>, so the start adds no error.</li>
+      </ul>
+    </li>
+    <li><b>Denoiser</b>
+      <d-math block>\hat{x}_0(x_t, t) = \mathbb{E}[x_0 \mid x_t] = \sum_{k=1}^{3} r_k(x_t)\, m_k(x_t)</d-math>
+      <d-math block>m_k(x_t) = \mu_k + \frac{\alpha_t \tau_k^2}{\alpha_t^2 \tau_k^2 + \sigma_t^2}\, \big(x_t - \alpha_t \mu_k\big)</d-math>
+      <ul>
+        <li><d-math>r_k(x_t)</d-math>: the probability that <d-math>x_t</d-math> came from component <d-math>k</d-math>; <d-math>m_k</d-math>: the mean of <d-math>x_0</d-math> given that component.</li>
+        <li>This closed form replaces the trained network, so every error on the page comes from the sampler.</li>
+      </ul>
+    </li>
   </ul>
   <figure class="l-body">
     <div id="setup-plot"></div>
@@ -473,16 +505,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=20" charset="utf-8"></script>
-<script src="js/solvers.js?v=20"></script>
-<script src="js/setup.js?v=20"></script>
-<script type="module" src="js/demo1.js?v=20"></script>
-<script type="module" src="js/demo2.js?v=20"></script>
-<script type="module" src="js/demo3.js?v=20"></script>
-<script type="module" src="js/demo4.js?v=20"></script>
-<script type="module" src="js/demo5.js?v=20"></script>
-<script src="js/demo6.js?v=20"></script>
-<script src="js/demo7.js?v=20"></script>
+<script src="js/core.js?v=21" charset="utf-8"></script>
+<script src="js/solvers.js?v=21"></script>
+<script src="js/setup.js?v=21"></script>
+<script type="module" src="js/demo1.js?v=21"></script>
+<script type="module" src="js/demo2.js?v=21"></script>
+<script type="module" src="js/demo3.js?v=21"></script>
+<script type="module" src="js/demo4.js?v=21"></script>
+<script type="module" src="js/demo5.js?v=21"></script>
+<script src="js/demo6.js?v=21"></script>
+<script src="js/demo7.js?v=21"></script>
 
 </body>
 </html>
