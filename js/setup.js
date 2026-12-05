@@ -3,10 +3,10 @@
 //   Fig. 2 (#setup-fig2): the schedule alpha_t, sigma_t.
 //   Fig. 3 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
 //   10-step grid uniform in lambda (logSnrGrid, used by sections 4-7).
-// Every plot labels both axes; a corner at (0, 0) is marked O.
+// Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
-  const MAXW = 400, H = 226, PH = 150, TOP = 34, LEFT = 44, RIGHT = 30;
+  const MAXW = 400, H = 206, PH = 150, TOP = 34, LEFT = 44, RIGHT = 30;
   const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="9">${b}</tspan>`;
 
   // One plot in container `id`: data ranges [x0, x1] x [y0, y1]; draw(p) adds the content.
@@ -35,7 +35,7 @@
       if (origin) add('text', { x: sx(0) - 6, y: sy(0) + 15, 'text-anchor': 'end', fill: '#777' }, 'O');
       for (const v of xticks) if (!(origin && v === 0)) add('text', { x: sx(v), y: sy(y0) + 15, 'text-anchor': 'middle', fill: '#777' }, String(v));
       for (const v of yticks) if (!(origin && v === 0)) add('text', { x: sx(x0) - 6, y: sy(v) + 4, 'text-anchor': 'end', fill: '#777' }, String(v));
-      add('text', { x: sx(x1), y: sy(y0) + 32, 'text-anchor': 'end', fill: '#444', 'font-style': 'italic', 'font-size': 13 }, xlabel);
+      add('text', { x: sx(x1) + 10, y: sy(y0) + 5, 'text-anchor': 'start', fill: '#444', 'font-style': 'italic', 'font-size': 13 }, xlabel);
       add('text', { x: sx(x0), y: TOP - 16, 'text-anchor': 'middle', fill: '#444', 'font-style': 'italic', 'font-size': 13 }, ylabel);
       const curve = (f, xs, style) => add('path', {
         d: xs.map((x, i) => (i ? 'L' : 'M') + sx(x).toFixed(1) + ',' + sy(f(x)).toFixed(1)).join(''),
@@ -61,7 +61,7 @@
     const ts = linspace(0, 1, 201);
     curve((t) => model.sch.alpha(t), ts, { stroke: '#2b6cb0' });
     curve((t) => model.sch.sigma(t), ts, { stroke: '#333' });
-    add('text', { x: sx(1) + 6, y: sy(model.sch.alpha(1)) + 4, fill: '#2b6cb0' }, sub('α', 't'));
+    add('text', { x: sx(1) + 6, y: sy(model.sch.alpha(1)) - 6, fill: '#2b6cb0' }, sub('α', 't'));   // raised: the t label sits right of the axis
     add('text', { x: sx(1) + 6, y: sy(1) + 4, fill: '#333' }, sub('σ', 't'));
   });
 
