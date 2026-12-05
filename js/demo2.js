@@ -10,25 +10,20 @@ const $ = (id) => document.getElementById(id);
 
 // One color per run: Okabe-Ito (colorblind-safe), the same four as section 1.
 const COLORS = ['#E69F00', '#009E73', '#D55E00', '#CC79A7'];   // same four runs as section 1
-const K = COLORS.length, N = 500;
+const K = COLORS.length, N = 1000;
 
-// Time grid from data to noise (T_MIN -> 1), uniform in log-SNR (core.js), and the schedule
-// on it, computed once.
-const G = logSnrGrid(N).reverse();
-const AG = G.map((t) => model.sch.alpha(t)), SG = G.map((t) => model.sch.sigma(t));
+// DDPM time grid from data to noise (0 -> 1), N steps uniform in t (core.js); GD: as drawn
+// (t = 0 at T_MIN), and the schedule on it, computed once.
+const G = ddpmGrid(N).reverse(), GD = G.map(ddpmDrawT);
+const AG = GD.map((t) => model.sch.alpha(t)), SG = GD.map((t) => model.sch.sigma(t));
 const runs = Array.from({ length: K }, () => new Float64Array(N + 1));
 
-// Exact VP forward transitions s -> t (s < t):
-//   x_t = (a_t / a_s) x_s + sqrt(sigma_t^2 - (a_t / a_s)^2 sigma_s^2) z
-// starting from x0 at t = 0 (a = 1, sigma = 0), so x_{T_MIN} = a x0 + sigma z.
+// DDPM forward chain (core.js ddpmForward): x_i = sqrt(a_i) x_{i-1} + sqrt(1 - a_i) z, from x0 at t = 0.
 function sample(x0, seed) {
   const gauss = gaussRng(seed);
   for (const x of runs) {
-    x[0] = AG[0] * x0 + SG[0] * gauss();
-    for (let n = 0; n < N; n++) {
-      const r = AG[n + 1] / AG[n];
-      x[n + 1] = r * x[n] + Math.sqrt(Math.max(0, SG[n + 1] ** 2 - r * r * SG[n] ** 2)) * gauss();
-    }
+    x[0] = x0;
+    for (let n = 0; n < N; n++) x[n + 1] = ddpmForward(x[n], G[n], G[n + 1], gauss());
   }
 }
 
@@ -59,8 +54,8 @@ function setBand() {
     const s = Math.max(model.sch.sigma(t), SMIN);
     return 0.45 * Math.exp(-((x - model.sch.alpha(t) * x0) ** 2) / (2 * s * s));
   });
-  bandHi.set(G.map((t, n) => AG[n] * x0 + 2 * SG[n]), G);
-  bandLo.set(G.map((t, n) => AG[n] * x0 - 2 * SG[n]), G);
+  bandHi.set(GD.map((t, n) => AG[n] * x0 + 2 * SG[n]), GD);
+  bandLo.set(GD.map((t, n) => AG[n] * x0 - 2 * SG[n]), GD);
 }
 
 // done[k][m]: segments of run k drawn when the first m steps are revealed (a long jump is
@@ -76,7 +71,7 @@ function setStart(v, newSeed) {
     const flat = [];
     let count = 0;
     for (let n = 0; n < N; n++) {
-      count += pushSurfSegment(flat, G[n], x[n], G[n + 1], x[n + 1]);
+      count += pushSurfSegment(flat, GD[n], x[n], GD[n + 1], x[n + 1]);
       done[k][n + 1] = count;
     }
     paths[k].set(flat);
@@ -86,11 +81,11 @@ function setStart(v, newSeed) {
 }
 
 function onT(t) {
-  // steps taken by time t: m = last grid index with G[m] <= t (G increases; binary search)
+  // steps taken by time t: m = last grid index with GD[m] <= t (GD increases; binary search)
   let lo = 0, hi = N;
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] <= t) lo = mid; else hi = mid - 1; }
-  const m = t >= 1 - 1e-9 ? N : lo,   // Play ends at 1 up to float rounding
-    f = m < N ? (t - G[m]) / (G[m + 1] - G[m]) : 0;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (GD[mid] <= t) lo = mid; else hi = mid - 1; }
+  const m = t >= 1 - 1e-9 ? N : t <= T_MIN + 1e-9 ? 0 : lo,   // Play ends at 1 up to float rounding; at T_MIN show x0
+    f = m < N && GD[m + 1] > GD[m] ? (t - GD[m]) / (GD[m + 1] - GD[m]) : 0;
   const xts = runs.map((x, k) => {
     const xt = m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N];
     paths[k].show(done[k][m]);

@@ -252,7 +252,35 @@ function logSnrGrid(n, sch = model.sch) {
   return Array.from({ length: n + 1 }, (_, k) => (k === 0 ? 1 : k === n ? T_MIN : tOf(L1 + (L0 - L1) * k / n)));
 }
 
+// DDPM (Ho et al. 2020) on N steps uniform in t: t_i = i / N, i = 0..N, returned from t = 1
+// down to t = 0 (N + 1 points, decreasing). Per step, with abar_i = alpha_{t_i}^2,
+//   a_i = abar_i / abar_{i-1},  beta_i = 1 - a_i,
+// so the forward chain x_i = sqrt(a_i) x_{i-1} + sqrt(beta_i) z has the marginals of the
+// continuous schedule. The 3D plots start at T_MIN, so they draw t = 0 at T_MIN (ddpmDrawT).
+function ddpmGrid(n) {
+  return Array.from({ length: n + 1 }, (_, k) => (n - k) / n);
+}
+const ddpmDrawT = (t) => Math.max(t, T_MIN);
+
+// One forward step t_{i-1} -> t_i (DDPM eq. 2): x_i = sqrt(a_i) x_{i-1} + sqrt(1 - a_i) z.
+function ddpmForward(x, tPrev, t, z, sch = model.sch) {
+  const ai = (sch.alpha(t) / sch.alpha(tPrev)) ** 2;
+  return Math.sqrt(ai) * x + Math.sqrt(Math.max(0, 1 - ai)) * z;
+}
+
+// One reverse step t_i -> t_{i-1} (DDPM Algorithm 2) with the noise prediction epshat:
+//   x_{i-1} = (x_i - beta_i / sqrt(1 - abar_i) * epshat) / sqrt(a_i) + sigma_i z,
+//   sigma_i^2 = betatilde_i = (1 - abar_{i-1}) / (1 - abar_i) * beta_i  (0 on the last step).
+// With the exact epshat this is the exact posterior q(x_{i-1} | x_i, x0 = x0hat) step.
+function ddpmReverse(x, t, tPrev, epshat, z, sch = model.sch) {
+  const abar = sch.alpha(t) ** 2, abarPrev = sch.alpha(tPrev) ** 2;
+  const ai = abar / abarPrev, beta = 1 - ai;
+  const sig2 = Math.max(0, (1 - abarPrev) / (1 - abar) * beta);
+  return (x - beta / Math.sqrt(1 - abar) * epshat) / Math.sqrt(ai) + Math.sqrt(sig2) * z;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { erf, normCdf, normPdf, SCHEDULES, DATA, DATA_COMPS, GMMDiffusion, model,
-    T_MAX, T_MIN, rk4Step, referenceFlow, eulerFlow, uniformRng, gaussRng, linspace, logSnrGrid, quantileSamples };
+    T_MAX, T_MIN, rk4Step, referenceFlow, eulerFlow, uniformRng, gaussRng, linspace, logSnrGrid, quantileSamples,
+    ddpmGrid, ddpmDrawT, ddpmForward, ddpmReverse };
 }

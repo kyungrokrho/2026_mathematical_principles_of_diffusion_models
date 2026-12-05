@@ -12,11 +12,10 @@ const $ = (id) => document.getElementById(id);
 // A single run, in the orange of sections 1 and 2 (the code still handles several runs).
 const COLORS = ['#D55E00'];
 const FOCUS = 0;   // the run whose posterior is drawn
-const K = COLORS.length, N = 500;
+const K = COLORS.length, N = 1000;
 
-// Time grid from noise to data (1 -> T_MIN), uniform in log-SNR (core.js).
-const G = logSnrGrid(N);
-const AG = G.map((t) => model.sch.alpha(t)), SG = G.map((t) => model.sch.sigma(t));
+// Time grid from noise to data (1 -> 0), N steps uniform in t, as in DDPM (core.js).
+const G = ddpmGrid(N), GD = G.map(ddpmDrawT);   // DDPM grid, uniform in t; GD: as drawn
 const runs = Array.from({ length: K }, () => new Float64Array(N + 1));
 
 // DDPM ancestral sampling with the exact denoiser, as in section 1.
@@ -25,11 +24,7 @@ function sample(x1, seed) {
   for (const x of runs) {
     x[0] = x1;
     for (let n = 0; n < N; n++) {
-      const at = AG[n], st = SG[n], as = AG[n + 1], ss = SG[n + 1];
-      const ats = at / as, vts = Math.max(0, st * st - ats * ats * ss * ss);
-      const x0hat = model.denoise(x[n], G[n]).x0;
-      const mean = (as * vts / (st * st)) * x0hat + (ats * ss * ss / (st * st)) * x[n];
-      x[n + 1] = mean + Math.sqrt(vts * ss * ss / (st * st)) * gauss();
+      x[n + 1] = ddpmReverse(x[n], G[n], G[n + 1], model.denoise(x[n], G[n]).eps, gauss());
     }
   }
 }
@@ -78,7 +73,7 @@ function setStart(v, newSeed) {
     const flat = [];
     let count = 0;
     for (let n = 0; n < N; n++) {
-      count += pushSurfSegment(flat, G[n], x[n], G[n + 1], x[n + 1]);
+      count += pushSurfSegment(flat, GD[n], x[n], GD[n + 1], x[n + 1]);
       done[k][n + 1] = count;
     }
     paths[k].set(flat);
@@ -96,9 +91,9 @@ function guide(line, t, x, xh) {
 
 function onT(t) {
   let lo = 0, hi = N;
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] >= t) lo = mid; else hi = mid - 1; }
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (GD[mid] >= t) lo = mid; else hi = mid - 1; }
   const m = t <= T_MIN + 1e-9 ? N : lo,   // Play ends at T_MIN plus float rounding
-    f = m < N ? (G[m] - t) / (G[m] - G[m + 1]) : 0;
+    f = m < N && GD[m] > GD[m + 1] ? (GD[m] - t) / (GD[m] - GD[m + 1]) : 0;
   const live = m < N && t > 0.01;   // near t = 0 the prediction sits on the run itself
   runs.forEach((x, k) => {
     const xt = m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N];

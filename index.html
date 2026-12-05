@@ -182,7 +182,25 @@
     This closed form replaces the trained network, so every error on the page comes from the sampler.</p>
 
   <h2 id="what-is-diffusion">1. What is a diffusion model?</h2>
-  <p>A diffusion model generates data by removing noise step by step, starting from pure noise.</p>
+  <p>A diffusion model generates data by <b>removing noise step by step</b>, starting from pure noise.</p>
+
+  <h3>How DDPM works</h3>
+  <p>DDPM <a class="cite" href="#ref-1">[1]</a> runs the forward chain of Setup backward.
+    Training gives a network <d-math>\varepsilon_\theta(x_i, i)</d-math> that predicts the noise <d-math>\varepsilon</d-math> in <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>, as section 2 explains.
+    Sampling starts from <d-math>x_N \sim \mathcal{N}(0, 1)</d-math> and takes <d-math>N</d-math> reverse steps from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math>.</p>
+  <d-math block>x_{i-1} = \frac{1}{\sqrt{a_i}} \left( x_i - \frac{1 - a_i}{\sqrt{1 - \bar{\alpha}_i}}\, \hat{\varepsilon} \right) + \sigma_i z, \qquad z \sim \mathcal{N}(0, 1)</d-math>
+  <p>Here <d-math>\hat{\varepsilon} = \varepsilon_\theta(x_i, i)</d-math> is the predicted noise.
+    The first term removes a little of it, and the second term adds a little fresh noise with variance</p>
+  <d-math block>\sigma_i^2 = \frac{1 - \bar{\alpha}_{i-1}}{1 - \bar{\alpha}_i}\, (1 - a_i).</d-math>
+  <p>The last step adds no noise, since <d-math>\bar{\alpha}_0 = 1</d-math>. DDPM uses <d-math>N = 1000</d-math> steps.</p>
+
+  <h3>On this page</h3>
+  <p>We also take <d-math>N = 1000</d-math> steps, uniform in time with <d-math>t_i = i / N</d-math>.
+    The schedule of Setup fixes every coefficient through <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
+    The noise variance <d-math>\beta_i = 1 - a_i</d-math> then grows from about <d-math>4 \times 10^{-5}</d-math> near the data to 0.036 near the noise, close to the range of DDPM, which is <d-math>10^{-4}</d-math> to 0.02.
+    In place of a trained network, the noise prediction is computed exactly from the denoiser of Setup.</p>
+  <d-math block>\hat{\varepsilon}(x_i) = \mathbb{E}[\varepsilon \mid x_i] = \frac{x_i - \alpha_{t_i}\, \hat{x}_0(x_i, t_i)}{\sigma_{t_i}}</d-math>
+  <p>The demo below runs four such samplers from the same starting point.</p>
   <figure class="l-body">
     <div id="demo1-plot"></div>
     <div class="slider-row">
@@ -218,11 +236,7 @@
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>Sampler: DDPM ancestral sampling, 500 steps, uniform in log-SNR <d-math>\lambda = \log(\alpha_t / \sigma_t)</d-math>.</li>
-          <li>One step <d-math>t \to s</d-math> (<d-math>s < t</d-math>):
-            <d-math block>x_s = \frac{\alpha_s \sigma_{t|s}^2}{\sigma_t^2}\, \hat{x}_0 + \frac{\alpha_{t|s} \sigma_s^2}{\sigma_t^2}\, x_t + \sqrt{\frac{\sigma_{t|s}^2 \sigma_s^2}{\sigma_t^2}}\; z, \qquad z \sim \mathcal{N}(0, 1),</d-math>
-            where <d-math>\alpha_{t|s} = \alpha_t / \alpha_s</d-math> and <d-math>\sigma_{t|s}^2 = \sigma_t^2 - \alpha_{t|s}^2 \sigma_s^2</d-math>.</li>
-          <li>Denoiser: <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math>, computed exactly for the Gaussian mixture; it stands in for a trained network.</li>
+          <li>Sampler: DDPM, as above, with 1000 steps uniform in <d-math>t</d-math>.</li>
           <li>The 4 runs share <d-math>x_1</d-math> and differ only in the noise <d-math>z</d-math>.</li>
         </ul>
       </div>
@@ -271,9 +285,7 @@
         <span class="details-head">Details</span>
         <ul>
           <li>Forward process: <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, so <d-math>x_t</d-math> given <d-math>x_0</d-math> is <d-math>\mathcal{N}(\alpha_t x_0, \sigma_t^2)</d-math>. The dark area marks <d-math>\pm 2\sigma_t</d-math> around <d-math>\alpha_t x_0</d-math>.</li>
-          <li>Paths: exact transitions
-            <d-math block>x_t = \frac{\alpha_t}{\alpha_s}\, x_s + \sqrt{\sigma_t^2 - \left(\frac{\alpha_t}{\alpha_s}\right)^{2} \sigma_s^2}\; z, \qquad z \sim \mathcal{N}(0, 1),</d-math>
-            on 500 steps uniform in log-SNR.</li>
+          <li>Paths: the forward chain of Setup, <d-math>x_i = \sqrt{a_i}\, x_{i-1} + \sqrt{1 - a_i}\, z</d-math>, on the 1000 steps of section 1.</li>
           <li>Training is regression of <d-math>x_0</d-math> from the noisy <d-math>x_t</d-math>, over <d-math>x_0 \sim p_{\text{data}}</d-math>, <d-math>t</d-math>, and <d-math>\varepsilon</d-math>. Predicting <d-math>\varepsilon</d-math> instead is equivalent, via <d-math>\hat{x}_0 = (x_t - \sigma_t \hat{\varepsilon})/\alpha_t</d-math>. The minimizer of <d-math>\mathbb{E}\,\lVert \hat{x}_0(x_t, t) - x_0 \rVert^2</d-math> is the conditional mean <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>, the <d-math>\hat{x}_0</d-math> used in sections 1 and 3.</li>
           <li>Training needs only one <d-math>x_t</d-math> per <d-math>(x_0, t)</d-math>, drawn straight from the dark area. The paths are only for illustration.</li>
         </ul>
@@ -319,7 +331,7 @@
         <span class="details-head">Details</span>
         <ul>
           <li>The network from section 2 predicts the clean data, <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math> (a noise prediction <d-math>\hat{\varepsilon}</d-math> is equivalent, section 2); a step needs nothing else.</li>
-          <li>One step <d-math>t \to s</d-math> mixes three terms (section 1): <d-math>x_s = a\, \hat{x}_0 + b\, x_t + c\, z</d-math>. With 500 steps, <d-math>a \approx 0.002\text{–}0.03</d-math> and <d-math>b \approx 0.97\text{–}0.98</d-math>: each step moves only a few percent toward <d-math>\hat{x}_0</d-math>.</li>
+          <li>Written with <d-math>\hat{x}_0</d-math> instead of <d-math>\hat{\varepsilon}</d-math>, the step of section 1 is <d-math>x_{i-1} = c_1 \hat{x}_0 + c_2 x_i + \sigma_i z</d-math>. For <d-math>t > 0.1</d-math>, <d-math>c_1 < 0.02</d-math> and <d-math>c_2 \approx 0.98</d-math> to 1, so each step moves only a few percent toward <d-math>\hat{x}_0</d-math>. The last steps pull harder, up to <d-math>c_1 \approx 0.5</d-math>.</li>
           <li>Early on, <d-math>p(x_0 \mid x_t)</d-math> is spread over several modes and <d-math>\hat{x}_0</d-math>, its mean, can fall between them, where <d-math>p_{\text{data}}</d-math> is low. As <d-math>t \to 0</d-math> the posterior narrows to one mode and the prediction becomes sharp.</li>
           <li>Posterior of the mixture: weights <d-math>r_k = P(k \mid x_t)</d-math>, means <d-math>\mu_k + \alpha_t \tau_k^2 (x_t - \alpha_t \mu_k)/v_k</d-math>, variances <d-math>\tau_k^2 \sigma_t^2 / v_k</d-math>, with <d-math>v_k = \alpha_t^2 \tau_k^2 + \sigma_t^2</d-math>. When it is too sharp to fit, the curve is scaled down.</li>
         </ul>
@@ -552,16 +564,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=33" charset="utf-8"></script>
-<script src="js/solvers.js?v=33"></script>
-<script src="js/setup.js?v=33"></script>
-<script type="module" src="js/demo1.js?v=33"></script>
-<script type="module" src="js/demo2.js?v=33"></script>
-<script type="module" src="js/demo3.js?v=33"></script>
-<script type="module" src="js/demo4.js?v=33"></script>
-<script type="module" src="js/demo5.js?v=33"></script>
-<script src="js/demo6.js?v=33"></script>
-<script src="js/demo7.js?v=33"></script>
+<script src="js/core.js?v=34" charset="utf-8"></script>
+<script src="js/solvers.js?v=34"></script>
+<script src="js/setup.js?v=34"></script>
+<script type="module" src="js/demo1.js?v=34"></script>
+<script type="module" src="js/demo2.js?v=34"></script>
+<script type="module" src="js/demo3.js?v=34"></script>
+<script type="module" src="js/demo4.js?v=34"></script>
+<script type="module" src="js/demo5.js?v=34"></script>
+<script src="js/demo6.js?v=34"></script>
+<script src="js/demo7.js?v=34"></script>
 
 </body>
 </html>

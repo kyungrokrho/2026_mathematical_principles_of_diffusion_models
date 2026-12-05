@@ -1,5 +1,5 @@
 // demo1.js (section 1, generation): K runs of DDPM ancestral sampling from one start
-// point x1 at t = 1 down to t = T_MIN, drawn on the p_t(x) surface, one color per run.
+// point x1 at t = 1 down to t = 0 (drawn at T_MIN), drawn on the p_t(x) surface, one color per run.
 // Fresh noise enters at every step, so runs from the same start end at different data
 // points. ES module; needs core.js (globals).
 // Local modules are loaded with this module's own ?v= query (set once in index.html), so a
@@ -10,28 +10,21 @@ const $ = (id) => document.getElementById(id);
 
 // One color per run: Okabe-Ito (colorblind-safe), without blue (blue is section 2).
 const COLORS = ['#E69F00', '#009E73', '#D55E00', '#CC79A7'];
-const K = COLORS.length, N = 500;
+const K = COLORS.length, N = 1000;
 
-// Time grid from noise to data (1 -> T_MIN), uniform in log-SNR (core.js).
-const G = logSnrGrid(N);
+// DDPM time grid: N steps uniform in t, from 1 down to 0 (core.js). GD: the same grid as drawn
+// (t = 0 at T_MIN, where the 3D plots start).
+const G = ddpmGrid(N), GD = G.map(ddpmDrawT);
 const runs = Array.from({ length: K }, () => new Float64Array(N + 1));
 
-// Schedule values on the grid, computed once.
-const AG = G.map((t) => model.sch.alpha(t)), SG = G.map((t) => model.sch.sigma(t));
-
-// One DDPM step t -> s (s < t) with the exact denoiser x0hat = E[x0 | x_t]:
-//   a_ts = a_t / a_s,  v_ts = sigma_t^2 - a_ts^2 sigma_s^2
-//   x_s ~ N( (a_s v_ts / sigma_t^2) x0hat + (a_ts sigma_s^2 / sigma_t^2) x_t,  v_ts sigma_s^2 / sigma_t^2 )
+// DDPM Algorithm 2 (core.js ddpmReverse) with the exact noise prediction epshat = E[eps | x_t]
+// in place of a trained network. The last step (to t = 0) adds no noise.
 function sample(x1, seed) {
   const gauss = gaussRng(seed);
   for (const x of runs) {
     x[0] = x1;
     for (let n = 0; n < N; n++) {
-      const at = AG[n], st = SG[n], as = AG[n + 1], ss = SG[n + 1];
-      const ats = at / as, vts = Math.max(0, st * st - ats * ats * ss * ss);
-      const x0hat = model.denoise(x[n], G[n]).x0;
-      const mean = (as * vts / (st * st)) * x0hat + (ats * ss * ss / (st * st)) * x[n];
-      x[n + 1] = mean + Math.sqrt(vts * ss * ss / (st * st)) * gauss();
+      x[n + 1] = ddpmReverse(x[n], G[n], G[n + 1], model.denoise(x[n], G[n]).eps, gauss());
     }
   }
 }
@@ -62,7 +55,7 @@ function setStart(v, newSeed) {
     const flat = [];
     let count = 0;
     for (let n = 0; n < N; n++) {
-      count += pushSurfSegment(flat, G[n], x[n], G[n + 1], x[n + 1]);
+      count += pushSurfSegment(flat, GD[n], x[n], GD[n + 1], x[n + 1]);
       done[k][n + 1] = count;
     }
     paths[k].set(flat);
@@ -72,11 +65,11 @@ function setStart(v, newSeed) {
 }
 
 function onT(t) {
-  // steps taken by time t: m = last grid index with G[m] >= t (G decreases; binary search)
+  // steps taken by time t: m = last grid index with GD[m] >= t (GD decreases; binary search)
   let lo = 0, hi = N;
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] >= t) lo = mid; else hi = mid - 1; }
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (GD[mid] >= t) lo = mid; else hi = mid - 1; }
   const m = t <= T_MIN + 1e-9 ? N : lo,   // Play ends at T_MIN plus float rounding
-    f = m < N ? (G[m] - t) / (G[m] - G[m + 1]) : 0;
+    f = m < N && GD[m] > GD[m + 1] ? (GD[m] - t) / (GD[m] - GD[m + 1]) : 0;
   runs.forEach((x, k) => {
     paths[k].show(done[k][m]);
     dots[k].set(0, t, m < N ? x[m] + f * (x[m + 1] - x[m]) : x[N]);
