@@ -541,8 +541,9 @@
   <p>One DDPM step approximates the true reverse step <d-math>p(x_{i-1} \mid x_i)</d-math> by one Gaussian.
     With a tiny step, <d-math>x_{i-1}</d-math> stays close to <d-math>x_i</d-math>.
     Then the true reverse step is close to a Gaussian, and the approximation holds.
-    With a large step, the true reverse step spreads over several modes.
-    One Gaussian cannot follow it, so the step jumps toward the average <d-math>\hat{x}_0</d-math>, as Fig. 6 and Fig. 7 of section 3 showed.</p>
+    With a large step, the true reverse step can have several modes.
+    One Gaussian cannot follow it.
+    In section 3 this showed up as a large <d-math>c_1</d-math> that pulls each step toward the average <d-math>\hat{x}_0</d-math>, as Fig. 6 and Fig. 7 show.</p>
   <p>So skipping steps, as the respacing of Improved DDPM <a class="cite" href="#ref-6">[6]</a> does, breaks the model's own assumption once the steps get large.
     <b>In DDPM the number of steps and the validity of the model are tied together.</b></p>
 
@@ -552,57 +553,32 @@
     At each time <d-math>t</d-math> the crowd has density <d-math>p_t</d-math>.
     It is spread out at <d-math>t = 1</d-math> and gathered into the modes at <d-math>t = 0</d-math>.
     We only need the final density, not who walked where.</p>
-  <p>DDPM makes each person stagger randomly, and copying the staggering forces small steps.
+  <p>DDPM makes each person stagger randomly.
+    Imitating this staggering needs small steps.
     But the density changes only through the net flow of people through each point.
-    Suppose everyone instead walks smoothly with the mean velocity <d-math>v(x, t)</d-math> of the crowd at that point.
+    Write <d-math>v(x, t)</d-math> for the velocity of this net flow, the flow through <d-math>x</d-math> divided by the density there.
+    Suppose everyone instead walks smoothly with velocity <d-math>v(x, t)</d-math>.
     Then the net flow is the same, so the density changes the same way.</p>
-  <p>The mean velocity comes from the network we already trained.
-    With a prime for the derivative in <d-math>t</d-math>, it is</p>
+  <p>The velocity <d-math>v</d-math> uses the conditional means <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> of section 2, and the network we already trained estimates them.
+    Write <d-math>\alpha_t'</d-math> and <d-math>\sigma_t'</d-math> for the derivatives in <d-math>t</d-math>.
+    Then <d-math>v</d-math> is</p>
   <d-math block>v(x, t) = \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t).</d-math>
-  <p>Here <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> are the predictions of section 2 at <d-math>(x, t)</d-math>.
+  <p>Here <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> are taken at <d-math>(x, t)</d-math>.
     The network gives <d-math>\hat{\varepsilon}</d-math>, and <d-math>\hat{x}_0</d-math> follows from it.
     So nothing is retrained, and only the sampler changes.</p>
   <p>Sampling becomes simple.
     Draw <d-math>x_1 \sim p_1</d-math>, and solve the ODE below from <d-math>t = 1</d-math> to <d-math>t = 0</d-math>.</p>
   <d-math block>\frac{dx}{dt} = v(x, t)</d-math>
   <p><b>Then <d-math>x_0</d-math> follows <d-math>p_{\text{data}}</d-math>.</b>
+    This is exact for a perfect network.
+    With the trained one, <d-math>x_0</d-math> follows <d-math>p_{\text{data}}</d-math> up to the network's error.
     This is the probability-flow ODE <a class="cite" href="#ref-2">[2]</a>.
     It has no noise, so the same <d-math>x_1</d-math> always gives the same <d-math>x_0</d-math>.
-    The proof shows that this <d-math>v</d-math> is the mean velocity of the crowd and that walking with it keeps every <d-math>p_t</d-math>.</p>
-
-  <h3>Proof</h3>
-  <details class="proof">
-    <summary>Show proof</summary>
-    <p>Draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and let <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> for every <d-math>t</d-math>.
-      Then <d-math>x_t</d-math> has density <d-math>p_t</d-math> at every <d-math>t</d-math>, and it moves with velocity <d-math>\dot{x}_t = \alpha_t' x_0 + \sigma_t' \varepsilon</d-math>.
-      Its mean given <d-math>x_t = x</d-math> is the mean velocity of the crowd at <d-math>x</d-math>.</p>
-    <d-math block>\mathbb{E}[\dot{x}_t \mid x_t = x] = \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t) = v(x, t)</d-math>
-    <p>Let <d-math>\varphi</d-math> be any smooth test function with compact support.
-      Here <d-math>\varphi'</d-math> is the derivative in <d-math>x</d-math>.
-      Given <d-math>x_t</d-math>, the factor <d-math>\varphi'(x_t)</d-math> is a constant.
-      So we may replace <d-math>\dot{x}_t</d-math> by its mean given <d-math>x_t</d-math>.</p>
-    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(x_t)] = \mathbb{E}\big[\varphi'(x_t)\, \dot{x}_t\big] = \mathbb{E}\big[\varphi'(x_t)\, \mathbb{E}[\dot{x}_t \mid x_t]\big]</d-math>
-    <d-math block>= \mathbb{E}\big[\varphi'(x_t)\, v(x_t, t)\big]</d-math>
-    <p>Now let <d-math>y_t</d-math> solve the ODE with <d-math>y_1 \sim p_1</d-math>.
-      Its velocity is <d-math>v(y_t, t)</d-math> itself, so the same identity holds.</p>
-    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(y_t)] = \mathbb{E}\big[\varphi'(y_t)\, v(y_t, t)\big]</d-math>
-    <p>Write <d-math>\rho_t</d-math> for the density of <d-math>y_t</d-math>.
-      In integrals, the first identity reads as follows.
-      The last step integrates by parts.</p>
-    <d-math block>\int \varphi\, \partial_t p_t\, dx = \int \varphi'\, v\, p_t\, dx = -\int \varphi\, \partial_x (p_t\, v)\, dx</d-math>
-    <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>\rho_t</d-math>.
-      So <d-math>p_t</d-math> and <d-math>\rho_t</d-math> both solve the continuity equation below.
-      It says that the density changes only through the net flow <d-math>p\, v</d-math>.</p>
-    <d-math block>\partial_t p + \partial_x (p\, v) = 0</d-math>
-    <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
-      For <d-math>v</d-math> smooth and Lipschitz in <d-math>x</d-math> this equation has only one solution from a given <d-math>p_1</d-math>, so <d-math>\rho_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
-  </details>
-
-  <h3>Staggering and walking</h3>
+    The proof below derives this formula for <d-math>v</d-math> and shows that walking with it keeps every <d-math>p_t</d-math>.</p>
   <p>In 1D two ODE paths cannot cross, so each sample keeps its quantile.
     With <d-math>F_t</d-math> the cdf of <d-math>p_t</d-math>, the exact path from <d-math>x_1</d-math> is</p>
   <d-math block>x_t = F_t^{-1}\big(F_1(x_1)\big).</d-math>
-  <p>Fig. 8 reaches the same densities in two ways.
+  <p>Fig. 8 shows both ways from the same start.
     Each DDPM run staggers and can end in a different mode.
     The ODE path walks smoothly and is fixed by its start.</p>
   <figure class="l-body setup-fig">
@@ -621,20 +597,54 @@
     </figcaption>
   </figure>
 
+  <h3>Proof</h3>
+  <details class="proof">
+    <summary>Show proof</summary>
+    <p>To find <d-math>v</d-math> we may use any motion with these densities.
+      The simplest is the noising itself.
+      Draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and let <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> for every <d-math>t</d-math>.
+      Then <d-math>x_t</d-math> has density <d-math>p_t</d-math> at every <d-math>t</d-math>, and it moves with velocity <d-math>\dot{x}_t = \alpha_t' x_0 + \sigma_t' \varepsilon</d-math>.
+      Its mean given <d-math>x_t = x</d-math> is</p>
+    <d-math block>\mathbb{E}[\dot{x}_t \mid x_t = x] = \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t) = v(x, t).</d-math>
+    <p>We now show that this <d-math>v</d-math> is the velocity of the net flow, and that walking with it keeps <d-math>p_t</d-math>.
+      Let <d-math>\varphi</d-math> be any smooth test function with compact support.
+      Here <d-math>\varphi'</d-math> is the derivative in <d-math>x</d-math>.
+      Given <d-math>x_t</d-math>, the factor <d-math>\varphi'(x_t)</d-math> is a constant.
+      So we may replace <d-math>\dot{x}_t</d-math> by its mean given <d-math>x_t</d-math>.</p>
+    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(x_t)] = \mathbb{E}\big[\varphi'(x_t)\, \dot{x}_t\big] = \mathbb{E}\big[\varphi'(x_t)\, \mathbb{E}[\dot{x}_t \mid x_t]\big]</d-math>
+    <d-math block>= \mathbb{E}\big[\varphi'(x_t)\, v(x_t, t)\big]</d-math>
+    <p>Now let <d-math>y_t</d-math> solve the ODE with <d-math>y_1 \sim p_1</d-math>.
+      Its velocity is <d-math>v(y_t, t)</d-math> itself, so the same identity holds.</p>
+    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(y_t)] = \mathbb{E}\big[\varphi'(y_t)\, v(y_t, t)\big]</d-math>
+    <p>Write <d-math>\rho_t</d-math> for the density of <d-math>y_t</d-math>.
+      Written as integrals, the first identity becomes the line below.
+      The last step integrates by parts.</p>
+    <d-math block>\int \varphi\, \partial_t p_t\, dx = \int \varphi'\, v\, p_t\, dx = -\int \varphi\, \partial_x (p_t\, v)\, dx</d-math>
+    <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>\rho_t</d-math>.
+      So <d-math>p_t</d-math> and <d-math>\rho_t</d-math> both solve the continuity equation below.
+      It says that the density changes only through the net flow <d-math>p\, v</d-math>, so <d-math>v</d-math> is the velocity of that flow.</p>
+    <d-math block>\partial_t p + \partial_x (p\, v) = 0</d-math>
+    <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
+      For <d-math>t > 0</d-math>, <d-math>v</d-math> is smooth and Lipschitz in <d-math>x</d-math>, so this equation has only one solution from a given <d-math>p_1</d-math>.
+      So <d-math>\rho_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
+  </details>
+
   <h3>What changes</h3>
   <p>In DDPM a large step breaks the model's assumption.
-    On the ODE, a large step only leaves a numerical integration error, because the path is smooth and fixed by its start.
-    For a solver of order <d-math>k</d-math> and step size <d-math>h</d-math>, this error shrinks like <d-math>h^k</d-math>.
-    So there are two ways to cut it.
+    For the ODE, <d-math>v</d-math> does not depend on the step size.
+    So a large step leaves only an integration error, though this error can still be large.
+    For a solver of order <d-math>k</d-math>, the error shrinks like <d-math>h^k</d-math> once the step size <d-math>h</d-math> is small enough.
+    Near <d-math>t = 0</d-math> the path bends sharply, and section 5 handles this by stepping in the log-SNR <d-math>\lambda</d-math>.
+    So there are two ways to reduce the error.
     We can take more steps, or use a smarter solver with the same steps.
     Decades of work on ODE solvers become available.</p>
   <table class="compare">
     <tr><th></th><th>DDPM</th><th>ODE</th></tr>
-    <tr><td>What one step does</td><td>Draws from one Gaussian in place of the true reverse step</td><td>Moves a short way along one smooth path</td></tr>
+    <tr><td>What one step does</td><td>Draws from one Gaussian in place of the true reverse step</td><td>Moves along one smooth path by one solver step</td></tr>
     <tr><td>What a large step does</td><td>Breaks the Gaussian assumption</td><td>Leaves an integration error</td></tr>
-    <tr><td>How to reduce the error</td><td>Take many small steps</td><td>Take more steps or use a higher-order solver</td></tr>
+    <tr><td>How to reduce the error</td><td>Only by taking many small steps</td><td>Take more steps or use a higher-order solver</td></tr>
   </table>
-  <p><b>Few steps no longer break the model. They only leave an integration error, and better solvers reduce it.</b>
+  <p><b>Few steps no longer break the model's assumption. They leave an integration error, and better solvers reduce it.</b>
     Section 5 builds solvers for this ODE.</p>
 
   <h2 id="one-step-three-ways">5. One step, three ways</h2>
