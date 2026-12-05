@@ -185,28 +185,30 @@
   <h3>Why not jump straight to <d-math>\hat{x}_0</d-math>?</h3>
   <figure class="l-body setup-fig">
     <div id="setup-fig4"></div>
-    <figcaption>Fig. 4. One jump from <d-math>x_1 \sim p_1</d-math> straight to <d-math>\hat{x}_0(x_1, 1)</d-math> (shaded) lands between the modes of <d-math>p_{\text{data}}</d-math> (solid).</figcaption>
+    <figcaption>Fig. 4. One jump from <d-math>x_1 \sim p_1</d-math> straight to <d-math>\hat{x}_0(x_1, 1)</d-math> (shaded) lands between the first two modes of <d-math>p_{\text{data}}</d-math> (solid).</figcaption>
   </figure>
   <p>The denoiser returns <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math>, the mean of the posterior <d-math>p(x_0 \mid x_t)</d-math>, not a sample from it.
     Near <d-math>t = 1</d-math> the posterior spreads over all three modes, so its mean falls between them.
-    Jumping straight from noise to <d-math>\hat{x}_0</d-math> therefore collapses every sample into the gap between the first two modes, as Fig. 4 shows.
-    A diffusion model instead takes many small steps with fresh noise, so the posterior narrows onto one mode as <d-math>t</d-math> falls.</p>
+    Jumping straight from noise to <d-math>\hat{x}_0</d-math> therefore collapses almost every sample into the gap between the first two modes, as Fig. 4 shows.
+    A diffusion model instead takes many small steps.
+    As <d-math>t</d-math> falls, the posterior narrows onto one mode, and <d-math>\hat{x}_0</d-math> follows it.</p>
 
   <h2 id="what-is-diffusion">1. What is a diffusion model?</h2>
-  <p>A diffusion model generates data by <b>removing noise step by step</b>, starting from noise.</p>
+  <p>A diffusion model turns noise into data by <b>removing a little noise at each step</b>.</p>
 
   <h3>How DDPM works</h3>
   <p>DDPM <a class="cite" href="#ref-1">[1]</a> runs the forward chain from Setup in reverse.
     It starts from pure noise <d-math>x_N \sim \mathcal{N}(0, 1)</d-math> and steps from <d-math>x_i</d-math> to <d-math>x_{i-1}</d-math> until it reaches <d-math>x_0</d-math>.</p>
-  <p>Write <d-math>q</d-math> for the distributions of the forward chain.
+  <p>Write <d-math>q</d-math> for the distributions of the forward chain, so <d-math>q(x_0 \mid x_i)</d-math> is the Setup posterior <d-math>p(x_0 \mid x_t)</d-math> at <d-math>t = t_i</d-math>.
     The true reverse step <d-math>q(x_{i-1} \mid x_i)</d-math> averages over every clean point <d-math>x_0</d-math> that could have produced <d-math>x_i</d-math>.</p>
   <d-math block>q(x_{i-1} \mid x_i) = \int q(x_{i-1} \mid x_i, x_0)\, q(x_0 \mid x_i)\, dx_0</d-math>
-  <p>The weight <d-math>q(x_0 \mid x_i)</d-math> depends on the unknown <d-math>p_{\text{data}}</d-math>, so this integral has no closed form in general.</p>
-  <p>The reverse step does have a closed form <b>when <d-math>x_0</d-math> is known</b>, because then the integral drops out.
-    By Bayes' rule and the Markov property of the forward chain,</p>
+  <p>The weight <d-math>q(x_0 \mid x_i)</d-math> depends on the unknown <d-math>p_{\text{data}}</d-math>, so this integral has no closed form in general.
+    On this page <d-math>p_{\text{data}}</d-math> is a known mixture, but DDPM is built for unknown data.</p>
+  <p>The reverse step does have a closed form <b>when <d-math>x_0</d-math> is known</b>.
+    By Bayes' rule, as a function of <d-math>x_{i-1}</d-math>,</p>
   <d-math block>q(x_{i-1} \mid x_i, x_0) \propto q(x_i \mid x_{i-1}, x_0)\; q(x_{i-1} \mid x_0)</d-math>
   <d-math block>= q(x_i \mid x_{i-1})\; q(x_{i-1} \mid x_0).</d-math>
-  <p>The last equality is the Markov property, since <d-math>x_i</d-math> depends on the past only through <d-math>x_{i-1}</d-math>.
+  <p>The Markov property drops <d-math>x_0</d-math> from the first factor, since <d-math>x_i</d-math> depends on the past only through <d-math>x_{i-1}</d-math>.
     The forward chain gives both factors.</p>
   <d-math block>q(x_i \mid x_{i-1}) = \mathcal{N}\!\left(x_i;\; \sqrt{a_i}\, x_{i-1},\; 1 - a_i\right)</d-math>
   <d-math block>q(x_{i-1} \mid x_0) = \mathcal{N}\!\left(x_{i-1};\; \sqrt{\bar{\alpha}_{i-1}}\, x_0,\; 1 - \bar{\alpha}_{i-1}\right)</d-math>
@@ -216,7 +218,7 @@
   <d-math block>\tilde{\mu}_i = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}\, x_0 + \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}\, x_i</d-math>
   <d-math block>\tilde{\beta}_i = \frac{1 - \bar{\alpha}_{i-1}}{1 - \bar{\alpha}_i}\, (1 - a_i)</d-math>
   <p>During sampling, <d-math>x_0</d-math> is unknown.
-    As section 2 explains, DDPM trains a network <d-math>\varepsilon_\theta(x_i, i)</d-math> to predict the noise <d-math>\varepsilon</d-math> in <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>.
+    DDPM trains a network <d-math>\varepsilon_\theta(x_i, i)</d-math> to predict the noise <d-math>\varepsilon</d-math> in <d-math>x_i = \sqrt{\bar{\alpha}_i}\, x_0 + \sqrt{1 - \bar{\alpha}_i}\, \varepsilon</d-math>, which section 2 shows is equivalent to predicting <d-math>x_0</d-math>.
     With the prediction <d-math>\hat{\varepsilon} = \varepsilon_\theta(x_i, i)</d-math>, the estimate of <d-math>x_0</d-math> is</p>
   <d-math block>\hat{x}_0 = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\, \hat{\varepsilon}}{\sqrt{\bar{\alpha}_i}}.</d-math>
   <p>Substituting <d-math>\hat{x}_0</d-math> for <d-math>x_0</d-math> in <d-math>\tilde{\mu}_i</d-math> gives the update of Algorithm 2 in <a class="cite" href="#ref-1">[1]</a>, with noise variance <d-math>\tilde{\beta}_i</d-math>.</p>
@@ -228,17 +230,17 @@
   <p>Like DDPM, we use <d-math>N = 1000</d-math> steps, evenly spaced in time at <d-math>t_i = i / N</d-math>.
     The network input <d-math>i</d-math> corresponds to the time <d-math>t_i</d-math>.
     The coefficients come from the Setup schedule, with <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
-    Fig. 5 compares the resulting noise variances <d-math>\beta_i = 1 - a_i</d-math> with the linear schedule of DDPM.</p>
+    Fig. 5 compares the resulting noise variances <d-math>\beta_i = 1 - a_i</d-math> with the linear schedule of DDPM.
+    Ours starts smaller and ends larger.</p>
   <figure class="l-body setup-fig">
     <div id="setup-fig5"></div>
     <figcaption>Fig. 5. Per-step noise variance <d-math>\beta_i</d-math> on this page (solid) and in DDPM (dashed).</figcaption>
   </figure>
-  <p>The demos start from <d-math>x_N</d-math> at <d-math>t = 1</d-math>.
-    Their slider labels this start by its time, so <d-math>x_1</d-math> there means the point at <d-math>t = 1</d-math>.
+  <p>In the demos the start <d-math>x_N</d-math> is labeled <d-math>x_1</d-math>, after its time <d-math>t = 1</d-math>.
     The last step goes from <d-math>t_1 = 0.001</d-math> to <d-math>t_0 = 0</d-math>.</p>
-  <p>Instead of a trained network, the noise prediction comes exactly from the Setup denoiser.</p>
+  <p>The noise prediction comes from the exact Setup denoiser, not a trained network.</p>
   <d-math block>\hat{\varepsilon}(x_i) = \mathbb{E}[\varepsilon \mid x_i] = \frac{x_i - \sqrt{\bar{\alpha}_i}\, \hat{x}_0(x_i, t_i)}{\sqrt{1 - \bar{\alpha}_i}}</d-math>
-  <p>The demo below runs this sampler four times from the same start, each with its own fresh noise.</p>
+  <p>The demo below runs this sampler four times from the same start, each with its own noise.</p>
   <figure class="l-body">
     <div id="demo1-plot"></div>
     <div class="slider-row">
@@ -267,15 +269,15 @@
     </div>
     <figcaption>
       <dl class="key">
-        <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time. The solid curve is the data at t = 0, and the dashed curve is the noise at t = 1.</dd>
+        <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time. The solid curve is the data at t = 0, and the dashed curve is p<sub>1</sub>, close to N(0, 1).</dd>
         <dt>Colored lines</dt><dd>Four sampling runs from the same start x<sub>1</sub>. Fresh noise is added at every step.</dd>
-        <dt>Controls</dt><dd>Set the start point with x<sub>1</sub> and the time with t. Play runs t from 1 to 0. New noise reruns the samplers. Drag to rotate the view.</dd>
+        <dt>Controls</dt><dd>Set the start point with x<sub>1</sub> and the time with t. Play runs t from 1 to 0. New noise reruns the four runs. Drag to rotate the view.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
           <li>The sampler is DDPM, as above, with 1000 steps uniform in <d-math>t</d-math>.</li>
-          <li>The 4 runs share <d-math>x_1</d-math> and differ only in the noise <d-math>z</d-math>.</li>
+          <li>The four runs share <d-math>x_1</d-math> and differ only in the noise <d-math>z</d-math>.</li>
         </ul>
       </div>
     </figcaption>
@@ -312,19 +314,19 @@
     <div id="demo2-pairs"></div>
     <figcaption>
       <dl class="key">
-        <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time. The solid curve is the data at t = 0, and the dashed curve is the noise at t = 1.</dd>
+        <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time. The solid curve is the data at t = 0, and the dashed curve is p<sub>1</sub>, close to N(0, 1).</dd>
         <dt>Colored lines</dt><dd>Four noising runs from the same data point x<sub>0</sub>. Fresh noise is added at every step.</dd>
-        <dt>Dark area</dt><dd>Where x<sub>t</sub> can land. It spans ±2σ<sub>t</sub> of N(α<sub>t</sub>x<sub>0</sub>, σ<sub>t</sub><sup>2</sup>).</dd>
-        <dt>Lower panel</dt><dd>400 training pairs (x<sub>t</sub>, x<sub>0</sub>) at the current t, each with its own fixed noise. The shade shows the mixture component. The colored dots are the four runs above.</dd>
+        <dt>Dark area</dt><dd>Where x<sub>t</sub> lands 95% of the time, α<sub>t</sub>x<sub>0</sub> ± 2σ<sub>t</sub>.</dd>
+        <dt>Lower panel</dt><dd>400 training pairs (x<sub>t</sub>, x<sub>0</sub>) at the current t, each with its own noise. The shade shows which mixture component each pair came from. The colored dots are the four runs above.</dd>
         <dt>Dark curve</dt><dd>E[x<sub>0</sub> | x<sub>t</sub>], the best a network trained with squared error can do.</dd>
-        <dt>Controls</dt><dd>Set the data point with x<sub>0</sub> and the time with t. Play runs t from 0 to 1. New noise reruns the noising. Drag to rotate the view.</dd>
+        <dt>Controls</dt><dd>Set the data point with x<sub>0</sub> and the time with t. Play runs t from 0 to 1. New noise redraws the noise. Drag to rotate the view.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>The forward process is <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, so <d-math>x_t</d-math> given <d-math>x_0</d-math> is <d-math>\mathcal{N}(\alpha_t x_0, \sigma_t^2)</d-math>. The dark area marks <d-math>\pm 2\sigma_t</d-math> around <d-math>\alpha_t x_0</d-math>.</li>
-          <li>The paths follow the forward chain from Setup, <d-math>x_i = \sqrt{a_i}\, x_{i-1} + \sqrt{1 - a_i}\, z</d-math>, on the 1000 steps of section 1.</li>
-          <li>Training is regression of <d-math>x_0</d-math> from the noisy <d-math>x_t</d-math>, over <d-math>x_0 \sim p_{\text{data}}</d-math>, <d-math>t</d-math>, and <d-math>\varepsilon</d-math>. Predicting <d-math>\varepsilon</d-math> instead is equivalent, via <d-math>\hat{x}_0 = (x_t - \sigma_t \hat{\varepsilon})/\alpha_t</d-math>. The minimizer of <d-math>\mathbb{E}\,\lVert \hat{x}_0(x_t, t) - x_0 \rVert^2</d-math> is the conditional mean <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>, the <d-math>\hat{x}_0</d-math> used in sections 1 and 3.</li>
+          <li>The forward process is <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>, so <d-math>x_t</d-math> given <d-math>x_0</d-math> is <d-math>\mathcal{N}(\alpha_t x_0, \sigma_t^2)</d-math>.</li>
+          <li>The paths follow the forward chain from Setup, <d-math>x_i = \sqrt{a_i}\, x_{i-1} + \sqrt{1 - a_i}\, \varepsilon_i</d-math>, on the 1000 steps of section 1.</li>
+          <li>Training regresses <d-math>x_0</d-math> on <d-math>x_t</d-math>, averaging over <d-math>x_0</d-math>, <d-math>t</d-math> and <d-math>\varepsilon</d-math>. Predicting <d-math>\varepsilon</d-math> instead is equivalent, via <d-math>\hat{x}_0 = (x_t - \sigma_t \hat{\varepsilon})/\alpha_t</d-math>. The minimizer of <d-math>\mathbb{E}\,\lvert \hat{x}_0(x_t, t) - x_0 \rvert^2</d-math> is the conditional mean <d-math>\mathbb{E}[x_0 \mid x_t]</d-math>, the <d-math>\hat{x}_0</d-math> used in sections 1 and 3.</li>
           <li>Training needs only one <d-math>x_t</d-math> per <d-math>(x_0, t)</d-math>, drawn straight from the dark area. The paths are only for illustration.</li>
         </ul>
       </div>
@@ -361,17 +363,16 @@
     <figcaption>
       <dl class="key">
         <dt>Line</dt><dd>One DDPM run from x<sub>1</sub>, as in section 1.</dd>
-        <dt>Curve at t = 0</dt><dd>The posterior p(x<sub>0</sub> | x<sub>t</sub>). It shows where the run's data point may be, given where the run is now.</dd>
-        <dt>Faded dot</dt><dd>The mean of that curve, the prediction x&#770;<sub>0</sub> = E[x<sub>0</sub> | x<sub>t</sub>]. It is the only thing the network learns. Early on it falls between the peaks. The dashed line joins the run to its prediction.</dd>
-        <dt>Controls</dt><dd>Set the start point with x<sub>1</sub> and the time with t. Play runs t from 1 to 0. New noise reruns the samplers. Drag to rotate the view.</dd>
+        <dt>Curve at t = 0</dt><dd>The posterior p(x<sub>0</sub> | x<sub>t</sub>). It shows where the run may end, given where it is now.</dd>
+        <dt>Faded dot</dt><dd>The mean of that curve, the prediction x&#770;<sub>0</sub> = E[x<sub>0</sub> | x<sub>t</sub>]. It is all the network outputs. Early on it falls between the peaks. The dashed line joins the run to its prediction.</dd>
+        <dt>Controls</dt><dd>Set the start point with x<sub>1</sub> and the time with t. Play runs t from 1 to 0. New noise reruns the four runs. Drag to rotate the view.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>The network from section 2 predicts the clean data <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math>. A noise prediction <d-math>\hat{\varepsilon}</d-math> is equivalent, as section 2 shows. A step needs nothing else.</li>
-          <li>Written with <d-math>\hat{x}_0</d-math> instead of <d-math>\hat{\varepsilon}</d-math>, the step of section 1 is <d-math>x_{i-1} = c_1 \hat{x}_0 + c_2 x_i + \sigma_i z</d-math>. For <d-math>t > 0.1</d-math>, <d-math>c_1 < 0.02</d-math> and <d-math>c_2 \approx 0.98</d-math> to 1, so each step moves only a few percent toward <d-math>\hat{x}_0</d-math>. The last steps pull harder, up to <d-math>c_1 \approx 0.5</d-math>.</li>
-          <li>Early on, <d-math>p(x_0 \mid x_t)</d-math> is spread over several modes and <d-math>\hat{x}_0</d-math>, its mean, can fall between them, where <d-math>p_{\text{data}}</d-math> is low. As <d-math>t \to 0</d-math> the posterior narrows to one mode and the prediction becomes sharp.</li>
-          <li>The posterior of the mixture has weights <d-math>r_k = P(k \mid x_t)</d-math>, means <d-math>\mu_k + \alpha_t \tau_k^2 (x_t - \alpha_t \mu_k)/v_k</d-math> and variances <d-math>\tau_k^2 \sigma_t^2 / v_k</d-math>, with <d-math>v_k = \alpha_t^2 \tau_k^2 + \sigma_t^2</d-math>. When it is too sharp to fit, the curve is scaled down.</li>
+          <li>The network from section 2 predicts the clean data <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_t]</d-math>. A noise prediction <d-math>\hat{\varepsilon}</d-math> is equivalent, as section 2 shows. Each step needs only this prediction.</li>
+          <li>Written with <d-math>\hat{x}_0</d-math> instead of <d-math>\hat{\varepsilon}</d-math>, the step of section 1 is <d-math>x_{i-1} = c_1 \hat{x}_0 + c_2 x_i + \sqrt{\tilde{\beta}_i}\, z</d-math>. For <d-math>t > 0.1</d-math>, <d-math>c_1 < 0.02</d-math> and <d-math>c_2 \approx 0.98</d-math> to 1, so each step moves only a few percent toward <d-math>\hat{x}_0</d-math>. The last steps pull harder, and the final step has <d-math>c_1 = 1</d-math>, so it lands exactly on <d-math>\hat{x}_0</d-math>.</li>
+          <li>The posterior of the mixture has weights <d-math>r_k = P(k \mid x_t)</d-math>, means <d-math>\mu_k + \alpha_t \tau_k^2 (x_t - \alpha_t \mu_k)/v_k</d-math> and variances <d-math>\tau_k^2 \sigma_t^2 / v_k</d-math>, with <d-math>v_k = \alpha_t^2 \tau_k^2 + \sigma_t^2</d-math>. The curve is scaled down when its peak would leave the plot.</li>
         </ul>
       </div>
     </figcaption>
@@ -602,16 +603,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=41" charset="utf-8"></script>
-<script src="js/solvers.js?v=41"></script>
-<script src="js/setup.js?v=41"></script>
-<script type="module" src="js/demo1.js?v=41"></script>
-<script type="module" src="js/demo2.js?v=41"></script>
-<script type="module" src="js/demo3.js?v=41"></script>
-<script type="module" src="js/demo4.js?v=41"></script>
-<script type="module" src="js/demo5.js?v=41"></script>
-<script src="js/demo6.js?v=41"></script>
-<script src="js/demo7.js?v=41"></script>
+<script src="js/core.js?v=42" charset="utf-8"></script>
+<script src="js/solvers.js?v=42"></script>
+<script src="js/setup.js?v=42"></script>
+<script type="module" src="js/demo1.js?v=42"></script>
+<script type="module" src="js/demo2.js?v=42"></script>
+<script type="module" src="js/demo3.js?v=42"></script>
+<script type="module" src="js/demo4.js?v=42"></script>
+<script type="module" src="js/demo5.js?v=42"></script>
+<script src="js/demo6.js?v=42"></script>
+<script src="js/demo7.js?v=42"></script>
 
 </body>
 </html>
