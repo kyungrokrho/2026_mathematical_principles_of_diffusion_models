@@ -1,8 +1,10 @@
 // setup.js: static figure for section 0. Left: target p_data and prior N(0,1).
-// Right: the schedule alpha_t, sigma_t. Plain SVG; needs core.js (globals).
+// Middle: the schedule alpha_t, sigma_t. Right: lambda_t = log(alpha_t / sigma_t) = (1/2) log SNR,
+// with the points of a 10-step grid uniform in lambda (logSnrGrid, used by sections 4-7).
+// Plain SVG; needs core.js (globals).
 (() => {
   const el = document.getElementById('setup-plot');
-  const H = 210, PH = 150, TOP = 20, GAP = 80;   // GAP: space between the panels
+  const H = 210, PH = 150, TOP = 20, GAP = 60;   // GAP: space between the panels
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.style.cssText = 'display: block; font: 12px sans-serif;';
@@ -36,7 +38,7 @@
 
   function draw() {
     const W = el.clientWidth;
-    PW = (W - 40 - GAP - 24) / 2;
+    PW = (W - 40 - 2 * GAP - 24) / 3;
     svg.setAttribute('width', W);
     svg.setAttribute('height', H);
     svg.replaceChildren();
@@ -47,16 +49,29 @@
     L.curve((x) => model.pdf(x, 0), xs, { stroke: '#3d4452', 'stroke-width': 2.5 });
     L.curve((x) => normPdf(x, 0, 1), xs, { stroke: '#8a929c', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
     add('text', { x: L.sx(2.45), y: L.sy(0.6), fill: '#3d4452' }, sub('p', 'data'));
-    // above the middle peak (0.5 at x = 0.3) and the N(0,1) top (0.4); the side gaps are too narrow
-    add('text', { x: L.sx(-0.3), y: L.sy(0.6), 'text-anchor': 'middle', fill: '#8a929c' }, 'N(0,1)');
+    // above the middle peak (0.5 at x = 0.3) and the N(0,1) top (0.4)
+    add('text', { x: L.sx(0.2), y: L.sy(0.7), 'text-anchor': 'middle', fill: '#8a929c' }, 'N(0,1)');
 
-    // Right: alpha_t (blue, the forward process) and sigma_t (dark), labeled at their right ends.
+    // Middle: alpha_t (blue, the forward process) and sigma_t (dark), labeled at their right ends.
     const ts = linspace(0, 1, 201);
     const R = panel(40 + PW + GAP, [0, 1], [0, 1], [0, 0.5, 1], [0, 1], 't');
     R.curve((t) => model.sch.alpha(t), ts, { stroke: '#2b6cb0' });
     R.curve((t) => model.sch.sigma(t), ts, { stroke: '#333' });
     add('text', { x: R.sx(1) + 6, y: R.sy(model.sch.alpha(1)) + 4, fill: '#2b6cb0' }, sub('α', 't'));
     add('text', { x: R.sx(1) + 6, y: R.sy(1) + 4, fill: '#333' }, sub('σ', 't'));
+
+    // Right: lambda_t, cut at T_MIN (lambda -> +inf at t = 0) and at alpha_1 = 0.08 (t = 1).
+    const lam = (t) => Math.log(model.sch.alpha(t) / model.sch.sigma(t));
+    const tl = linspace(T_MIN, 1, 400);
+    const Q = panel(40 + 2 * (PW + GAP), [0, 1], [-3, 6], [0, 0.5, 1], [-2, 0, 2, 4], 't');
+    add('line', { x1: Q.sx(0), y1: Q.sy(0), x2: Q.sx(1), y2: Q.sy(0), stroke: '#ddd', 'stroke-dasharray': '3 3' });
+    Q.curve(lam, tl, { stroke: '#333' });
+    // 10 steps, uniform in lambda: equal gaps on the vertical axis, crowded near t = 0 in t.
+    for (const t of logSnrGrid(10)) {
+      add('line', { x1: Q.sx(t), y1: Q.sy(-3), x2: Q.sx(t), y2: Q.sy(-3) - 6, stroke: '#333' });
+      add('circle', { cx: Q.sx(t), cy: Q.sy(lam(t)), r: 3, fill: '#fff', stroke: '#333', 'stroke-width': 1.5 });
+    }
+    add('text', { x: Q.sx(0.3), y: Q.sy(3), fill: '#333' }, sub('λ', 't'));
   }
 
   // Redraw only when the column width changes.
