@@ -138,8 +138,25 @@
     <figcaption>Fig. 2. The schedule: the signal scale <d-math>\alpha_t</d-math> (solid) falls from 1 to 0.08 as the noise scale <d-math>\sigma_t</d-math> (dashed) rises.</figcaption>
   </figure>
   <ul class="setup">
-    <li><b>Forward process</b>
+    <li><b>Forward process</b>: a Markov chain that adds a little Gaussian noise at each step <d-math>i = 1</d-math> to <d-math>N</d-math>, as in DDPM <a class="cite" href="#ref-1">[1]</a>
+      <d-math block>x_i = \sqrt{a_i}\; x_{i-1} + \sqrt{1 - a_i}\; \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}(0, 1)</d-math>
+      <ul>
+        <li><d-math>a_i = 1 - \beta_i</d-math>, with a small noise variance <d-math>\beta_i</d-math></li>
+        <li>Unroll: two independent Gaussian noises merge into one, with variance <d-math>a_i (1 - a_{i-1}) + (1 - a_i) = 1 - a_i a_{i-1}</d-math></li>
+      </ul>
+      <d-math block>x_i = \sqrt{a_i a_{i-1}}\; x_{i-2} + \sqrt{1 - a_i a_{i-1}}\; \bar{\varepsilon}</d-math>
+      <ul>
+        <li>Repeat down to <d-math>x_0</d-math>:</li>
+      </ul>
+      <d-math block>x_i = \sqrt{\bar{\alpha}_i}\; x_0 + \sqrt{1 - \bar{\alpha}_i}\; \varepsilon, \qquad \bar{\alpha}_i = \prod_{j=1}^{i} a_j</d-math>
+      <ul>
+        <li>In continuous time <d-math>t \in [0, 1]</d-math>, write <d-math>\alpha_t = \sqrt{\bar{\alpha}}</d-math> and <d-math>\sigma_t = \sqrt{1 - \bar{\alpha}}</d-math>:</li>
+      </ul>
       <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, 1), \qquad \alpha_t^2 + \sigma_t^2 = 1</d-math>
+      <ul>
+        <li>Conversely, any decreasing <d-math>\alpha_t</d-math> gives a valid chain: <d-math>a_i = \alpha_{t_i}^2 / \alpha_{t_{i-1}}^2 \in (0, 1)</d-math></li>
+        <li>This page uses the <d-math>\alpha_t</d-math> below</li>
+      </ul>
       <d-math block>\alpha_t = \frac{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{t\, u_{\max} + s}{1 + s}\right)}{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{s}{1 + s}\right)}</d-math>
       <ul>
         <li>Cosine schedule <a class="cite" href="#ref-6">[6]</a>, truncated
@@ -561,16 +578,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=26" charset="utf-8"></script>
-<script src="js/solvers.js?v=26"></script>
-<script src="js/setup.js?v=26"></script>
-<script type="module" src="js/demo1.js?v=26"></script>
-<script type="module" src="js/demo2.js?v=26"></script>
-<script type="module" src="js/demo3.js?v=26"></script>
-<script type="module" src="js/demo4.js?v=26"></script>
-<script type="module" src="js/demo5.js?v=26"></script>
-<script src="js/demo6.js?v=26"></script>
-<script src="js/demo7.js?v=26"></script>
+<script src="js/core.js?v=27" charset="utf-8"></script>
+<script src="js/solvers.js?v=27"></script>
+<script src="js/setup.js?v=27"></script>
+<script type="module" src="js/demo1.js?v=27"></script>
+<script type="module" src="js/demo2.js?v=27"></script>
+<script type="module" src="js/demo3.js?v=27"></script>
+<script type="module" src="js/demo4.js?v=27"></script>
+<script type="module" src="js/demo5.js?v=27"></script>
+<script src="js/demo6.js?v=27"></script>
+<script src="js/demo7.js?v=27"></script>
 
 </body>
 </html>
