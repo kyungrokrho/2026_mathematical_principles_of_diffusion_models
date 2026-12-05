@@ -6,14 +6,14 @@
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
-  const MAXW = 400, H = 206, PH = 150, TOP = 34, LEFT = 44, RIGHT = 30;
+  const H = 256, PH = 200, TOP = 34, LEFT = 44, RIGHT = 30;   // full column width
   const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="9">${b}</tspan>`;
 
   // One plot in container `id`: data ranges [x0, x1] x [y0, y1]; draw(p) adds the content.
   function plot(id, [x0, x1], [y0, y1], xticks, yticks, xlabel, ylabel, draw) {
     const el = document.getElementById(id);
     const svg = document.createElementNS(NS, 'svg');
-    svg.style.cssText = 'display: block; font: 12px sans-serif;';
+    svg.style.cssText = 'display: block; margin: 0 auto; font: 12px sans-serif;';
     el.appendChild(svg);
     const add = (tag, attrs, text) => {
       const e = document.createElementNS(NS, tag);
@@ -23,7 +23,7 @@
       return e;
     };
     function render() {
-      const W = Math.min(el.clientWidth, MAXW), PW = W - LEFT - RIGHT;
+      const W = el.clientWidth, PW = W - LEFT - RIGHT;
       svg.setAttribute('width', W);
       svg.setAttribute('height', H);
       svg.replaceChildren();

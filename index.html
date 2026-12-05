@@ -48,16 +48,15 @@
   figcaption .details li { margin-bottom: 2px; }
   figcaption .details d-math[block] { margin: 4px 0; overflow-x: auto; }
   /* Setup: display equations and a small parameter table. */
-  ul.setup > li { margin-bottom: 14px; }
-  ul.setup d-math[block] { margin: 6px 0; overflow-x: auto; }
-  ul.setup ul { margin-top: 4px; }
-  ul.setup li.cont { list-style: none; }
-  ul.setup + figure.setup-fig, figure.setup-fig { margin: 8px 0 18px; }
-  figure.setup-fig figcaption { margin-top: 2px; }
+  /* Setup: centered display equations, figures and table. */
+  d-article > d-math[block] { display: flex; justify-content: safe center; margin: 10px 0; overflow-x: auto; }
+  figure.setup-fig { margin: 14px 0 20px; }
+  figure.setup-fig figcaption { margin-top: 4px; text-align: center; }
+  p.gap { margin-top: 2em; }
   a.cite { text-decoration: none; border-bottom: none; color: #555; }
   ol.refs li { margin-bottom: 6px; font-size: 15px; }
   ul.toc-tail { list-style: none; padding-left: 0; }
-  table.params { border-collapse: collapse; margin: 6px 0; font-size: 15px; }
+  table.params { border-collapse: collapse; margin: 8px auto 16px; font-size: 15px; }
   table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
   table.params th { font-weight: normal; border-bottom: 1px solid #999; }
 </style>
@@ -118,93 +117,67 @@
   </ul>
 
   <h2 id="setup">0. Setup</h2>
+
+  <h3>Target</h3>
+  <p>The data is a mixture of three Gaussians in one dimension.</p>
   <figure class="l-body setup-fig">
     <div id="setup-fig1"></div>
     <figcaption>Fig. 1. The target <d-math>p_{\text{data}}</d-math> (solid) and the prior <d-math>\mathcal{N}(0, 1)</d-math> (dashed).</figcaption>
   </figure>
-  <ul class="setup">
-    <li><b>Target</b>
-      <d-math block>p_{\text{data}}(x) = \sum_{k=1}^{3} w_k\, \mathcal{N}\!\left(x;\, \mu_k,\, \tau_k^2\right)</d-math>
-      <table class="params">
-        <tr><th>k</th><th><d-math>w_k</d-math></th><th><d-math>\mu_k</d-math></th><th><d-math>\tau_k</d-math></th></tr>
-        <tr><td>1</td><td>0.6</td><td>−1.8</td><td>0.35</td></tr>
-        <tr><td>2</td><td>0.25</td><td>0.3</td><td>0.2</td></tr>
-        <tr><td>3</td><td>0.15</td><td>2.2</td><td>0.1</td></tr>
-      </table>
-    </li>
-  </ul>
+  <d-math block>p_{\text{data}}(x) = \sum_{k=1}^{3} w_k\, \mathcal{N}\!\left(x;\, \mu_k,\, \tau_k^2\right)</d-math>
+  <table class="params">
+    <tr><th>k</th><th><d-math>w_k</d-math></th><th><d-math>\mu_k</d-math></th><th><d-math>\tau_k</d-math></th></tr>
+    <tr><td>1</td><td>0.6</td><td>−1.8</td><td>0.35</td></tr>
+    <tr><td>2</td><td>0.25</td><td>0.3</td><td>0.2</td></tr>
+    <tr><td>3</td><td>0.15</td><td>2.2</td><td>0.1</td></tr>
+  </table>
+
+  <h3>Forward process</h3>
+  <p>As in DDPM <a class="cite" href="#ref-1">[1]</a>, a Markov chain adds a little Gaussian noise at each step <d-math>i = 1</d-math> to <d-math>N</d-math>:</p>
+  <d-math block>x_i = \sqrt{a_i}\; x_{i-1} + \sqrt{1 - a_i}\; \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}(0, 1)</d-math>
+  <p>where <d-math>a_i = 1 - \beta_i</d-math> and <d-math>\beta_i</d-math> is a small noise variance.
+    Two independent Gaussian noises merge into one, with variance <d-math>a_i (1 - a_{i-1}) + (1 - a_i) = 1 - a_i a_{i-1}</d-math>, so</p>
+  <d-math block>x_i = \sqrt{a_i a_{i-1}}\; x_{i-2} + \sqrt{1 - a_i a_{i-1}}\; \bar{\varepsilon}.</d-math>
+  <p>Repeating down to <d-math>x_0</d-math> gives</p>
+  <d-math block>x_i = \sqrt{\bar{\alpha}_i}\; x_0 + \sqrt{1 - \bar{\alpha}_i}\; \varepsilon, \qquad \bar{\alpha}_i = \prod_{j=1}^{i} a_j.</d-math>
+  <p>In continuous time <d-math>t \in [0, 1]</d-math>, with <d-math>\alpha_t = \sqrt{\bar{\alpha}}</d-math> and <d-math>\sigma_t = \sqrt{1 - \bar{\alpha}}</d-math>,</p>
+  <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, 1), \qquad \alpha_t^2 + \sigma_t^2 = 1.</d-math>
+  <p>Conversely, any decreasing <d-math>\alpha_t</d-math> gives a valid chain, with <d-math>a_i = \alpha_{t_i}^2 / \alpha_{t_{i-1}}^2 \in (0, 1)</d-math>.</p>
+
+  <p class="gap">This page uses the cosine schedule <a class="cite" href="#ref-6">[6]</a>, truncated:</p>
+  <d-math block>\alpha_t = \frac{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{t\, u_{\max} + s}{1 + s}\right)}{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{s}{1 + s}\right)}</d-math>
+  <p>Here <d-math>s = 0.008</d-math> keeps <d-math>\alpha_t</d-math> from falling too fast near <d-math>t = 0</d-math>,
+    and <d-math>u_{\max} \approx 0.95</d-math> gives <d-math>\alpha_1 = 0.08</d-math>, close to Stable Diffusion <a class="cite" href="#ref-7">[7]</a>.</p>
   <figure class="l-body setup-fig">
     <div id="setup-fig2"></div>
-    <figcaption>Fig. 2. The schedule: the signal scale <d-math>\alpha_t</d-math> (solid) falls from 1 to 0.08 as the noise scale <d-math>\sigma_t</d-math> (dashed) rises.</figcaption>
+    <figcaption>Fig. 2. The signal scale <d-math>\alpha_t</d-math> (solid) falls from 1 to 0.08 as the noise scale <d-math>\sigma_t</d-math> (dashed) rises.</figcaption>
   </figure>
-  <ul class="setup">
-    <li><b>Forward process</b>: a Markov chain that adds a little Gaussian noise at each step <d-math>i = 1</d-math> to <d-math>N</d-math>, as in DDPM <a class="cite" href="#ref-1">[1]</a>
-      <d-math block>x_i = \sqrt{a_i}\; x_{i-1} + \sqrt{1 - a_i}\; \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}(0, 1)</d-math>
-      <ul>
-        <li><d-math>a_i = 1 - \beta_i</d-math>, with a small noise variance <d-math>\beta_i</d-math></li>
-        <li>Unroll: two independent Gaussian noises merge into one, with variance <d-math>a_i (1 - a_{i-1}) + (1 - a_i) = 1 - a_i a_{i-1}</d-math></li>
-      </ul>
-      <d-math block>x_i = \sqrt{a_i a_{i-1}}\; x_{i-2} + \sqrt{1 - a_i a_{i-1}}\; \bar{\varepsilon}</d-math>
-      <ul>
-        <li>Repeat down to <d-math>x_0</d-math>:</li>
-      </ul>
-      <d-math block>x_i = \sqrt{\bar{\alpha}_i}\; x_0 + \sqrt{1 - \bar{\alpha}_i}\; \varepsilon, \qquad \bar{\alpha}_i = \prod_{j=1}^{i} a_j</d-math>
-      <ul>
-        <li>In continuous time <d-math>t \in [0, 1]</d-math>, write <d-math>\alpha_t = \sqrt{\bar{\alpha}}</d-math> and <d-math>\sigma_t = \sqrt{1 - \bar{\alpha}}</d-math>:</li>
-      </ul>
-      <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, 1), \qquad \alpha_t^2 + \sigma_t^2 = 1</d-math>
-      <ul>
-        <li>Conversely, any decreasing <d-math>\alpha_t</d-math> gives a valid chain: <d-math>a_i = \alpha_{t_i}^2 / \alpha_{t_{i-1}}^2 \in (0, 1)</d-math></li>
-        <li>This page uses the <d-math>\alpha_t</d-math> below</li>
-      </ul>
-      <d-math block>\alpha_t = \frac{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{t\, u_{\max} + s}{1 + s}\right)}{\cos\!\left(\dfrac{\pi}{2} \cdot \dfrac{s}{1 + s}\right)}</d-math>
-      <ul>
-        <li>Cosine schedule <a class="cite" href="#ref-6">[6]</a>, truncated
-          <ul>
-            <li><d-math>s = 0.008</d-math>: keeps <d-math>\alpha_t</d-math> from falling too fast near <d-math>t = 0</d-math></li>
-            <li><d-math>u_{\max} \approx 0.95</d-math>: gives <d-math>\alpha_1 = 0.08</d-math>, close to Stable Diffusion <a class="cite" href="#ref-7">[7]</a></li>
-          </ul>
-        </li>
-      </ul>
-    </li>
-  </ul>
+
+  <h3>Log-SNR</h3>
+  <p>The signal-to-noise ratio of <d-math>x_t</d-math> is <d-math>\mathrm{SNR}_t = \alpha_t^2 / \sigma_t^2</d-math>.
+    Its log is the natural time variable of the samplers in sections 4&ndash;7:</p>
+  <d-math block>\lambda_t = \log \frac{\alpha_t}{\sigma_t} = \frac{1}{2} \log \mathrm{SNR}_t.</d-math>
+  <p>With <d-math>\alpha_1 = 0</d-math>, <d-math>\lambda_t</d-math> would reach <d-math>-\infty</d-math> at <d-math>t = 1</d-math>.
+    Truncated, it stays finite: <d-math>\lambda_1 \approx -2.5</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="setup-fig3"></div>
-    <figcaption>Fig. 3. The log-SNR <d-math>\lambda_t = \log(\alpha_t / \sigma_t)</d-math>; dots mark 10 steps uniform in <d-math>\lambda</d-math>.</figcaption>
+    <figcaption>Fig. 3. The log-SNR <d-math>\lambda_t</d-math>; dots mark 10 steps uniform in <d-math>\lambda</d-math>.</figcaption>
   </figure>
-  <ul class="setup">
-    <li class="cont">
-      <ul>
-        <li>With <d-math>\alpha_1 = 0</d-math>, the log-SNR would reach <d-math>-\infty</d-math> at <d-math>t = 1</d-math>
-          <ul>
-            <li><d-math>\lambda_t = \log(\alpha_t / \sigma_t) = \tfrac{1}{2} \log \mathrm{SNR}_t</d-math>, with <d-math>\mathrm{SNR}_t = \alpha_t^2 / \sigma_t^2</d-math></li>
-          </ul>
-        </li>
-        <li>Truncated, it stays finite
-          <ul>
-            <li><d-math>\lambda_1 \approx -2.5</d-math> (Fig. 3)</li>
-          </ul>
-        </li>
-      </ul>
-    </li>
-    <li><b>Marginals</b>
-      <d-math block>p_t(x) = \sum_{k=1}^{3} w_k\, \mathcal{N}\!\left(x;\; \alpha_t \mu_k,\; \alpha_t^2 \tau_k^2 + \sigma_t^2\right)</d-math>
-      <ul>
-        <li>At <d-math>t = 1</d-math>: <d-math>p_1 \approx \mathcal{N}(-0.05,\, 1.00^2)</d-math>, close to but not exactly <d-math>\mathcal{N}(0, 1)</d-math>.</li>
-        <li>The samplers start from the exact <d-math>p_1</d-math>, so the start adds no error.</li>
-      </ul>
-    </li>
-    <li><b>Denoiser</b>: everything below is computed analytically, with no trained network.
-      <d-math block>\hat{x}_0(x_t, t) = \mathbb{E}[x_0 \mid x_t] = \sum_{k=1}^{3} r_k(x_t)\, m_k(x_t)</d-math>
-      <d-math block>r_k(x_t) = \frac{w_k\, \mathcal{N}\!\left(x_t;\; \alpha_t \mu_k,\; \alpha_t^2 \tau_k^2 + \sigma_t^2\right)}{\displaystyle\sum_{j=1}^{3} w_j\, \mathcal{N}\!\left(x_t;\; \alpha_t \mu_j,\; \alpha_t^2 \tau_j^2 + \sigma_t^2\right)}</d-math>
-      <d-math block>m_k(x_t) = \mu_k + \frac{\alpha_t \tau_k^2}{\alpha_t^2 \tau_k^2 + \sigma_t^2}\, \big(x_t - \alpha_t \mu_k\big)</d-math>
-      <ul>
-        <li><d-math>r_k(x_t)</d-math>: the probability that <d-math>x_t</d-math> came from component <d-math>k</d-math>.</li>
-        <li><d-math>m_k(x_t)</d-math>: the mean of <d-math>x_0</d-math> given <d-math>x_t</d-math> and component <d-math>k</d-math>.</li>
-        <li>This closed form replaces the trained network, so every error on the page comes from the sampler.</li>
-      </ul>
-    </li>
-  </ul>
+
+  <h3>Marginals</h3>
+  <p>Each component stays Gaussian under the forward process, so</p>
+  <d-math block>p_t(x) = \sum_{k=1}^{3} w_k\, \mathcal{N}\!\left(x;\; \alpha_t \mu_k,\; \alpha_t^2 \tau_k^2 + \sigma_t^2\right).</d-math>
+  <p>At <d-math>t = 1</d-math>, <d-math>p_1 \approx \mathcal{N}(-0.05,\, 1.00^2)</d-math>: close to, but not exactly, <d-math>\mathcal{N}(0, 1)</d-math>.
+    The samplers start from the exact <d-math>p_1</d-math>, so the start adds no error.</p>
+
+  <h3>Denoiser</h3>
+  <p>Everything below is computed analytically, with no trained network:</p>
+  <d-math block>\hat{x}_0(x_t, t) = \mathbb{E}[x_0 \mid x_t] = \sum_{k=1}^{3} r_k(x_t)\, m_k(x_t)</d-math>
+  <d-math block>r_k(x_t) = \frac{w_k\, \mathcal{N}\!\left(x_t;\; \alpha_t \mu_k,\; \alpha_t^2 \tau_k^2 + \sigma_t^2\right)}{\displaystyle\sum_{j=1}^{3} w_j\, \mathcal{N}\!\left(x_t;\; \alpha_t \mu_j,\; \alpha_t^2 \tau_j^2 + \sigma_t^2\right)}</d-math>
+  <d-math block>m_k(x_t) = \mu_k + \frac{\alpha_t \tau_k^2}{\alpha_t^2 \tau_k^2 + \sigma_t^2}\, \big(x_t - \alpha_t \mu_k\big)</d-math>
+  <p><d-math>r_k(x_t)</d-math> is the probability that <d-math>x_t</d-math> came from component <d-math>k</d-math>,
+    and <d-math>m_k(x_t)</d-math> is the mean of <d-math>x_0</d-math> given <d-math>x_t</d-math> and component <d-math>k</d-math>.
+    This closed form replaces the trained network, so every error on the page comes from the sampler.</p>
 
   <h2 id="what-is-diffusion">1. What is a diffusion model?</h2>
   <p>A diffusion model generates data by removing noise step by step, starting from pure noise.</p>
@@ -577,16 +550,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=28" charset="utf-8"></script>
-<script src="js/solvers.js?v=28"></script>
-<script src="js/setup.js?v=28"></script>
-<script type="module" src="js/demo1.js?v=28"></script>
-<script type="module" src="js/demo2.js?v=28"></script>
-<script type="module" src="js/demo3.js?v=28"></script>
-<script type="module" src="js/demo4.js?v=28"></script>
-<script type="module" src="js/demo5.js?v=28"></script>
-<script src="js/demo6.js?v=28"></script>
-<script src="js/demo7.js?v=28"></script>
+<script src="js/core.js?v=29" charset="utf-8"></script>
+<script src="js/solvers.js?v=29"></script>
+<script src="js/setup.js?v=29"></script>
+<script type="module" src="js/demo1.js?v=29"></script>
+<script type="module" src="js/demo2.js?v=29"></script>
+<script type="module" src="js/demo3.js?v=29"></script>
+<script type="module" src="js/demo4.js?v=29"></script>
+<script type="module" src="js/demo5.js?v=29"></script>
+<script src="js/demo6.js?v=29"></script>
+<script src="js/demo7.js?v=29"></script>
 
 </body>
 </html>
