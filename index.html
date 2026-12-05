@@ -82,6 +82,11 @@
   table.params { border-collapse: collapse; margin: 8px auto 16px; font-size: 15px; }
   table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
   table.params th { font-weight: normal; border-bottom: 1px solid #999; }
+  /* Section 4: DDPM vs ODE comparison, left-aligned text cells. */
+  table.compare { border-collapse: collapse; margin: 10px auto 16px; font-size: 15px; line-height: 1.4; }
+  table.compare th, table.compare td { padding: 4px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid #ddd; }
+  table.compare th { font-weight: normal; border-bottom: 1px solid #999; }
+  table.compare td:first-child { color: #555; }
   d-article > d-math.fit { font-size: 0.88em; }
   /* Collapsible proof: small grey summary with a disclosure triangle, slight indent, no borders. */
   details.proof { margin: 6px 0 14px; }
@@ -531,79 +536,49 @@
     By 20 steps the histogram is close to <d-math>p_{\text{data}}</d-math>.</p>
 
   <h2 id="sampling-ode">4. Sampling is solving an ODE</h2>
-  <p>Section 3 showed that DDPM needs many steps.
-    The deeper reason is that DDPM tries to copy every path of the forward chain, run backward.
-    Section 2 trains each model step to match the true reverse step <d-math>p(x_{i-1} \mid x_i)</d-math>.
-    If every step matched, the reverse chain would have the same paths as the forward chain, read backward.
-    These paths are jagged, and fresh noise enters at every step.
-    A Gaussian step can only copy a short piece of such a path, so DDPM needs many steps.</p>
-  <p>But to make samples we do not need the paths.
-    We only need <d-math>x_0</d-math> to follow <d-math>p_{\text{data}}</d-math> at the end.
-    It is enough to get each marginal <d-math>p_t</d-math> right along the way.
-    Many processes share these marginals.
-    We look for one with no randomness.
-    With no noise and a smooth velocity, a path is smooth, so a solver can follow it with large steps.</p>
 
-  <h3>A smooth process with the same marginals</h3>
-  <p>Recall the forward formula of section 0.</p>
-  <d-math block>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math>
-  <p>Draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and then let <d-math>t</d-math> run from 0 to 1.
-    Each sample moves along a smooth curve.
-    At every <d-math>t</d-math> the samples have the distribution <d-math>p_t</d-math> of section 0, and no new noise enters along the way.
-    The forward chain of section 0 has the same marginals but different paths, because it adds fresh noise at every step.</p>
-  <p>With a prime for the derivative in <d-math>t</d-math>, the velocity of one curve is</p>
-  <d-math block>\dot{x}_t = \alpha_t' x_0 + \sigma_t' \varepsilon.</d-math>
-  <p>We cannot run these curves backward to sample, because each needs its own <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>.
-    At a point <d-math>x</d-math> the sampler does not know which curve it is on, since many curves pass through it.</p>
+  <h3>Why fewer DDPM steps fail</h3>
+  <p>One DDPM step approximates the true reverse step <d-math>p(x_{i-1} \mid x_i)</d-math> by one Gaussian.
+    With a tiny step, <d-math>x_{i-1}</d-math> stays close to <d-math>x_i</d-math>.
+    Then the true reverse step is close to a Gaussian, and the approximation holds.
+    With a large step, the true reverse step spreads over several modes.
+    One Gaussian cannot follow it, so the step jumps toward the average <d-math>\hat{x}_0</d-math>, as Fig. 6 and Fig. 7 of section 3 showed.</p>
+  <p>So skipping steps, as the respacing of Improved DDPM <a class="cite" href="#ref-6">[6]</a> does, breaks the model's own assumption once the steps get large.
+    <b>In DDPM the number of steps and the validity of the model are tied together.</b></p>
 
-  <h3>Average the velocities</h3>
-  <p>So we average their velocities, weighting each curve by how likely it is given <d-math>x_t = x</d-math>.</p>
-  <d-math block>v(x, t) = \mathbb{E}\big[\alpha_t' x_0 + \sigma_t' \varepsilon \mid x_t = x\big]</d-math>
-  <d-math block>= \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t)</d-math>
-  <p>Here <d-math>\hat{x}_0(x, t) = \mathbb{E}[x_0 \mid x_t = x]</d-math> and <d-math>\hat{\varepsilon}(x, t) = \mathbb{E}[\varepsilon \mid x_t = x]</d-math>.
-    This is the trick of section 2.
-    We condition on what we do not know, <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>, and then average.
-    So <d-math>v</d-math> is a velocity field.
-    It depends only on where we are and when.
-    The network gives <d-math>\hat{\varepsilon}</d-math>, and <d-math>\hat{x}_0</d-math> follows from it, so <d-math>v</d-math> is computable.
-    Fig. 8 shows the curves through one point and their average direction.</p>
-  <figure class="l-body setup-fig">
-    <div id="demo5-avg"></div>
-    <figcaption>Fig. 8. Forward curves through the point <d-math>(t, x) = (0.7, 0.5)</d-math> (gray, darker when more likely) and the exact ODE path through it (black).
-      The orange segment has slope <d-math>v(x, t)</d-math>, the weighted average of the slopes of the curves there.
-      The black path is tangent to it.
-      <details class="details">
-        <summary class="details-head">Details</summary>
-        <ul>
-          <li>Given <d-math>x_t = x</d-math>, the posterior <d-math>p(x_0 \mid x_t = x)</d-math> is a mixture of three Gaussians, one per mode. Their weights are the <d-math>r_k(x)</d-math> of section 0, here 0.326, 0.445 and 0.229. Each bundle is labeled at <d-math>t = 0</d-math> with its mode and weight.</li>
-          <li>For each mode we draw three curves. Their <d-math>x_0</d-math> is the mean of that Gaussian and one standard deviation to either side.</li>
-          <li>Each curve has weight <d-math>r_k(x)</d-math> times 1 for the middle curve and <d-math>e^{-1/2}</d-math> for the outer two, normalized to sum to 1. Its opacity is proportional to its weight.</li>
-          <li>Each curve uses the noise <d-math>\varepsilon = (x - \alpha_t x_0) / \sigma_t</d-math>, so it passes through the point.</li>
-          <li>With these weights the mean of <d-math>x_0</d-math> is exactly <d-math>\hat{x}_0(x, t)</d-math>. So the weighted mean slope is exactly <d-math>v(x, t) \approx 0.273</d-math>, the slope of the black path.</li>
-        </ul>
-      </details>
-    </figcaption>
-  </figure>
-  <p>Now let every sample move with <d-math>v</d-math> instead of with its own curve's velocity.
-    At each point the samples still cross with the same mean velocity.
-    So probability flows through each point at the same rate, and the density changes in time exactly as before.
-    Starting from <d-math>p_1</d-math>, it stays <d-math>p_t</d-math> at every <d-math>t</d-math>.</p>
-
-  <h3>The probability-flow ODE</h3>
-  <p>Start from <d-math>x_1 \sim p_1</d-math> and solve the ODE below backward from <d-math>t = 1</d-math> to <d-math>t = 0</d-math>.</p>
+  <h3>A new view</h3>
+  <p>We separate what we need from how DDPM gets it.
+    Picture the samples as a crowd.
+    At each time <d-math>t</d-math> the crowd has density <d-math>p_t</d-math>.
+    It is spread out at <d-math>t = 1</d-math> and gathered into the modes at <d-math>t = 0</d-math>.
+    We only need the final density, not who walked where.</p>
+  <p>DDPM makes each person stagger randomly, and copying the staggering forces small steps.
+    But the density changes only through the net flow of people through each point.
+    Suppose everyone instead walks smoothly with the mean velocity <d-math>v(x, t)</d-math> of the crowd at that point.
+    Then the net flow is the same, so the density changes the same way.</p>
+  <p>The mean velocity comes from the network we already trained.
+    With a prime for the derivative in <d-math>t</d-math>, it is</p>
+  <d-math block>v(x, t) = \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t).</d-math>
+  <p>Here <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> are the predictions of section 2 at <d-math>(x, t)</d-math>.
+    The network gives <d-math>\hat{\varepsilon}</d-math>, and <d-math>\hat{x}_0</d-math> follows from it.
+    So nothing is retrained, and only the sampler changes.</p>
+  <p>Sampling becomes simple.
+    Draw <d-math>x_1 \sim p_1</d-math>, and solve the ODE below from <d-math>t = 1</d-math> to <d-math>t = 0</d-math>.</p>
   <d-math block>\frac{dx}{dt} = v(x, t)</d-math>
-  <p><b>Then at <d-math>t = 0</d-math> the samples follow <d-math>p_{\text{data}}</d-math>.</b>
+  <p><b>Then <d-math>x_0</d-math> follows <d-math>p_{\text{data}}</d-math>.</b>
     This is the probability-flow ODE <a class="cite" href="#ref-2">[2]</a>.
-    There is no noise in it, so the same <d-math>x_1</d-math> always gives the same <d-math>x_0</d-math>.</p>
+    It has no noise, so the same <d-math>x_1</d-math> always gives the same <d-math>x_0</d-math>.
+    The proof shows that this <d-math>v</d-math> is the mean velocity of the crowd and that walking with it keeps every <d-math>p_t</d-math>.</p>
 
   <h3>Proof</h3>
   <details class="proof">
     <summary>Show proof</summary>
-    <p>We make the net-flow argument exact.
-      Let <d-math>\varphi</d-math> be any smooth test function with compact support.
+    <p>Draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and let <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> for every <d-math>t</d-math>.
+      Then <d-math>x_t</d-math> has density <d-math>p_t</d-math> at every <d-math>t</d-math>, and it moves with velocity <d-math>\dot{x}_t = \alpha_t' x_0 + \sigma_t' \varepsilon</d-math>.
+      Its mean given <d-math>x_t = x</d-math> is the mean velocity of the crowd at <d-math>x</d-math>.</p>
+    <d-math block>\mathbb{E}[\dot{x}_t \mid x_t = x] = \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t) = v(x, t)</d-math>
+    <p>Let <d-math>\varphi</d-math> be any smooth test function with compact support.
       Here <d-math>\varphi'</d-math> is the derivative in <d-math>x</d-math>.
-      Take the mean over <d-math>x_0</d-math> and <d-math>\varepsilon</d-math> for the curves above.
-      Recall that <d-math>p_t</d-math> is the density of <d-math>x_t</d-math>.
       Given <d-math>x_t</d-math>, the factor <d-math>\varphi'(x_t)</d-math> is a constant.
       So we may replace <d-math>\dot{x}_t</d-math> by its mean given <d-math>x_t</d-math>.</p>
     <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(x_t)] = \mathbb{E}\big[\varphi'(x_t)\, \dot{x}_t\big] = \mathbb{E}\big[\varphi'(x_t)\, \mathbb{E}[\dot{x}_t \mid x_t]\big]</d-math>
@@ -616,30 +591,29 @@
       The last step integrates by parts.</p>
     <d-math block>\int \varphi\, \partial_t p_t\, dx = \int \varphi'\, v\, p_t\, dx = -\int \varphi\, \partial_x (p_t\, v)\, dx</d-math>
     <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>\rho_t</d-math>.
-      So <d-math>p_t</d-math> and <d-math>\rho_t</d-math> both solve the continuity equation</p>
-    <d-math block>\partial_t p + \partial_x (p\, v) = 0.</d-math>
+      So <d-math>p_t</d-math> and <d-math>\rho_t</d-math> both solve the continuity equation below.
+      It says that the density changes only through the net flow <d-math>p\, v</d-math>.</p>
+    <d-math block>\partial_t p + \partial_x (p\, v) = 0</d-math>
     <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
       For <d-math>v</d-math> smooth and Lipschitz in <d-math>x</d-math> this equation has only one solution from a given <d-math>p_1</d-math>, so <d-math>\rho_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
   </details>
 
-  <h3>Exact paths in 1D</h3>
-  <p>Two paths that meet at the same <d-math>x</d-math> and <d-math>t</d-math> follow the same ODE from there, so they are the same path.
-    In 1D, paths that never meet cannot change order.
-    So each sample keeps its quantile.
+  <h3>Staggering and walking</h3>
+  <p>In 1D two ODE paths cannot cross, so each sample keeps its quantile.
     With <d-math>F_t</d-math> the cdf of <d-math>p_t</d-math>, the exact path from <d-math>x_1</d-math> is</p>
   <d-math block>x_t = F_t^{-1}\big(F_1(x_1)\big).</d-math>
-  <p>Fig. 9 draws these exact paths with three DDPM runs from one start.
-    Both processes have the same marginals <d-math>p_t</d-math>.
-    The ODE path is smooth and fixed by its start.
-    Each DDPM run wanders like a forward path and can end in a different mode.</p>
+  <p>Fig. 8 reaches the same densities in two ways.
+    Each DDPM run staggers and can end in a different mode.
+    The ODE path walks smoothly and is fixed by its start.</p>
   <figure class="l-body setup-fig">
     <div id="demo5-paths"></div>
-    <figcaption>Fig. 9. Exact ODE paths from every 10% quantile of <d-math>p_1</d-math> (gray), with the path from the median in black.
+    <figcaption>Fig. 8. Exact ODE paths from every 10% quantile of <d-math>p_1</d-math> (gray), with the path from the median in black.
       Three DDPM runs start from the same median (colored).
       Sampling runs from right to left.
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
+          <li>Two ODE paths that meet at the same <d-math>x</d-math> and <d-math>t</d-math> follow the same ODE from there, so they are the same path. In 1D, paths that never meet cannot change order.</li>
           <li>The DDPM runs use the sampler of section 1, with 1000 steps at <d-math>t_i = i/1000</d-math>. They differ only in the noise <d-math>z</d-math>.</li>
           <li>The ODE path from the median ends at <d-math>x_0 \approx -1.46</d-math>, the median of <d-math>p_{\text{data}}</d-math>. The three DDPM runs end in three different modes.</li>
         </ul>
@@ -647,7 +621,24 @@
     </figcaption>
   </figure>
 
-  <h3>Solving the ODE</h3>
+  <h3>What changes</h3>
+  <p>In DDPM a large step breaks the model's assumption.
+    On the ODE, a large step only leaves a numerical integration error, because the path is smooth and fixed by its start.
+    For a solver of order <d-math>k</d-math> and step size <d-math>h</d-math>, this error shrinks like <d-math>h^k</d-math>.
+    So there are two ways to cut it.
+    We can take more steps, or use a smarter solver with the same steps.
+    Decades of work on ODE solvers become available.</p>
+  <table class="compare">
+    <tr><th></th><th>DDPM</th><th>ODE</th></tr>
+    <tr><td>What one step does</td><td>Draws from one Gaussian in place of the true reverse step</td><td>Moves a short way along one smooth path</td></tr>
+    <tr><td>What a large step does</td><td>Breaks the Gaussian assumption</td><td>Leaves an integration error</td></tr>
+    <tr><td>How to reduce the error</td><td>Take many small steps</td><td>Take more steps or use a higher-order solver</td></tr>
+  </table>
+  <p><b>Few steps no longer break the model. They only leave an integration error, and better solvers reduce it.</b>
+    Section 5 builds solvers for this ODE.</p>
+
+  <h2 id="one-step-three-ways">5. One step, three ways</h2>
+  <h3>DDIM, the first solver</h3>
   <p>Outside this 1D toy example the ODE has no closed form, so we solve it in <d-math>N</d-math> steps on a time grid <d-math>t_N = 1 > \cdots > t_0</d-math>, with <d-math>t_0</d-math> at or near 0.
     Each step calls the network once, so <d-math>N</d-math> steps cost <d-math>N</d-math> NFE, as counted in section 3.
     Write <d-math>\alpha_i</d-math> and <d-math>\sigma_i</d-math> for <d-math>\alpha_{t_i}</d-math> and <d-math>\sigma_{t_i}</d-math>, so <d-math>\alpha_i = \sqrt{\bar{\alpha}_i}</d-math>.
@@ -666,10 +657,10 @@
     <b>DDIM keeps more of <d-math>x_i</d-math> than DDPM and adds no noise.</b></p>
   <p>Over a step, DDIM holds <d-math>\hat{\varepsilon}</d-math> fixed at its value at <d-math>t_i</d-math>.
     For a step of length <d-math>h</d-math> in <d-math>\lambda</d-math>, its error per step is of order <d-math>h^2</d-math>.
-    So it is a first-order solver, as the Details of Fig. 10 explain.
-    Fig. 10 runs DDIM from five starts.
+    So it is a first-order solver, as the Details of Fig. 9 explain.
+    Fig. 9 runs DDIM from five starts.
     Each step keeps the prediction made at its start, so it misses how the exact path bends.
-    Fig. 10 draws each step as a straight segment.
+    Fig. 9 draws each step as a straight segment.
     The gap between where DDIM lands and the gray path is the solver's error, and it shrinks as <d-math>N</d-math> grows.
     The mean error of <d-math>x_0</d-math> falls from 1.29 with one step to 0.02 with 50 steps.
     With 10 steps or fewer, the top start still lands well below the narrow mode at 2.2.</p>
@@ -690,22 +681,21 @@
       <span id="demo5-readout" class="demo-readout"></span>
     </div>
     <div id="demo5-ddim"></div>
-    <figcaption>Fig. 10. DDIM with <d-math>N</d-math> steps (blue) from the 10%, 30%, 50%, 70% and 90% quantiles of <d-math>p_1</d-math>.
+    <figcaption>Fig. 9. DDIM with <d-math>N</d-math> steps (blue) from the 10%, 30%, 50%, 70% and 90% quantiles of <d-math>p_1</d-math>.
       Dots mark the steps.
-      Gray lines are the exact paths of Fig. 9.
+      Gray lines are the exact paths of Fig. 8.
       The readout is the mean of <d-math>|x_0^{\text{DDIM}} - x_0^{\text{exact}}|</d-math> over the five starts.
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
           <li>The steps are uniform in the log-SNR <d-math>\lambda</d-math>, as Fig. 3 shows for 10 steps. So they are short near <d-math>t = 0</d-math>. The grid ends at <d-math>t = 0.001</d-math>, and the error is measured there.</li>
-          <li>Written in <d-math>\lambda</d-math>, the DDIM step is exact when <d-math>\hat{\varepsilon}</d-math> stays constant along the path. Its error over one step of length <d-math>h</d-math> in <d-math>\lambda</d-math> is of order <d-math>h^2</d-math>. Over <d-math>N</d-math> steps this adds up to an error of order <d-math>1/N</d-math>, which is what first order means. Section 5 derives this form of the step.</li>
-          <li>From 20 to 50 steps the mean error falls by a factor of 2.7, A first-order solver would give 50/20 = 2.5.</li>
+          <li>Written in <d-math>\lambda</d-math>, the DDIM step is exact when <d-math>\hat{\varepsilon}</d-math> stays constant along the path. Its error over one step of length <d-math>h</d-math> in <d-math>\lambda</d-math> is of order <d-math>h^2</d-math>. Over <d-math>N</d-math> steps this adds up to an error of order <d-math>1/N</d-math>, which is what first order means. The rest of this section derives this form of the step.</li>
+          <li>From 20 to 50 steps the mean error falls by a factor of 2.7. A first-order solver would give 50/20 = 2.5.</li>
         </ul>
       </details>
     </figcaption>
   </figure>
 
-  <h2 id="one-step-three-ways">5. One step, three ways</h2>
   <p>In log-SNR <d-math>\lambda = \log(\alpha/\sigma)</d-math> the linear part of the ODE is solved exactly, so the samplers differ only in how they <b>approximate ε̂</b> over a step.</p>
   <figure class="l-body">
     <div id="demo6-plot"></div>
@@ -819,16 +809,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=62" charset="utf-8"></script>
-<script src="js/solvers.js?v=62"></script>
-<script src="js/setup.js?v=62"></script>
-<script type="module" src="js/demo0.js?v=62"></script>
-<script type="module" src="js/demo1.js?v=62"></script>
-<script type="module" src="js/demo2.js?v=62"></script>
-<script type="module" src="js/demo4.js?v=62"></script>
-<script src="js/demo5.js?v=62"></script>
-<script src="js/demo6.js?v=62"></script>
-<script src="js/demo7.js?v=62"></script>
+<script src="js/core.js?v=63" charset="utf-8"></script>
+<script src="js/solvers.js?v=63"></script>
+<script src="js/setup.js?v=63"></script>
+<script type="module" src="js/demo0.js?v=63"></script>
+<script type="module" src="js/demo1.js?v=63"></script>
+<script type="module" src="js/demo2.js?v=63"></script>
+<script type="module" src="js/demo4.js?v=63"></script>
+<script src="js/demo5.js?v=63"></script>
+<script src="js/demo6.js?v=63"></script>
+<script src="js/demo7.js?v=63"></script>
 
 </body>
 </html>
