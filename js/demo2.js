@@ -11,7 +11,9 @@
   const DARK = '#222';
   const COMP = ['#6b84a3', '#a08c74', '#8f8f8f'];   // mixture components (muted)
   const NP = 400;
-  const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="9">${b}</tspan>`;
+  // Subscript by dy (the label ends with it, so nothing after it shifts): keeps the main
+  // letter on the text baseline.
+  const sub = (a, b) => `${a}<tspan dy="3" font-size="9">${b}</tspan>`;
 
   // Training pairs: x0 stratified over the mixture (counts proportional to w_k), z and eps
   // from fixed seeds.
@@ -55,19 +57,19 @@
     add(svg, 'line', { x1: sx(XR[0]), y1: sy(YR[0]), x2: sx(XR[0]), y2: sy(YR[1]), stroke: '#ccc' });
     for (const v of [-4, -2, 0, 2, 4]) add(svg, 'text', { x: sx(v), y: sy(YR[0]) + 15, 'text-anchor': 'middle', fill: '#777' }, String(v));
     for (const v of [-2, 0, 2, 4]) add(svg, 'text', { x: sx(XR[0]) - 6, y: sy(v) + 4, 'text-anchor': 'end', fill: '#777' }, String(v));
-    add(svg, 'text', { x: sx(XR[1]) + 10, y: sy(YR[0]) + 5, fill: '#444', 'font-style': 'italic', 'font-size': 13 }, sub('x', 't'));
+    add(svg, 'text', { x: sx(XR[1]) + 10, y: sy(YR[0]) + 4, fill: '#444', 'font-style': 'italic', 'font-size': 13 }, sub('x', 't'));
     add(svg, 'text', { x: sx(XR[0]), y: TOP - 16, 'text-anchor': 'middle', fill: '#444', 'font-style': 'italic', 'font-size': 13 }, sub('x', '0'));
     const g = add(svg, 'g', { 'clip-path': `url(#${clipId})` });
     add(g, 'line', { x1: sx(XR[0]), y1: sy(XR[0]), x2: sx(XR[1]), y2: sy(XR[1]), stroke: '#ccc', 'stroke-dasharray': '4 4' });   // y = x
     pts = P0.map((y, i) => add(g, 'circle', { cy: sy(y).toFixed(1), r: 2.4, fill: COMP[PK[i]], 'fill-opacity': 0.4 }));
     curve = add(g, 'path', { fill: 'none', stroke: DARK, 'stroke-width': 2.2 });
-    curveLbl = add(svg, 'text', { x: sx(XR[1]) + 6, fill: DARK }, `E[${sub('x', '0')} | ${sub('x', 't')}]`);
+    curveLbl = add(svg, 'text', { x: sx(XR[1]) + 6, fill: DARK, 'font-style': 'italic', 'font-size': 13 }, sub('x\u0302', '0'));   // x-hat_0
     update();
   }
 
   let t = +slider.value;
   function update() {
-    tVal.textContent = t.toFixed(2);
+    tVal.textContent = t.toFixed(3);
     if (!curve) return;
     const a = model.sch.alpha(t), s = model.sch.sigma(t);
     for (let i = 0; i < NP; i++) pts[i].setAttribute('cx', sx(a * P0[i] + s * PE[i]).toFixed(1));

@@ -182,7 +182,7 @@ js/surface3d.js     shared Three.js scaffold for the 3D p_t(x) surface demos (on
 js/setup.js         section 0: SVG of p_data, N(0,1), alpha_t and sigma_t
 js/demo1.js         section 1: DDPM runs from one x1
 js/demo0.js         Setup: forward noising runs from one x0 on the p_t surface
-js/demo2.js         section 2: training pairs (x_t, x0) and the curve E[x0 | x_t] (Fig. 6)
+js/demo2.js         section 2: training pairs (x_t, x0) and the curve x0hat = E[x0 | x_t] (Fig. 6)
 js/demo3.js         section 3: one DDPM run with the posterior p(x0 | x_t) and its mean
 js/demo4.js         section 4: few-step DDPM, endpoint histogram and W1
 js/demo5.js         section 5: exact PF-ODE flow lines vs DDIM (and optional DDPM runs)

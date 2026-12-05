@@ -51,7 +51,8 @@ let bandX = NaN;
 function setBand() {
   band.setAlpha((t, x) => {
     const s = Math.max(model.sch.sigma(t), SMIN);
-    return 0.45 * Math.exp(-((x - model.sch.alpha(t) * x0) ** 2) / (2 * s * s));
+    const d = (x - model.sch.alpha(t) * x0) / s;
+    return 0.75 * Math.exp(-(d ** 4) / 32);   // flat top: 0.75 at the center, about 0.45 at +-2 sigma
   });
   bandHi.set(GD.map((t, n) => AG[n] * x0 + 2 * SG[n]), GD);
   bandLo.set(GD.map((t, n) => AG[n] * x0 - 2 * SG[n]), GD);
