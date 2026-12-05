@@ -58,6 +58,7 @@
   /* Section 3 demo: the N value reads "NFE = 1000", so its value column is wider (all rows, to keep the sliders aligned). */
   .nfe-fig .slider-row { grid-template-columns: 1.8em 6.6em 1fr 6.6em 10ch; }
   #demo2-loss { margin-top: 14px; }
+  figcaption .cap-more { margin-top: 6px; }
   .nowrap { white-space: nowrap; }
   p.gap { margin-top: 2em; }
   a.cite { text-decoration: none; border-bottom: none; color: #555; }
@@ -66,19 +67,16 @@
   table.params { border-collapse: collapse; margin: 8px auto 16px; font-size: 15px; }
   table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
   table.params th { font-weight: normal; border-bottom: 1px solid #999; }
-  /* Collapsible blocks (proof, Fig. 5 and demo details): small grey summary with a triangle. */
-  details.proof, figcaption details.details { margin: 6px 0 14px; }
-  details.proof > summary, figcaption details.details > summary { cursor: pointer; color: #777;
-    font-size: 14px; user-select: none; width: max-content; }
-  figcaption details.details > summary { font-size: inherit; }
-  details.proof > summary:hover, figcaption details.details > summary:hover { color: #333; }
+  /* Collapsible proof: small grey summary with a triangle. */
+  details.proof { margin: 6px 0 14px; }
+  details.proof > summary { cursor: pointer; color: #777; font-size: 14px; user-select: none; width: max-content; }
+  details.proof > summary:hover { color: #333; }
   details.proof[open] > summary { margin-bottom: 6px; }
   details.proof > :not(summary) { margin-left: 1.1em; }
   details.proof p { font-size: 16px; }
   d-article > d-math.fit { font-size: 0.88em; }
   details.proof > d-math.fit { font-size: 0.94em; }
   details.proof > d-math[block] { display: flex; justify-content: safe center; margin: 8px 0 8px 1.1em; overflow-x: auto; }
-  figcaption details.details > ul { margin-left: 0.6em; }
   /* Algorithm float in the style of a paper: rules above, under the header and below. */
   .algo { max-width: 600px; margin: 18px auto 22px; border-top: 1.5px solid #222; border-bottom: 1.5px solid #222;
     font-size: 15px; line-height: 1.7; }
@@ -357,7 +355,7 @@
     We would like to use it as the target instead.
     With <d-math>p_\theta</d-math> short for the model step, the two objectives differ by a constant <d-math>C</d-math> that does not depend on <d-math>\theta</d-math>.</p>
   <d-math block class="fit">\mathbb{E}_{x_0, x_i}\big[ D_{\mathrm{KL}}( p(x_{i-1} \mid x_i, x_0) \,\|\, p_\theta ) \big] = \mathbb{E}_{x_i}\big[ D_{\mathrm{KL}}( p(x_{i-1} \mid x_i) \,\|\, p_\theta ) \big] + C</d-math>
-  <p><b>So training against the known <d-math>x_0</d-math> gives the same minimizer as training against the true reverse step.</b>
+  <p><b>So we can train on the easy target and still get the model that the true target would give.</b>
     The constant <d-math>C</d-math> does not depend on <d-math>\theta</d-math>, so both objectives have the same gradient in <d-math>\theta</d-math>.
     Exact gradient descent on either one takes the same steps, and sampled gradients agree in expectation.</p>
   <details class="proof">
@@ -427,7 +425,7 @@
     The view buttons show the same network as a noise prediction or as an <d-math>x_0</d-math> prediction.
     Near <d-math>t = 1</d-math> the <d-math>x_0</d-math> reading stays wavy.
     There a small error in <d-math>\varepsilon</d-math> is multiplied by <d-math>\sigma_t / \alpha_t</d-math>, which is about 12.
-    The loss stops at the best possible value, not zero, since <d-math>x_i</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
+    The loss stops at the best possible value <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_i])^2\big]</d-math>, not zero, since <d-math>x_i</d-math> does not determine <d-math>\varepsilon</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="demo2-plot"></div>
     <div class="slider-row">
@@ -447,78 +445,47 @@
       </span>
     </div>
     <div id="demo2-loss"></div>
-    <figcaption>Fig. 5. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).
-      <details class="details">
-        <summary class="details-head">Details</summary>
-        <ul>
-          <li>The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> has two hidden layers of 32 tanh units. Its inputs are <d-math>x_t</d-math>, <d-math>\lambda_t</d-math> and two sines and two cosines of <d-math>t</d-math>. It trains with Adam on minibatches of 128 for 8000 steps.</li>
-          <li>The time <d-math>t</d-math> is drawn uniformly from <d-math>[0.001, 1]</d-math>, a continuous stand-in for a uniform step <d-math>i</d-math>.</li>
-          <li>The faint dots are fixed training pairs at the slider's <d-math>t</d-math>. The dark dots are recent training samples with <d-math>t</d-math> within 0.05 of it, and their segments are the errors being squared.</li>
-          <li>The <d-math>x_0</d-math> view multiplies the error of <d-math>\varepsilon_\theta</d-math> by <d-math>\sigma_t / \alpha_t</d-math>, which is about 12 at <d-math>t = 1</d-math>.</li>
-          <li>The best possible loss is <d-math>\mathbb{E}\big[(\varepsilon - \mathbb{E}[\varepsilon \mid x_t])^2\big]</d-math>, averaged over <d-math>t</d-math>.</li>
-        </ul>
-      </details>
-    </figcaption>
+    <figcaption>Fig. 5. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).</figcaption>
   </figure>
+  <p>The network is <d-math>\varepsilon_\theta(x_t, t) = \sigma_t x_t + \alpha_t\, g_\theta(x_t, t)</d-math>, where <d-math>g_\theta</d-math> is a small MLP with two layers of 32 tanh units.
+    It trains with Adam on minibatches of 128 for 8000 steps, with <d-math>t</d-math> drawn uniformly from <d-math>[0.001, 1]</d-math> as a continuous stand-in for a uniform step <d-math>i</d-math>.
+    The faint dots are fixed training pairs at the slider's <d-math>t</d-math>, the dark dots are recent samples near that <d-math>t</d-math>, and their segments are the errors being squared.</p>
 
   <h2 id="why-many-steps">3. Why DDPM needs many steps</h2>
   <p>The network returns <b>an average, not a sample</b>.
     When <d-math>t</d-math> is large, the posterior <d-math>p(x_0 \mid x_i)</d-math> has several peaks, and its mean <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i]</d-math> falls between them.
-    So DDPM must move only a small way toward <d-math>\hat{x}_0</d-math> at each step, add fresh noise, and ask again.</p>
-  <d-math block>x_{i-1} = c_1\, \hat{x}_0 + c_2\, x_i + \sqrt{\tilde{\beta}_i}\; z</d-math>
-  <p>Here <d-math>c_1</d-math> and <d-math>c_2</d-math> are the weights of <d-math>x_0</d-math> and <d-math>x_i</d-math> in <d-math>\tilde{\mu}_i</d-math>, and with <d-math>N = 1000</d-math>, <d-math>c_1</d-math> stays below 0.01 until <d-math>t = 0.2</d-math>.
-    With fewer steps the samples fill the gaps between modes or crowd into them too tightly, and one step puts them all at <d-math>\hat{x}_0(x_1, 1)</d-math>.
-    Each step is one network call, so DDPM with <d-math>N</d-math> steps costs <d-math>N</d-math> function evaluations, or NFE.
-    The demo below varies <d-math>N</d-math>.</p>
+    So DDPM should move only a little toward <d-math>\hat{x}_0</d-math> at each step, add fresh noise, and ask again.</p>
+  <p>In <d-math>\tilde{\mu}_i</d-math> of section 1, <d-math>x_0</d-math> and <d-math>x_i</d-math> have the weights</p>
+  <d-math block>c_1 = \frac{\sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i)}{1 - \bar{\alpha}_i}, \qquad c_2 = \frac{\sqrt{a_i}\, (1 - \bar{\alpha}_{i-1})}{1 - \bar{\alpha}_i}.</d-math>
+  <p>Putting <d-math>\hat{x}_0</d-math> in place of <d-math>x_0</d-math> writes the step of section 1 as</p>
+  <d-math block>x_{i-1} = c_1\, \hat{x}_0 + c_2\, x_i + \sqrt{\tilde{\beta}_i}\; z, \qquad z \sim \mathcal{N}(0, 1).</d-math>
+  <p>So <d-math>c_1</d-math> sets how far one step moves toward <d-math>\hat{x}_0</d-math>.
+    As Fig. 6 shows, with 1000 steps <d-math>c_1</d-math> stays below 0.01 from <d-math>t = 1</d-math> down to <d-math>t = 0.2</d-math>.
+    With 10 steps it is at least 0.2 at every step, so each step moves much further toward <d-math>\hat{x}_0</d-math>.
+    At the last step <d-math>\bar{\alpha}_0 = 1</d-math> gives <d-math>c_1 = 1</d-math> for every <span class="nowrap"><d-math>N</d-math>,</span> so the sample lands on <d-math>\hat{x}_0</d-math>.</p>
+  <figure class="l-body setup-fig">
+    <div id="setup-c1"></div>
+    <figcaption>Fig. 6. The weight <d-math>c_1</d-math> of <d-math>\hat{x}_0</d-math> at each step, for <d-math>N</d-math> steps uniform in <d-math>t</d-math>.</figcaption>
+  </figure>
+  <p>Fewer, bigger steps move further toward the average, so the samples fill the gaps between modes or crowd into the modes too tightly.
+    Each step calls the network once.
+    We count cost by the number of function evaluations (NFE), the number of network calls a sampler makes.
+    DDPM with <d-math>N</d-math> steps uses <d-math>N</d-math> NFE.</p>
+  <p>Fig. 7 runs DDPM with <d-math>N</d-math> from 1 to 1000 steps.</p>
   <figure class="l-body nfe-fig">
     <div id="demo4-plot"></div>
     <div id="demo4-hist"></div>
     <div class="slider-row">
-      <span class="lbl">x<sub>1</sub></span>
-      <span class="end left">−3.5</span>
-      <input id="demo4-x" type="range" min="-3.5" max="3.5" step="0.01" value="0.5" aria-label="x1 (start point)">
-      <span class="end">3.5</span>
-      <span id="demo4-xval" class="val"></span>
-    </div>
-    <div class="slider-row">
       <span class="lbl">N</span>
       <span class="end left">1 step</span>
-      <input id="demo4-n" type="range" min="0" max="7" step="1" value="2" aria-label="number of steps (NFE)">
+      <input id="demo4-n" type="range" min="0" max="6" step="1" value="2" aria-label="number of steps (NFE)">
       <span class="end">1000 steps</span>
       <span id="demo4-nval" class="val"></span>
     </div>
-    <div class="slider-row">
-      <span class="lbl">t</span>
-      <span class="end left">data (t = 0)</span>
-      <input id="demo4-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.001" aria-label="t">
-      <span class="end">noise (t = 1)</span>
-      <span id="demo4-tval" class="val"></span>
-    </div>
-    <div class="demo-controls">
-      <button id="demo4-play">Play</button>
-      <button id="demo4-noise">New noise</button>
-      <span id="demo4-readout" class="demo-readout"></span>
-      <span id="demo4-views" class="views" role="group" aria-label="camera view">
-        <button data-view="top">Top</button>
-        <button data-view="front">Front</button>
-        <button data-view="oblique">Oblique</button>
-      </span>
-    </div>
-    <figcaption>
-      <dl class="key">
-        <dt>Colored lines</dt><dd>Four DDPM runs from one start x<sub>1</sub> with N steps. At N = 1 they coincide. The faded dot is the green run's prediction x&#770;<sub>0</sub>, which falls between the peaks when t is large.</dd>
-        <dt>Lower panel</dt><dd>Endpoints of 4000 samples against p<sub>data</sub>. W<sub>1</sub> is their distance to p<sub>data</sub>. Lower is better.</dd>
-        <dt>Controls</dt><dd>Set x<sub>1</sub>, N and t. Play runs t from 1 to 0. New noise reruns the runs. Drag to rotate.</dd>
-      </dl>
-      <details class="details">
-        <summary class="details-head">Details</summary>
-        <ul>
-          <li>The sampler is DDPM as in section 1, with <d-math>N</d-math> steps uniform in <d-math>t</d-math> at <d-math>t_i = i / N</d-math>. At 1000 NFE it is the sampler of section 1.</li>
-          <li>The weights are <d-math>c_1 = \sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i) / (1 - \bar{\alpha}_i)</d-math> and <d-math>c_2 = \sqrt{a_i}\, (1 - \bar{\alpha}_{i-1}) / (1 - \bar{\alpha}_i)</d-math>. The last step has <d-math>c_1 = 1</d-math> and <d-math>\tilde{\beta}_1 = 0</d-math>, so it lands exactly on <d-math>\hat{x}_0</d-math>.</li>
-          <li>With one step, every sample lands on <d-math>\hat{x}_0(x_1, 1)</d-math>. For 95% of the starts this lies between <d-math>-1.0</d-math> and <d-math>-0.3</d-math>.</li>
-          <li><d-math>W_1 = \int |F_n(x) - F(x)|\, dx</d-math>, where <d-math>F_n</d-math> is the empirical cdf of the 4000 samples and <d-math>F</d-math> is the exact cdf of <d-math>p_{\text{data}}</d-math>. Even 4000 exact samples give <d-math>W_1</d-math> of about 0.01 to 0.04 from sampling noise alone.</li>
-        </ul>
-      </details>
+    <figcaption>Fig. 7. DDPM with <d-math>N</d-math> steps, as runs over time (top) and as a histogram of where samples end (bottom).
+      <div class="cap-more">The top panel shows eight runs from fixed starts over the shaded density <d-math>p_t(x)</d-math>, and the bottom panel shows the endpoints of 4000 runs against <d-math>p_{\text{data}}</d-math>.
+        Every <d-math>N</d-math> here divides 1000, so the <d-math>N</d-math>-step grid is every <d-math>(1000/N)</d-math>-th point of the 1000-step grid.
+        At <d-math>N = 1</d-math> every sample lands at <d-math>\hat{x}_0(x_1, 1)</d-math>.</div>
     </figcaption>
   </figure>
 
@@ -694,16 +661,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=54" charset="utf-8"></script>
-<script src="js/solvers.js?v=54"></script>
-<script src="js/setup.js?v=54"></script>
-<script type="module" src="js/demo0.js?v=54"></script>
-<script type="module" src="js/demo1.js?v=54"></script>
-<script type="module" src="js/demo2.js?v=54"></script>
-<script type="module" src="js/demo4.js?v=54"></script>
-<script type="module" src="js/demo5.js?v=54"></script>
-<script src="js/demo6.js?v=54"></script>
-<script src="js/demo7.js?v=54"></script>
+<script src="js/core.js?v=55" charset="utf-8"></script>
+<script src="js/solvers.js?v=55"></script>
+<script src="js/setup.js?v=55"></script>
+<script type="module" src="js/demo0.js?v=55"></script>
+<script type="module" src="js/demo1.js?v=55"></script>
+<script type="module" src="js/demo2.js?v=55"></script>
+<script type="module" src="js/demo4.js?v=55"></script>
+<script type="module" src="js/demo5.js?v=55"></script>
+<script src="js/demo6.js?v=55"></script>
+<script src="js/demo7.js?v=55"></script>
 
 </body>
 </html>

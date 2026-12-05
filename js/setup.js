@@ -5,6 +5,7 @@
 //   Fig. 3 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
 //   10-step grid uniform in lambda (logSnrGrid, used by sections 4-6).
 //   Fig. 4 (#setup-fig5, in section 1): beta_i on this page's grid (solid) and in DDPM (dashed).
+//   Fig. 6 (#setup-c1, in section 3): the DDPM weight c_1 of x0hat per step, for N = 1000, 100, 10, 2.
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -93,5 +94,24 @@
     const path = (pts) => pts.map(([t, y], i) => (i ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(y).toFixed(1)).join('');
     add('path', { d: path(ddpm), fill: 'none', stroke: '#8a929c', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
     add('path', { d: path(ours), fill: 'none', stroke: '#3d4452', 'stroke-width': 2.5 });
+  });
+
+  // Fig. 6 (#setup-c1): c_1 = sqrt(abar_{i-1}) (1 - a_i) / (1 - abar_i), the weight of x0hat in the
+  // DDPM step, at t = t_i on the uniform grid t_i = i / N, log10 axis. Lines for N >= 100, dots
+  // joined for fewer steps; each curve is labeled by N near its right end. The last step
+  // (t = 1 / N) has c_1 = 1 for every N.
+  plot('setup-c1', [0, 1], [-3, 0], [0, 0.5, 1], [], 't', sub('c', '1'), ({ sx, sy, add }) => {
+    for (let e = -3; e <= 0; e++) add('text', { x: sx(0) - 6, y: sy(e) + 4, 'text-anchor': 'end', fill: '#777' }, e === 0 ? '1' : sup('10', '−' + -e));
+    const ab = (t) => model.sch.alpha(t) ** 2;
+    const c1 = (N, i) => { const A = ab(i / N), P = ab((i - 1) / N); return Math.sqrt(P) * (1 - A / P) / (1 - A); };
+    const STY = { 1000: '#222', 100: '#555', 10: '#777', 2: '#999' };
+    for (const N of [1000, 100, 10, 2]) {
+      const pts = Array.from({ length: N }, (_, k) => [(k + 1) / N, Math.log10(c1(N, k + 1))]);
+      add('path', { d: pts.map(([t, y], i) => (i ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(y).toFixed(1)).join(''),
+        fill: 'none', stroke: STY[N], 'stroke-width': N >= 100 ? 2 : 1.5 });
+      if (N < 100) for (const [t, y] of pts) add('circle', { cx: sx(t), cy: sy(y), r: 3, fill: STY[N] });
+      const yEnd = pts[N - 1][1];
+      add('text', { x: sx(0.97), y: sy(yEnd) + 16, 'text-anchor': 'end', fill: STY[N] }, 'N = ' + N);
+    }
   });
 })();
