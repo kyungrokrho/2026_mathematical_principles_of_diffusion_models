@@ -1,8 +1,8 @@
 // demo4.js (section 3, why DDPM needs many steps): DDPM with N steps uniform in t (N from a
 // slider, NFE = N), the sampler of section 1. Top: 4 runs from one start x1 on the p_t(x)
-// surface, each step a jump along the surface. For the first run, the prediction x0hat of its
-// current step is a faded dot at t = 0, joined to the run by a dashed line, with the posterior
-// p(x0 | x_i) whose mean it is standing in the t = 0 plane. Bottom: a histogram of the endpoints
+// surface, each step a jump along the surface. For the green run, the prediction x0hat of its
+// current step (taken at the step's start x_i, where the network is called) is a faded dot at
+// t = 0, joined to the run by a dashed line. Bottom: a histogram of the endpoints
 // of 4000 DDPM samples from x1 ~ p_1 (the exact marginal at t = 1), against p_data, with W1.
 // ES module; needs core.js and solvers.js (globals).
 // Local modules are loaded with this module's own ?v= query (set once in index.html), so a
@@ -13,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 
 const COLORS = ['#E69F00', '#009E73', '#D55E00', '#CC79A7'];   // the four runs of section 1
 const K = COLORS.length;
-const FOCUS = 1;      // the green run, whose prediction and posterior are drawn
+const FOCUS = 1;      // the green run, whose prediction is drawn
 const STEPS = [1, 2, 5, 10, 20, 50, 100, 1000];
 const MAXDOTS = 20;   // step dots are drawn up to this many steps
 
@@ -43,22 +43,6 @@ STEPS.forEach((n, i) => { if (n <= 100) ensure(i); });
   setTimeout(bg, 500);
 }
 
-// ---------------------------------------------------------------- posterior p(x0 | x_i)
-// A mixture with weights r_k (core.js), means mu_k + a tau_k^2 (x - a mu_k) / v_k and variances
-// tau_k^2 sigma^2 / v_k, where v_k = a^2 tau_k^2 + sigma^2. Its mean is x0hat.
-const PX = linspace(-4, 4, 401);
-const PMAX = 0.75;   // tallest drawn height; a sharper posterior is scaled down to fit
-function posterior(x, t) {
-  const d = model.denoise(x, t), a = d.a, s = d.s;
-  const parts = model.c.map((c, k) => {
-    const v = a * a * c.s * c.s + s * s;
-    return { w: d.r[k], m: c.mu + a * c.s * c.s * (x - a * c.mu) / v, sd: Math.sqrt(c.s * c.s * s * s / v) };
-  });
-  const p = PX.map((u) => parts.reduce((acc, q) => acc + q.w * Math.exp(-0.5 * ((u - q.m) / q.sd) ** 2) / (q.sd * Math.sqrt(2 * Math.PI)), 0));
-  const peak = Math.max(...p), f = peak > PMAX ? PMAX / peak : 1;
-  return p.map((v) => v * f);
-}
-
 // ---------------------------------------------------------------- 3D runs
 // G: the DDPM grid t_i = i / N from 1 down to 0 (core.js ddpmGrid); GD: the same as drawn (t = 0
 // at T_MIN, where the surface starts).
@@ -72,8 +56,6 @@ const demo = createSurfaceDemo({
   onX: (v) => setStart(v, seed + 1),
 });
 
-const postFill = demo.addFill(COLORS[FOCUS], 0.14);
-const post = demo.addLine(COLORS[FOCUS], 1.5, 0.8, { order: 5 });
 const paths = COLORS.map((c) => demo.addSegments(c, 2, 0.9));
 const partial = COLORS.map((c) => demo.addSegments(c, 2, 0.9));   // the current jump, up to the moving dot
 const stepDots = COLORS.map((c) => demo.addDots(MAXDOTS, c, 0.02, { outline: true }));
@@ -131,17 +113,15 @@ function onT(t) {
       if (n <= Math.min(m, N)) stepDots[k].set(n - 1, GD[n], x[n]); else stepDots[k].set(n - 1, t, xt);
     }
   });
-  // The step under way, i = N - m, calls the network once at (x_i, t_i): its prediction x0hat
-  // and the posterior it averages. Hidden once the run has landed.
+  // The step under way, i = N - m, calls the network once at (x_i, t_i): its prediction x0hat.
+  // Hidden once the run has landed.
   const live = m < N;
   if (live) {
-    const xi = runs[FOCUS][m], xh = model.denoise(xi, G[m]).x0, pz = posterior(xi, G[m]);
+    const xi = runs[FOCUS][m], xh = model.denoise(xi, G[m]).x0;
     pred.set(0, T_MIN, xh);
     setGuide(GD[m], xi, xh);
-    post.set(PX, PX.map(() => T_MIN), pz);
-    postFill.set(PX, T_MIN, pz);
   }
-  for (const o of [pred, guide, post, postFill]) o.visible(live);
+  for (const o of [pred, guide]) o.visible(live);
   return `step ${m} / ${N}`;
 }
 
@@ -155,11 +135,12 @@ $('demo4-noise').addEventListener('click', () => setStart(x1, seed + 1));
 
 // ---------------------------------------------------------------- 2D panel: endpoint histogram
 // Density histogram (bins of 0.1) of the 4000 endpoints for the current step count, p_data on
-// top, W1 in the title; colored dots under the axis: the 4 runs above. Plain SVG; redrawn only
+// top, W1 in the title; colored dots under the axis: the 4 runs above, each on its own row
+// (a small vertical offset) so equal endpoints do not hide each other. Plain SVG; redrawn only
 // when the step count, x1 or the column width changes.
 function createHistPanel(el) {
   const NS = 'http://www.w3.org/2000/svg';
-  const PH = 150, TOP = 42, LEFT = 44, RIGHT = 30, H = TOP + PH + 30;
+  const PH = 150, TOP = 42, LEFT = 44, RIGHT = 30, H = TOP + PH + 42, DOT0 = 8, DOTDY = 6;
   const svg = document.createElementNS(NS, 'svg');
   svg.style.cssText = 'display: block; font: 12px sans-serif; margin-top: 8px;';
   svg.setAttribute('height', H);
@@ -187,7 +168,7 @@ function createHistPanel(el) {
     w1Text = add(svg, 'text', { x: LEFT, y: 31, fill: '#444' });
     add(svg, 'line', { x1: sx(HLO), y1: TOP + PH, x2: sx(HHI), y2: TOP + PH, stroke: '#ccc' });
     add(svg, 'line', { x1: sx(HLO), y1: TOP, x2: sx(HLO), y2: TOP + PH, stroke: '#ccc' });
-    for (const v of [-4, -2, 0, 2, 4]) add(svg, 'text', { x: sx(v), y: TOP + PH + 15, 'text-anchor': 'middle', fill: '#777' }, String(v));
+    for (const v of [-4, -2, 0, 2, 4]) add(svg, 'text', { x: sx(v), y: TOP + PH + DOT0 + 3 * DOTDY + 15, 'text-anchor': 'middle', fill: '#777' }, String(v));
     // x label right of the axis end, as in the Setup figures
     add(svg, 'text', { x: sx(HHI) + 10, y: TOP + PH + 5, 'text-anchor': 'start', fill: '#444', 'font-style': 'italic', 'font-size': 13 }, sub('x', '0'));
     gDyn = add(svg, 'g', {});
@@ -206,7 +187,7 @@ function createHistPanel(el) {
     add(gDyn, 'path', { d: d + `V${sy(0).toFixed(1)}Z`, fill: '#8a929c', 'fill-opacity': 0.55, stroke: 'none' });
     add(gDyn, 'path', { d: CX.map((x, i) => (i ? 'L' : 'M') + sx(x).toFixed(1) + ',' + sy(PD[i]).toFixed(1)).join(''), fill: 'none', stroke: T0_COLOR, 'stroke-width': 2 });
     add(gDyn, 'text', { x: sx(2.45), y: sy(0.6), fill: T0_COLOR }, sub('p', 'data'));
-    runs.forEach((x, k) => add(gDyn, 'circle', { cx: sx(Math.min(HHI, Math.max(HLO, x.at(-1)))).toFixed(1), cy: TOP + PH, r: 4.5, fill: COLORS[k], stroke: '#fff', 'stroke-width': 1.2 }));
+    runs.forEach((x, k) => add(gDyn, 'circle', { cx: sx(Math.min(HHI, Math.max(HLO, x.at(-1)))).toFixed(1), cy: TOP + PH + DOT0 + k * DOTDY, r: 3.5, fill: COLORS[k], stroke: '#fff', 'stroke-width': 1.2 }));
     w1Text.innerHTML = `NFE = ${STEPS[idx]}&#160;&#160;&#160;${sub('W', '1')} to ${sub('p', 'data')} = ${st.w1.toFixed(3)}`;
   }
 

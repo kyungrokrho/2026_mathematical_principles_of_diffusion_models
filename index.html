@@ -66,7 +66,7 @@
   table.params { border-collapse: collapse; margin: 8px auto 16px; font-size: 15px; }
   table.params th, table.params td { padding: 2px 14px; text-align: right; border-bottom: 1px solid #ddd; }
   table.params th { font-weight: normal; border-bottom: 1px solid #999; }
-  /* Collapsible blocks (proof, Fig. 6 and Fig. 7 demo details): small grey summary with a triangle. */
+  /* Collapsible blocks (proof, Fig. 6 and demo details): small grey summary with a triangle. */
   details.proof, figcaption details.details { margin: 6px 0 14px; }
   details.proof > summary, figcaption details.details > summary { cursor: pointer; color: #777;
     font-size: 14px; user-select: none; width: max-content; }
@@ -460,24 +460,16 @@
       </details>
     </figcaption>
   </figure>
-  <p>Samplers differ in how many times they call this network, and the rest of the page counts cost in these calls.</p>
 
   <h2 id="why-many-steps">3. Why DDPM needs many steps</h2>
   <p>The network returns <b>an average, not a sample</b>.
-    Early on the posterior <d-math>p(x_0 \mid x_i)</d-math> has several peaks, and its mean <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i]</d-math> falls between them.
-    So each DDPM step moves only a little toward <d-math>\hat{x}_0</d-math>, adds fresh noise, and predicts again as the posterior sharpens.
-    Written with <d-math>\hat{x}_0</d-math>, the step of section 1 blends <d-math>\hat{x}_0</d-math> and <d-math>x_i</d-math> with the two weights <d-math>c_1</d-math> and <d-math>c_2</d-math> of <d-math>\tilde{\mu}_i</d-math>.</p>
+    When <d-math>t</d-math> is large, the posterior <d-math>p(x_0 \mid x_i)</d-math> has several peaks, and its mean <d-math>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i]</d-math> falls between them.
+    So DDPM must move only a small way toward <d-math>\hat{x}_0</d-math> at each step, add fresh noise, and ask again.</p>
   <d-math block>x_{i-1} = c_1\, \hat{x}_0 + c_2\, x_i + \sqrt{\tilde{\beta}_i}\; z</d-math>
-  <p>With <d-math>N = 1000</d-math>, <d-math>c_1</d-math> is below 0.01 for every <d-math>t</d-math> above 0.2, and only the last steps pull hard.
-    With fewer, larger steps the samples are pulled toward the averages and miss the modes.
-    A single step puts every sample on <d-math>\hat{x}_0(x_1, 1)</d-math>, as Fig. 7 shows.</p>
-  <figure class="l-body setup-fig">
-    <div id="setup-fig4"></div>
-    <figcaption>Fig. 7. One step from <d-math>x_1 \sim p_1</d-math> lands on <d-math>\hat{x}_0(x_1, 1)</d-math> (shaded), between the first two modes of <d-math>p_{\text{data}}</d-math> (solid).</figcaption>
-  </figure>
-  <p>Each step costs one network call, so DDPM with <d-math>N</d-math> steps makes <d-math>N</d-math> calls.
-    We call this count the number of function evaluations, or NFE.
-    The demo below runs DDPM from 1 to 1000 NFE.</p>
+  <p>Here <d-math>c_1</d-math> and <d-math>c_2</d-math> are the weights of <d-math>x_0</d-math> and <d-math>x_i</d-math> in <d-math>\tilde{\mu}_i</d-math>, and with <d-math>N = 1000</d-math>, <d-math>c_1</d-math> stays below 0.01 until <d-math>t = 0.2</d-math>.
+    With fewer steps the samples fill the gaps between modes or crowd into them too tightly, and one step puts them all at <d-math>\hat{x}_0(x_1, 1)</d-math>.
+    Each step is one network call, so DDPM with <d-math>N</d-math> steps costs <d-math>N</d-math> function evaluations, or NFE.
+    The demo below varies <d-math>N</d-math>.</p>
   <figure class="l-body nfe-fig">
     <div id="demo4-plot"></div>
     <div id="demo4-hist"></div>
@@ -514,21 +506,16 @@
     </div>
     <figcaption>
       <dl class="key">
-        <dt>Colored lines</dt><dd>Four DDPM runs from the same start x<sub>1</sub> with N steps. Dots mark where each step lands, up to 20 steps.</dd>
-        <dt>Faded dot</dt><dd>The prediction x&#770;<sub>0</sub> of the green run at its current step. The dashed line joins it to the run. Early on it falls between the peaks.</dd>
-        <dt>Green curve</dt><dd>The posterior p(x<sub>0</sub> | x<sub>i</sub>) at that step. The prediction x&#770;<sub>0</sub> is its mean.</dd>
-        <dt>Lower panel</dt><dd>Endpoints of 4000 samples, each from its own start x<sub>1</sub> ~ p<sub>1</sub>. The dark curve is p<sub>data</sub>. The colored dots are the four runs above.</dd>
-        <dt>W<sub>1</sub></dt><dd>The distance from the samples to p<sub>data</sub>. Lower is better.</dd>
-        <dt>Controls</dt><dd>Set the start x<sub>1</sub>, the number of steps N and the time t. Play runs t from 1 to 0. New noise reruns the four runs. Drag to rotate the view.</dd>
+        <dt>Colored lines</dt><dd>Four DDPM runs from one start x<sub>1</sub> with N steps. At N = 1 they coincide. The faded dot is the green run's prediction x&#770;<sub>0</sub>, which falls between the peaks when t is large.</dd>
+        <dt>Lower panel</dt><dd>Endpoints of 4000 samples against p<sub>data</sub>. W<sub>1</sub> is their distance to p<sub>data</sub>. Lower is better.</dd>
+        <dt>Controls</dt><dd>Set x<sub>1</sub>, N and t. Play runs t from 1 to 0. New noise reruns the runs. Drag to rotate.</dd>
       </dl>
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
           <li>The sampler is DDPM as in section 1, with <d-math>N</d-math> steps uniform in <d-math>t</d-math> at <d-math>t_i = i / N</d-math>. At 1000 NFE it is the sampler of section 1.</li>
-          <li>The weights are <d-math>c_1 = \sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i) / (1 - \bar{\alpha}_i)</d-math> and <d-math>c_2 = \sqrt{a_i}\, (1 - \bar{\alpha}_{i-1}) / (1 - \bar{\alpha}_i)</d-math>. With <d-math>N = 1000</d-math>, <d-math>c_1</d-math> is below 0.02 for every <d-math>t</d-math> above 0.1. The last step has <d-math>c_1 = 1</d-math> and <d-math>\tilde{\beta}_1 = 0</d-math>, so it lands exactly on <d-math>\hat{x}_0</d-math>.</li>
+          <li>The weights are <d-math>c_1 = \sqrt{\bar{\alpha}_{i-1}}\, (1 - a_i) / (1 - \bar{\alpha}_i)</d-math> and <d-math>c_2 = \sqrt{a_i}\, (1 - \bar{\alpha}_{i-1}) / (1 - \bar{\alpha}_i)</d-math>. The last step has <d-math>c_1 = 1</d-math> and <d-math>\tilde{\beta}_1 = 0</d-math>, so it lands exactly on <d-math>\hat{x}_0</d-math>.</li>
           <li>With one step, every sample lands on <d-math>\hat{x}_0(x_1, 1)</d-math>. For 95% of the starts this lies between <d-math>-1.0</d-math> and <d-math>-0.3</d-math>.</li>
-          <li>The faded dot and the posterior belong to the step under way. They are taken at its start <d-math>x_i</d-math>, where the network is called.</li>
-          <li>The starts <d-math>x_1 \sim p_1</d-math> are drawn by inverse cdf, as in section 6.</li>
           <li><d-math>W_1 = \int |F_n(x) - F(x)|\, dx</d-math>, where <d-math>F_n</d-math> is the empirical cdf of the 4000 samples and <d-math>F</d-math> is the exact cdf of <d-math>p_{\text{data}}</d-math>. Even 4000 exact samples give <d-math>W_1</d-math> of about 0.01 to 0.04 from sampling noise alone.</li>
         </ul>
       </details>
@@ -707,16 +694,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=52" charset="utf-8"></script>
-<script src="js/solvers.js?v=52"></script>
-<script src="js/setup.js?v=52"></script>
-<script type="module" src="js/demo0.js?v=52"></script>
-<script type="module" src="js/demo1.js?v=52"></script>
-<script type="module" src="js/demo2.js?v=52"></script>
-<script type="module" src="js/demo4.js?v=52"></script>
-<script type="module" src="js/demo5.js?v=52"></script>
-<script src="js/demo6.js?v=52"></script>
-<script src="js/demo7.js?v=52"></script>
+<script src="js/core.js?v=53" charset="utf-8"></script>
+<script src="js/solvers.js?v=53"></script>
+<script src="js/setup.js?v=53"></script>
+<script type="module" src="js/demo0.js?v=53"></script>
+<script type="module" src="js/demo1.js?v=53"></script>
+<script type="module" src="js/demo2.js?v=53"></script>
+<script type="module" src="js/demo4.js?v=53"></script>
+<script type="module" src="js/demo5.js?v=53"></script>
+<script src="js/demo6.js?v=53"></script>
+<script src="js/demo7.js?v=53"></script>
 
 </body>
 </html>

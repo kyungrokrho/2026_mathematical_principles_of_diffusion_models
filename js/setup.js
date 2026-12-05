@@ -1,5 +1,5 @@
-// setup.js: the static figures of sections 0 to 3, one plain SVG each; needs core.js (globals).
-// The container ids keep their first numbering; the page numbers are given first.
+// setup.js: the static figures of sections 0 to 2, one plain SVG each; needs core.js (globals).
+// The container ids keep their first numbering (#setup-fig4 was removed); the page numbers are given first.
 //   Fig. 1 (#setup-fig1): target p_data (solid) and prior N(0,1) (dashed).
 //   Fig. 2 (#setup-fig2): the schedule alpha_t (solid), sigma_t (dashed).
 //   Fig. 3 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
@@ -7,8 +7,6 @@
 //   Fig. 4 (#setup-fig5, in section 1): beta_i on this page's grid (solid) and in DDPM (dashed).
 //   Fig. 5 (#setup-fig6, in section 2): for one coarse step, the conditional targets
 //   p(x_{i-1} | x_i, x0) (thin), their average p(x_{i-1} | x_i) (solid), the best model step (dashed).
-//   Fig. 7 (#setup-fig4, in section 3): p_data (solid) and the density of one DDPM step
-//   x0hat(x_1, 1) (shaded).
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -81,22 +79,6 @@
       add('line', { x1: sx(t), y1: sy(-3), x2: sx(t), y2: sy(-3) - 6, stroke: '#333' });
       add('circle', { cx: sx(t), cy: sy(lam(t)), r: 3, fill: '#fff', stroke: '#333', 'stroke-width': 1.5 });
     }
-  });
-
-  // Fig. 7 (#setup-fig4): p_data (solid) and the exact density of one step x0hat(x_1, 1), x_1 ~ p_1 (shaded).
-  // x0hat(., 1) is increasing, so by change of variables the jump density at y = x0hat(x, 1) is
-  // p_1(x) / (d x0hat / dx). Its peak is about 2.15, so the y range goes to 2.4 (no clipping).
-  plot('setup-fig4', [-4, 4], [0, 2.4], [-4, -2, 0, 2, 4], [0, 1, 2], 'x', 'density', ({ sx, sy, add, curve }) => {
-    const xs = linspace(-4, 4, 401);
-    const jump = (x) => model.denoise(x, 1).x0, h = 1e-4;
-    const pts = linspace(-6, 6, 1201).map((x) => [jump(x), model.pdf(x, 1) / ((jump(x + h) - jump(x - h)) / (2 * h))]);
-    const d = pts.map(([y, g], i) => (i ? 'L' : 'M') + sx(y).toFixed(1) + ',' + sy(g).toFixed(1)).join('');
-    add('path', { d: d + `L${sx(pts[pts.length - 1][0]).toFixed(1)},${sy(0)}L${sx(pts[0][0]).toFixed(1)},${sy(0)}Z`,
-      fill: '#D55E00', 'fill-opacity': 0.2, stroke: 'none' });
-    add('path', { d, fill: 'none', stroke: '#D55E00', 'stroke-width': 1.5 });
-    curve((x) => model.pdf(x, 0), xs, { stroke: '#3d4452', 'stroke-width': 2.5 });
-    add('text', { x: sx(2.5), y: sy(0.75), fill: '#3d4452' }, sub('p', 'data'));
-    add('text', { x: sx(-0.3), y: sy(2.0), fill: '#D55E00' }, 'one step');
   });
 
   // Fig. 4 (#setup-fig5): per-step noise variance beta_i = 1 - a_i on log10 axes, for this page's grid
