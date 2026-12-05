@@ -1,6 +1,6 @@
 // setup.js: the three static figures of section 0, one plain SVG each; needs core.js (globals).
 //   Fig. 1 (#setup-fig1): target p_data (solid) and prior N(0,1) (dashed).
-//   Fig. 2 (#setup-fig2): the schedule alpha_t, sigma_t.
+//   Fig. 2 (#setup-fig2): the schedule alpha_t (solid), sigma_t (dashed).
 //   Fig. 3 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
 //   10-step grid uniform in lambda (logSnrGrid, used by sections 4-7).
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
@@ -56,13 +56,13 @@
     add('text', { x: sx(0.25), y: sy(0.7), 'text-anchor': 'middle', fill: '#8a929c' }, 'N(0,1)');
   });
 
-  // Fig. 2: alpha_t (blue) and sigma_t (dark), labeled at their right ends.
+  // Fig. 2: alpha_t (solid) and sigma_t (dashed), styled like Fig. 1, labeled at their right ends.
   plot('setup-fig2', [0, 1], [0, 1], [0, 0.5, 1], [0, 0.5, 1], 't', 'scale', ({ sx, sy, add, curve }) => {
     const ts = linspace(0, 1, 201);
-    curve((t) => model.sch.alpha(t), ts, { stroke: '#2b6cb0' });
-    curve((t) => model.sch.sigma(t), ts, { stroke: '#333' });
-    add('text', { x: sx(1) + 6, y: sy(model.sch.alpha(1)) - 6, fill: '#2b6cb0' }, sub('α', 't'));   // raised: the t label sits right of the axis
-    add('text', { x: sx(1) + 6, y: sy(1) + 4, fill: '#333' }, sub('σ', 't'));
+    curve((t) => model.sch.alpha(t), ts, { stroke: '#3d4452', 'stroke-width': 2.5 });
+    curve((t) => model.sch.sigma(t), ts, { stroke: '#8a929c', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+    add('text', { x: sx(1) + 6, y: sy(model.sch.alpha(1)) - 6, fill: '#3d4452' }, sub('α', 't'));   // raised: the t label sits right of the axis
+    add('text', { x: sx(1) + 6, y: sy(1) + 4, fill: '#8a929c' }, sub('σ', 't'));
   });
 
   // Fig. 3: lambda_t, cut at T_MIN (lambda -> +inf at t = 0) and at alpha_1 = 0.08 (t = 1);
