@@ -37,13 +37,13 @@ $$\hat{x}_0 = \sum_k r_k\Big(\mu_k + \frac{\alpha_t\tau_k^2}{v_k}(x_t-\alpha_t\m
 
 These are the optimal (MSE) predictions, which is exactly what a perfectly trained network would output. **There is no network error, so every error shown comes from the solver.**
 
-**Step grid.** `logSnrGrid(n)` returns $n+1$ times from $t=1$ to $T_{\min}$, uniform in $\lambda$, and inverts $\lambda(t)$ by bisection. The ODE solvers (DDIM, DEIS, DPM-Solver-2) and the contrast DDPM runs of section 4 use it. The DDPM of sections 1 and 3 uses `ddpmGrid(n)`, the $n+1$ times $t_i = i/n$ from 1 down to 0.
+**Step grid.** `logSnrGrid(n)` returns $n+1$ times from $t=1$ to $T_{\min}$, uniform in $\lambda$, and inverts $\lambda(t)$ by bisection. The ODE solvers (DDIM, DEIS, DPM-Solver-2) use it. The DDPM of sections 1, 3 and 4 uses `ddpmGrid(n)`, the $n+1$ times $t_i = i/n$ from 1 down to 0.
 
 ---
 
 ## 2. Section-by-section guide
 
-All 3D demos (Setup and sections 1, 3, 4) draw the surface $p_t(x)$ over $(t, x)$, with the data at $t=0$ (solid curve) and the noise at $t=1$ (dashed). They share the following controls: an $x$ slider, a $t$ slider, **Play**, and **Top / Front / Oblique** camera presets. You can drag to rotate and double-click to reset the view.
+All 3D demos (Setup and section 1) draw the surface $p_t(x)$ over $(t, x)$, with the data at $t=0$ (solid curve) and the noise at $t=1$ (dashed). They share the following controls: an $x$ slider, a $t$ slider, **Play**, and **Top / Front / Oblique** camera presets. You can drag to rotate and double-click to reset the view.
 
 | # | Section | What it shows | Controls | Concept |
 |---|---|---|---|---|
@@ -51,7 +51,7 @@ All 3D demos (Setup and sections 1, 3, 4) draw the surface $p_t(x)$ over $(t, x)
 | 1 | What is a diffusion model? | Fig. 4 (static): per-step noise variance $\beta_i$ against DDPM's linear schedule. 4 DDPM runs (1000 steps uniform in $t$) from one $x_1$; fresh noise at every step, so they end at different data points. | $x_1$, $t$/Play, New noise | Generation is gradual denoising from noise. |
 | 2 | How we train | Fig. 5: a small MLP $\varepsilon_\theta$ trained in the browser with Algorithm 1, shown as $\varepsilon$ or as $x_0$ against the exact conditional mean, with the running loss and its floor. The text before the figure gives only the main results (the $\varepsilon$ view misses near $t = 0$ around the narrow mode at $x = 2.2$, the $x_0$ view is wavy near $t = 1$ through the factor $\sigma_t/\alpha_t$). The network, training setup and legend sit in a collapsible Details under the caption. A short Proof subsection right after \"Condition on $x_0$\", collapsed by default, proves the identity. | Train/Pause, Reset, $t$, $\varepsilon$ / $x_0$ view | Training on the closed-form target $p(x_{i-1}\mid x_i,x_0)$ gives the same model as training on the true reverse step; it reduces to noise-prediction regression, whose optimum is the conditional mean. |
 | 3 | Why DDPM needs many steps | Opens with the question (DDPM needs $N = 1000$ calls, can it use fewer?) and defines NFE. The network predicts an average, not a sample. The section 1 posterior $p(x_{i-1}\mid x_i,x_0)$ is restated, its two weights are named $c_1, c_2$, and the DDPM step becomes the blend $c_1\hat{x}_0 + c_2 x_i + \sqrt{\tilde\beta_i}z$. Fig. 6 (static, two plots side by side, stacked below 600px): $c_1$ (log axis) and $c_2$ (linear) per step for $N = 1000, 100, 10, 2$ ($c_1 < 0.01$ and $c_2 > 0.98$ for $t_i \ge 0.2$ at $N = 1000$, $c_1 \gtrsim 0.2$ and $c_2 \le 0.66$ for $N = 10$, $c_1 = 1$ and $c_2 = 0$ at the last step). Fig. 7 (2D SVG): DDPM with $N \in \{1,2,5,10,20,100,1000\}$ steps at $t_i = i/N$ (NFE $= N$). The $N$ slider (stops labeled underneath) sits directly above a histogram of 4000 endpoints against $p_{\text{data}}$ on a fixed $y$ axis $[0, 1.2]$, with carets on clipped bars. | $N$ slider | $\hat{x}_0$ is an average that early on lies *between* modes. Many small steps only nudge toward it but cost $N$ calls. With few steps, samples collapse onto the averages and miss the modes. |
-| 4 | Sampling is solving an ODE | Exact probability-flow paths (quantile lines), the exact path from $x_1$, and DDIM with $N$ steps; optional DDPM runs. | $x_1$, $N$, $t$/Play, Show DDPM | Without noise, sampling is a deterministic ODE; in 1D its solution keeps quantiles. |
+| 4 | Sampling is solving an ODE | Text first. One particle $x_t = \alpha_t x_0 + \sigma_t\varepsilon$ has velocity $\alpha_t' x_0 + \sigma_t'\varepsilon$. Averaging it given $x_t = x$ gives $v(x,t) = \alpha_t'\hat{x}_0 + \sigma_t'\hat\varepsilon$, and the probability-flow ODE $dx/dt = v$ run from $x_1 \sim p_1$ keeps every marginal $p_t$ (collapsible proof via the continuity equation). In 1D paths cannot cross, so $x_t = F_t^{-1}(F_1(x_1))$. Fig. 8 (static SVG, $t$–$x$ plane): exact paths of the 10%–90% quantiles in gray (median in black) and 3 DDPM runs (1000 steps at $t_i = i/1000$) from the median. Then the DDIM step $x_{i-1} = \alpha_{i-1}\hat{x}_0 + \sigma_{i-1}\hat\varepsilon$ in the $c_1, c_2$ form of section 3 ($c_2 = \sigma_{i-1}/\sigma_i$, and DDPM's $c_2$ is this times $e^{\lambda_i - \lambda_{i-1}} < 1$). Fig. 9 (SVG): DDIM on a log-SNR grid from the 10/30/50/70/90% quantiles of $p_1$ over the exact paths, with the mean endpoint error (1.29 at $N=1$, 0.49 at $N=5$, 0.02 at $N=50$). | $N$ slider (Fig. 9) | The ODE has the same marginals as DDPM with no noise. DDIM is its first-order solver, and each straight step cuts the corner of the curved path. |
 | 5 | One step, three ways | One step $[\lambda_t,\lambda_s]$: the exact $\hat\varepsilon$ along the exact path, and how DDIM (constant), DEIS-3 (extrapolated parabola) and DPM-Solver-2 (midpoint value) approximate it. A lower panel shows where each lands. | $x_1$, $N$, step $k$, click legend to shade a solver's gap | The solvers differ only in how they approximate $\hat\varepsilon$ inside the exponential integral. |
 | 6 | Speed vs accuracy | Log-log error vs NFE for DDIM, DEIS-2, DEIS-3, DPM-Solver-2 (2000 starts), plus endpoint histograms with $W_1$ at a chosen NFE. | NFE slider, or click the chart | Compare at equal NFE; DEIS wins here, and DPM-Solver-2 overshoots with few steps. |
 
@@ -180,20 +180,22 @@ js/solvers.js       exactOde (quantile map), DDPM path + batched endpoints on a 
 js/surface3d.js     shared Three.js scaffold for the 3D p_t(x) surface demos (on-demand rendering,
                     sliders, Play, camera presets, line/dot/segment helpers)
 js/setup.js         static SVG Figs. 1-4 and 6: p_data, N(0,1), schedule, log-SNR, beta_i (Fig. 4),
-                    the DDPM weights c_1 and c_2 per step (Fig. 6, section 3)
+                    the DDPM weights c_1 and c_2 per step (Fig. 6, section 3); exports its plot
+                    helper as svgPlot
 js/demo1.js         section 1: DDPM runs from one x1
 js/demo0.js         Setup: forward noising runs from one x0 on the p_t surface
 js/demo2.js         section 2: Algorithm 1 in the browser, a small MLP eps_theta (manual backprop,
                     Adam) vs E[eps | x_t] / E[x0 | x_t], loss vs its floor (Fig. 5)
 js/demo4.js         section 3 (Fig. 7): DDPM with N = NFE steps at t_i = i / N, an N slider above
                     a histogram of 4000 endpoints on a fixed axis (SVG)
-js/demo5.js         section 4: exact PF-ODE flow lines vs DDIM (and optional DDPM runs)
+js/demo5.js         section 4 (SVG): Fig. 8, exact PF-ODE paths vs 3 DDPM runs, and Fig. 9, DDIM with
+                    N steps vs the exact paths, using setup.js's plot helper (global svgPlot)
 js/demo6.js         section 5: epshat over one step, DDIM / DEIS-3 / DPM-Solver-2 (SVG)
 js/demo7.js         section 6: error vs NFE chart and endpoint histograms with W1 (SVG)
 scripts/verify.js   node script: sanity checks, error-vs-NFE table, measured orders
 ```
 
-`core.js` and `solvers.js` are classic scripts that define globals in the browser, and both export through a `module.exports` guard in node. Demos 0, 1 and 5 use Three.js r0.169 through the import map in `index.html`. Demos 2 and 4 are loaded as modules but draw plain SVG, and demos 6–7 and `setup.js` are plain SVG too. None of these need libraries. The page loads Distill and Three.js from CDNs.
+`core.js` and `solvers.js` are classic scripts that define globals in the browser, and both export through a `module.exports` guard in node. Demos 0 and 1 use Three.js r0.169 through the import map in `index.html`. Demos 2 and 4 are loaded as modules but draw plain SVG, and demos 5–7 and `setup.js` are plain SVG too. None of these need libraries. The page loads Distill and Three.js from CDNs.
 
 ---
 

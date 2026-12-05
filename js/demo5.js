@@ -1,126 +1,66 @@
-// demo5.js (section 4, sampling as an ODE): exact probability-flow trajectories on the p_t(x)
-// surface (9 thin flow lines at fixed quantiles, and the one from x1 in dark), DDIM with N
-// steps from the same x1 (blue, with step dots), and optionally 4 DDPM runs (500 steps) from
-// x1 for contrast. ES module; needs core.js and solvers.js (globals).
-// Local modules are loaded with this module's own ?v= query (set once in index.html), so a
-// release never mixes new and cached files.
-const { createSurfaceDemo, pushSurfSegment, DARK } = await import('./surface3d.js' + new URL(import.meta.url).search);
+// demo5.js (section 4, sampling is solving an ODE): two plain-SVG figures in the t-x plane, drawn
+// with setup.js's plot helper (global svgPlot). Classic script; needs core.js, solvers.js, setup.js.
+//   Fig. 8 (#demo5-fig8, static): the exact probability-flow paths x_t = F_t^{-1}(F_1(x1)) of the
+//   10%, ..., 90% quantiles (thin gray, the median in black), and 3 DDPM runs (the sampler of
+//   section 1, 1000 steps at t_i = i / 1000) from the median of p_1, light and jagged.
+//   Fig. 9 (#demo5-fig9): the same gray exact paths, and DDIM with N steps on logSnrGrid(N) from
+//   the 10, 30, 50, 70, 90% quantiles of p_1 (blue polylines, dots at the steps). One control,
+//   an N slider; the readout is the mean |x0_DDIM - x0_exact| over the 5 starts (at T_MIN).
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const DDIM_COLOR = '#0072B2';                         // Okabe-Ito blue, as in sections 5-6
+  const RUN_COLORS = ['#E69F00', '#009E73', '#D55E00'];   // the runs of section 1
+  const STEPS = [1, 2, 3, 5, 10, 20, 50];
+  const XR = [-3, 3], XT = [-2, 0, 2];
 
-const $ = (id) => document.getElementById(id);
+  // Time points for the exact curves, from 1 down to 0: uniform in t plus a log-SNR grid,
+  // which is dense near t = 0.
+  const TE = [...new Set([...linspace(0, 1, 201), ...logSnrGrid(200)])].sort((a, b) => b - a);
+  const QU = Array.from({ length: 9 }, (_, i) => (i + 1) / 10);
+  const EXACT = QU.map((u) => TE.map((t) => [t, model.quantile(u, t)]));
+  const pathD = (sx, sy, pts) => pts.map(([t, x], i) => (i ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(x).toFixed(1)).join('');
+  // Thin gray exact paths; skip: a quantile index left out (Fig. 8 draws the median on top).
+  const drawExact = ({ sx, sy, add }, skip = -1) => EXACT.forEach((pts, k) => {
+    if (k !== skip) add('path', { d: pathD(sx, sy, pts), fill: 'none', stroke: '#bbb', 'stroke-width': 1 });
+  });
 
-const DDIM_COLOR = '#0072B2';                                  // Okabe-Ito blue
-const RUN_COLORS = ['#E69F00', '#009E73', '#D55E00', '#CC79A7'];   // the four runs of section 1
-const STEPS = [1, 2, 3, 5, 10, 20, 50];
-const NR = 500;   // DDPM steps for the contrast runs
+  // ------------------------------------------------------------ Fig. 8
+  const x1 = model.quantile(0.5, 1);
+  const g = gaussRng(10);   // seed chosen so that the 3 runs end in 3 different modes
+  const RUNS = RUN_COLORS.map(() => ddpm(x1, 1000, g, ddpmGrid).map((p) => [p.t, p.x]));
+  svgPlot('demo5-fig8', [0, 1], XR, [0, 0.5, 1], XT, 't', 'x', (p) => {
+    const { sx, sy, add } = p;
+    drawExact(p, 4);
+    RUNS.forEach((pts, k) => {
+      add('path', { d: pathD(sx, sy, pts), fill: 'none', stroke: RUN_COLORS[k], 'stroke-width': 1, 'stroke-opacity': 0.75 });
+      add('circle', { cx: sx(0), cy: sy(pts.at(-1)[1]), r: 3, fill: RUN_COLORS[k] });
+    });
+    add('path', { d: pathD(sx, sy, EXACT[4]), fill: 'none', stroke: '#222', 'stroke-width': 2 });   // the ODE path from x1, on top
+    add('circle', { cx: sx(0), cy: sy(EXACT[4].at(-1)[1]), r: 3.5, fill: '#222' });
+    add('circle', { cx: sx(1), cy: sy(x1), r: 3.5, fill: '#fff', stroke: '#222', 'stroke-width': 1.5 });
+  });
 
-// Dense t grid for the exact curves (1 -> T_MIN).
-const TE = logSnrGrid(300);
-
-let x1 = 0.5, seed = 1, idx = +$('demo5-n').value, showRuns = false;
-let exact = [], dd = [], GD = [], runs = [];
-const demo = createSurfaceDemo({
-  container: $('demo5-plot'),
-  controls: { slider: $('demo5-t'), tValue: $('demo5-tval'), play: $('demo5-play'), readout: $('demo5-readout'), x: $('demo5-x'), xValue: $('demo5-xval'), views: $('demo5-views') },
-  play: { from: 1, to: T_MIN, duration: 8000 },
-  onT,
-  onX: (v) => setStart(v),
-});
-
-// Flow lines: the exact paths of the quantiles u = 0.1 ... 0.9, computed once.
-for (let i = 1; i <= 9; i++) {
-  const u = i / 10;
-  demo.addLine('#555', 1.5, 0.7).set(TE.map((t) => model.quantile(u, t)), TE);
-}
-
-const runPaths = RUN_COLORS.map((c) => demo.addSegments(c, 1.5, 0.75));
-const exactPath = demo.addSegments(DARK, 3, 0.95);
-const ddimPath = demo.addSegments(DDIM_COLOR, 2.5, 0.95);
-const ddimDots = demo.addDots(STEPS.at(-1), DDIM_COLOR, 0.022, { outline: true });
-const exactDot = demo.addDots(1, DARK, 0.035, { outline: true, above: true });
-const ddimDot = demo.addDots(1, DDIM_COLOR, 0.035, { outline: true, above: true });
-const exactEnd = demo.addDots(1, DARK, 0.045, { outline: true, above: true });
-const ddimEnd = demo.addDots(1, DDIM_COLOR, 0.045, { outline: true, above: true });
-const marker = demo.marker(DARK, 0.045);
-
-// Segment counts revealed after the first m grid steps of a path on grid G.
-function segs(path, xs, G) {
-  const flat = [], done = new Int32Array(G.length);
-  let count = 0;
-  for (let n = 0; n + 1 < G.length; n++) { count += pushSurfSegment(flat, G[n], xs[n], G[n + 1], xs[n + 1]); done[n + 1] = count; }
-  path.set(flat);
-  return done;
-}
-// Grid position at time t on a decreasing grid G: index m of the last point with G[m] >= t,
-// and the fraction f of the way to the next one.
-function locate(G, t) {
-  const N = G.length - 1;
-  let lo = 0, hi = N;
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (G[mid] >= t) lo = mid; else hi = mid - 1; }
-  const m = t <= T_MIN + 1e-9 ? N : lo;   // Play ends at T_MIN plus float rounding
-  return { m, f: m < N ? (G[m] - t) / (G[m] - G[m + 1]) : 0 };
-}
-const at = (xs, { m, f }) => (m < xs.length - 1 ? xs[m] + f * (xs[m + 1] - xs[m]) : xs[m]);
-
-let exactDone, ddimDone, runDone = [];
-function setDdim() {
-  const N = STEPS[idx];
-  GD = logSnrGrid(N);
-  dd = ddim(x1, N).map((p) => p.x);
-  ddimDone = segs(ddimPath, dd, GD);
-  ddimEnd.set(0, T_MIN, dd[N]);
-}
-function setRuns() {
-  const g = gaussRng(seed);
-  runs = RUN_COLORS.map(() => ddpm(x1, NR, g).map((p) => p.x));
-  const GR = logSnrGrid(NR);
-  runDone = runs.map((xs, k) => segs(runPaths[k], xs, GR));
-  runPaths.forEach((p) => p.show(0));
-}
-function setStart(v) {
-  x1 = Math.min(3.5, Math.max(-3.5, v));
-  marker(1, x1);
-  exact = exactOde(x1, TE).map((p) => p.x);
-  exactDone = segs(exactPath, exact, TE);
-  exactEnd.set(0, T_MIN, exact.at(-1));
-  setDdim();
-  if (showRuns) setRuns();
-  demo.setT(demo.t);
-}
-
-const GR = logSnrGrid(NR);
-function onT(t) {
-  const N = STEPS[idx];
-  const le = locate(TE, t), ld = locate(GD, t), end = t <= T_MIN + 1e-9;
-  exactPath.show(exactDone[le.m]);
-  exactDot.set(0, t, at(exact, le));
-  ddimPath.show(ddimDone[ld.m]);
-  const xd = at(dd, ld);
-  ddimDot.set(0, t, xd);
-  for (let n = 1; n <= STEPS.at(-1); n++) {
-    if (n <= Math.min(ld.m, N)) ddimDots.set(n - 1, GD[n], dd[n]); else ddimDots.set(n - 1, t, xd);
+  // ------------------------------------------------------------ Fig. 9
+  const X1S = [0.1, 0.3, 0.5, 0.7, 0.9].map((u) => model.quantile(u, 1));
+  const EXACT_END = X1S.map((x) => exactOde(x, [T_MIN])[0].x);
+  const DD = STEPS.map((n) => X1S.map((x) => ddim(x, n).map((p) => [p.t, p.x])));
+  const ERR = DD.map((paths) => paths.reduce((s, p, k) => s + Math.abs(p.at(-1)[1] - EXACT_END[k]), 0) / X1S.length);
+  const slider = $('demo5-n'), nVal = $('demo5-nval'), readout = $('demo5-readout');
+  let idx = +slider.value;
+  const redraw = svgPlot('demo5-fig9', [0, 1], XR, [0, 0.5, 1], XT, 't', 'x', (p) => {
+    const { sx, sy, add } = p;
+    drawExact(p);
+    const N = STEPS[idx], r = N >= 20 ? 2 : 3;
+    for (const pts of DD[idx]) {
+      add('path', { d: pathD(sx, sy, pts), fill: 'none', stroke: DDIM_COLOR, 'stroke-width': 1.8 });
+      pts.forEach(([t, x], i) => add('circle', { cx: sx(t), cy: sy(x), r: i ? r : 3.5, fill: i ? DDIM_COLOR : '#fff', stroke: DDIM_COLOR, 'stroke-width': 1.5 }));
+    }
+  });
+  function update() {
+    nVal.textContent = 'N = ' + STEPS[idx];
+    readout.textContent = 'mean error ' + ERR[idx].toFixed(3);
+    redraw();
   }
-  for (const d of [exactDot, ddimDot]) d.visible(!end);
-  for (const d of [exactEnd, ddimEnd]) d.visible(end);
-  if (showRuns) {
-    const lr = locate(GR, t);
-    runs.forEach((xs, k) => runPaths[k].show(runDone[k][lr.m]));
-  }
-  return `step ${ld.m} / ${N} · error ${Math.abs(dd[N] - exact.at(-1)).toFixed(3)}`;
-}
-
-$('demo5-n').addEventListener('input', () => {
-  idx = +$('demo5-n').value;
-  $('demo5-nval').textContent = STEPS[idx];
-  setDdim();
-  demo.setT(demo.t);
-});
-$('demo5-nval').textContent = STEPS[idx];
-$('demo5-runs').addEventListener('click', (e) => {
-  showRuns = !showRuns;
-  e.target.setAttribute('aria-pressed', showRuns);
-  e.target.textContent = showRuns ? 'Hide DDPM' : 'Show DDPM';
-  if (showRuns) setRuns(); else runPaths.forEach((p) => p.show(0));
-  demo.setT(demo.t);
-});
-
-setStart(demo.x);
+  slider.addEventListener('input', () => { idx = +slider.value; update(); });
+  update();
+})();

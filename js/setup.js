@@ -8,6 +8,8 @@
 //   Fig. 6 (#setup-c1, in section 3): the DDPM weights c_1 of x0hat (left, log axis) and c_2 of x_i
 //   (right, linear axis) per step, for N = 1000, 100, 10, 2, as two plots side by side.
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
+// The plot helper is also exported as the global svgPlot (used by demo5.js, Figs. 8 and 9); it
+// returns a redraw function for figures with a control.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const H = 256, PH = 200, TOP = 34, LEFT = 44, RIGHT = 30;   // full column width
@@ -50,7 +52,9 @@
     }
     let lastW = 0;   // redraw only when the column width changes
     new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; render(); } }).observe(el);
+    return () => { if (lastW) render(); };
   }
+  window.svgPlot = plot;
 
   // Fig. 1: p_data (solid) and N(0,1) (dashed), in the 3D demos' t = 0 and t = 1 colors.
   plot('setup-fig1', [-4, 4], [0, 0.8], [-4, -2, 0, 2, 4], [0, 0.4, 0.8], 'x', 'density', ({ sx, sy, add, curve }) => {

@@ -45,8 +45,8 @@ function exactOde(x1, ts) {
 // v_ts = sigma_t^2 - a_ts^2 sigma_s^2,
 //   x_s = (a_s v_ts / sigma_t^2) x0hat + (a_ts sigma_s^2 / sigma_t^2) x_t + sqrt(v_ts sigma_s^2 / sigma_t^2) z.
 // On a grid uniform in t this is exactly core.js ddpmReverse (the c_1 x0hat + c_2 x_i + sqrt(betatilde) z
-// form of section 3). grid(n): the time grid, logSnrGrid by default (section 4's contrast runs);
-// section 3 passes ddpmGrid, N steps uniform in t ending at t = 0, the sampler of section 1.
+// form of section 3). grid(n): the time grid, logSnrGrid by default;
+// sections 3 and 4 pass ddpmGrid, N steps uniform in t ending at t = 0, the sampler of section 1.
 // rng(): a standard normal draw (e.g. gaussRng(seed)).
 function ddpmStep(x, t, s, z) {
   const at = svAlpha(t), st = svSigma(t), as = svAlpha(s), ss = svSigma(s);

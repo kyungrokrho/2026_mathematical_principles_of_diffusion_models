@@ -531,63 +531,133 @@
     By 20 steps the histogram is close to <d-math>p_{\text{data}}</d-math>.</p>
 
   <h2 id="sampling-ode">4. Sampling is solving an ODE</h2>
-  <p>Drop the noise and sampling becomes a <b>deterministic ODE</b>; in 1D its exact solution keeps each sample's quantile.</p>
-  <figure class="l-body">
-    <div id="demo5-plot"></div>
-    <div class="slider-row">
-      <span class="lbl">x<sub>1</sub></span>
-      <span class="end left">−3.5</span>
-      <input id="demo5-x" type="range" min="-3.5" max="3.5" step="0.01" value="0.5" aria-label="x1 (start point)">
-      <span class="end">3.5</span>
-      <span id="demo5-xval" class="val"></span>
-    </div>
-    <div class="slider-row">
-      <span class="lbl">N</span>
-      <span class="end left">1 step</span>
-      <input id="demo5-n" type="range" min="0" max="6" step="1" value="3" aria-label="number of steps">
-      <span class="end">50 steps</span>
-      <span id="demo5-nval" class="val"></span>
-    </div>
-    <div class="slider-row">
-      <span class="lbl">t</span>
-      <span class="end left">data (t = 0)</span>
-      <input id="demo5-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.001" aria-label="t">
-      <span class="end">noise (t = 1)</span>
-      <span id="demo5-tval" class="val"></span>
-    </div>
-    <div class="demo-controls">
-      <button id="demo5-play">Play</button>
-      <button id="demo5-runs" aria-pressed="false">Show DDPM</button>
-      <span id="demo5-readout" class="demo-readout"></span>
-      <span id="demo5-views" class="views" role="group" aria-label="camera view">
-        <button data-view="top">Top</button>
-        <button data-view="front">Front</button>
-        <button data-view="oblique">Oblique</button>
-      </span>
-    </div>
-    <figcaption>
-      <dl class="key">
-        <dt>Thin lines</dt><dd>exact ODE paths (flow lines) of the 10%, 20%, …, 90% quantiles.</dd>
-        <dt>Dark line</dt><dd>the exact ODE path from x<sub>1</sub>.</dd>
-        <dt>Blue line</dt><dd>DDIM with N steps from the same x<sub>1</sub>; dots: its steps. Error: its distance from the exact endpoint at t = 0.</dd>
-        <dt>Show DDPM</dt><dd>4 DDPM runs (500 steps) from the same x<sub>1</sub>, as in section 1.</dd>
-        <dt>Controls</dt><dd>x<sub>1</sub>: start point · N: DDIM steps · t / Play: time (Play runs t = 1 → 0) · drag: rotate.</dd>
-      </dl>
-      <div class="details">
-        <span class="details-head">Details</span>
+  <p>Section 3 showed that DDPM needs many steps.
+    To make samples, we only need each marginal <d-math>p_t</d-math> to be right, not the individual paths.
+    DDPM is one process with these marginals.
+    There is also one with no randomness at all.</p>
+
+  <h3>One particle</h3>
+  <p>Fix a data point <d-math>x_0</d-math> and a noise <d-math>\varepsilon</d-math>.
+    Then <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> is a smooth curve in <d-math>t</d-math>.
+    With a prime for the derivative in <d-math>t</d-math>, its velocity is</p>
+  <d-math block>\dot{x}_t = \frac{d x_t}{dt} = \alpha_t' x_0 + \sigma_t' \varepsilon.</d-math>
+  <p>When sampling we know neither <d-math>x_0</d-math> nor <d-math>\varepsilon</d-math>.</p>
+
+  <h3>Average velocity</h3>
+  <p>Many pairs <d-math>(x_0, \varepsilon)</d-math> pass through the same point <d-math>x</d-math> at time <d-math>t</d-math>.
+    We average their velocities.</p>
+  <d-math block>v(x, t) = \mathbb{E}\big[\alpha_t' x_0 + \sigma_t' \varepsilon \mid x_t = x\big]</d-math>
+  <d-math block>= \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t)</d-math>
+  <p>Here <d-math>\hat{x}_0(x, t) = \mathbb{E}[x_0 \mid x_t = x]</d-math> and <d-math>\hat{\varepsilon}(x, t) = \mathbb{E}[\varepsilon \mid x_t = x]</d-math>.
+    The network gives both, so <d-math>v</d-math> is computable.
+    This is the same trick as in section 2, where we condition on the unknown <d-math>x_0</d-math> and then average.</p>
+
+  <h3>The probability-flow ODE</h3>
+  <p>Start from <d-math>x_1 \sim p_1</d-math> and solve the ODE below backward from <d-math>t = 1</d-math> to <d-math>t = 0</d-math>.</p>
+  <d-math block>\frac{dx}{dt} = v(x, t)</d-math>
+  <p><b>Then <d-math>x_t \sim p_t</d-math> for every <d-math>t</d-math>, so <d-math>x_0 \sim p_{\text{data}}</d-math>.</b>
+    This is the probability-flow ODE <a class="cite" href="#ref-2">[2]</a>.
+    It has no noise term, so each start <d-math>x_1</d-math> gives one fixed sample.
+    The proof follows.</p>
+
+  <h3>Proof</h3>
+  <details class="proof">
+    <summary>Show proof</summary>
+    <p>Let <d-math>\varphi</d-math> be any smooth test function.
+      For the particle above, take the mean over <d-math>x_0</d-math> and <d-math>\varepsilon</d-math>.
+      Since <d-math>\varphi'(x_t)</d-math> is fixed once <d-math>x_t</d-math> is, we can first average <d-math>\dot{x}_t</d-math> given <d-math>x_t</d-math>.</p>
+    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(x_t)] = \mathbb{E}\big[\varphi'(x_t)\, \dot{x}_t\big] = \mathbb{E}\big[\varphi'(x_t)\, \mathbb{E}[\dot{x}_t \mid x_t]\big]</d-math>
+    <d-math block>= \mathbb{E}\big[\varphi'(x_t)\, v(x_t, t)\big]</d-math>
+    <p>Now let <d-math>y_t</d-math> solve the ODE with <d-math>y_1 \sim p_1</d-math>.
+      Its velocity is <d-math>v(y_t, t)</d-math> itself, so the same identity holds.</p>
+    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(y_t)] = \mathbb{E}\big[\varphi'(y_t)\, v(y_t, t)\big]</d-math>
+    <p>Write <d-math>q_t</d-math> for the density of <d-math>y_t</d-math>.
+      As integrals, the first identity reads as below, where the last step integrates by parts.</p>
+    <d-math block>\int \varphi\, \partial_t p_t\, dx = \int \varphi'\, v\, p_t\, dx = -\int \varphi\, \partial_x (p_t\, v)\, dx</d-math>
+    <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>q_t</d-math>.
+      So <d-math>p_t</d-math> and <d-math>q_t</d-math> both solve the continuity equation</p>
+    <d-math block>\partial_t p + \partial_x (p\, v) = 0.</d-math>
+    <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
+      For smooth <d-math>v</d-math> this equation has only one solution with a given start, so <d-math>q_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
+  </details>
+
+  <h3>Exact paths in 1D</h3>
+  <p>In 1D two ODE paths cannot cross.
+    At a crossing point the same <d-math>x</d-math> and <d-math>t</d-math> would need two velocities.
+    So the samples never change order, and each sample keeps its quantile.
+    With <d-math>F_t</d-math> the cdf of <d-math>p_t</d-math>, the exact path from <d-math>x_1</d-math> is</p>
+  <d-math block>x_t = F_t^{-1}\big(F_1(x_1)\big).</d-math>
+  <p>Fig. 8 draws these exact paths with three DDPM runs from one start.
+    Both processes have the same marginals <d-math>p_t</d-math>.
+    The ODE path is smooth and fixed by its start.
+    Each DDPM run wanders and ends somewhere else.</p>
+  <figure class="l-body setup-fig">
+    <div id="demo5-fig8"></div>
+    <figcaption>Fig. 8. Exact ODE paths of the 10% to 90% quantiles of <d-math>p_1</d-math> (gray), with the path from the median in black.
+      Three DDPM runs start from the same median (colored).
+      <details class="details">
+        <summary class="details-head">Details</summary>
         <ul>
-          <li>Probability-flow ODE: differentiate <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> in <d-math>t</d-math> and replace <d-math>x_0, \varepsilon</d-math> by the predictions:
-            <d-math block>\frac{dx}{dt} = \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t).</d-math>
-            Its solutions have the same marginals <d-math>p_t</d-math> as DDPM, with no noise along the way.</li>
-          <li>In 1D the flow is monotone (paths never cross), so it keeps quantiles: with <d-math>F_t</d-math> the cdf of <d-math>p_t</d-math>,
-            <d-math block>x_t = F_t^{-1}\big(F_1(x_1)\big).</d-math>
-            This is how the exact paths are computed.</li>
-          <li>DDIM (<d-math>\eta = 0</d-math>), one step <d-math>t \to s</d-math>: <d-math>x_s = \alpha_s\, \hat{x}_0 + \sigma_s\, \hat{\varepsilon}</d-math>, with both predictions at <d-math>(x_t, t)</d-math>. It holds <d-math>\hat{\varepsilon}</d-math> fixed over the step, a first-order ODE solver. Steps are uniform in log-SNR.</li>
-          <li>With few steps DDIM can land in the wrong mode, so its error need not fall steadily with N.</li>
+          <li>The DDPM runs use the sampler of section 1, with 1000 steps at <d-math>t_i = i/1000</d-math>. They differ only in the noise <d-math>z</d-math>.</li>
+          <li>The ODE path from the median ends at <d-math>x_0 \approx -1.46</d-math>, the median of <d-math>p_{\text{data}}</d-math>. The three DDPM runs end in three different modes.</li>
         </ul>
-      </div>
+      </details>
     </figcaption>
   </figure>
+
+  <h3>Solving the ODE</h3>
+  <p>In general the ODE has no closed form, so we solve it in <d-math>N</d-math> steps on a time grid <d-math>t_N = 1 > \cdots > t_0</d-math>, with <d-math>t_0</d-math> at or near 0.
+    Each step calls the network once, so <d-math>N</d-math> steps cost <d-math>N</d-math> NFE, as counted in section 3.
+    Write <d-math>\alpha_i</d-math> and <d-math>\sigma_i</d-math> for <d-math>\alpha_{t_i}</d-math> and <d-math>\sigma_{t_i}</d-math>, so <d-math>\alpha_i = \sqrt{\bar{\alpha}_i}</d-math>.
+    The DDIM step <a class="cite" href="#ref-3">[3]</a> from <d-math>t_i</d-math> to <d-math>t_{i-1}</d-math> is</p>
+  <d-math block>x_{i-1} = \alpha_{i-1}\, \hat{x}_0 + \sigma_{i-1}\, \hat{\varepsilon},</d-math>
+  <p>with both predictions at <d-math>(x_i, t_i)</d-math>.
+    It keeps the current guesses of <d-math>x_0</d-math> and <d-math>\varepsilon</d-math> and mixes them at the noise level of <d-math>t_{i-1}</d-math>.
+    Substituting <d-math>\hat{\varepsilon} = (x_i - \alpha_i \hat{x}_0) / \sigma_i</d-math> gives the form of section 3 with no noise term.</p>
+  <d-math block>x_{i-1} = c_1\, \hat{x}_0 + c_2\, x_i</d-math>
+  <d-math block>c_1 = \alpha_{i-1} - \frac{\sigma_{i-1}\, \alpha_i}{\sigma_i}, \qquad c_2 = \frac{\sigma_{i-1}}{\sigma_i}</d-math>
+  <p>Write <d-math>c_2^{\text{DDPM}}</d-math> for the <d-math>c_2</d-math> of section 3 on the same grid.
+    Since <d-math>1 - \bar{\alpha}_i = \sigma_i^2</d-math>, it is this <d-math>c_2</d-math> times a factor.</p>
+  <d-math block>c_2^{\text{DDPM}} = \frac{\alpha_i\, \sigma_{i-1}}{\alpha_{i-1}\, \sigma_i}\, c_2 = e^{\lambda_i - \lambda_{i-1}}\, c_2</d-math>
+  <p>Here <d-math>\lambda_i</d-math> is the log-SNR of section 0 at <d-math>t_i</d-math>.
+    It falls as <d-math>t</d-math> grows, so the factor is below 1.
+    <b>DDIM keeps more of <d-math>x_i</d-math> than DDPM and adds no noise.</b>
+    Over a step, DDIM holds <d-math>\hat{\varepsilon}</d-math> fixed at its value at <d-math>t_i</d-math>, so it is a first-order ODE solver.</p>
+  <p>Fig. 9 runs DDIM from five starts and draws each step as a straight segment.
+    Each segment follows the direction at its start, so it cuts the corner of the curved exact path.
+    That gap is the solver's error, and it shrinks as <d-math>N</d-math> grows.
+    The mean error of <d-math>x_0</d-math> falls from 1.29 with one step to 0.02 with 50 steps.
+    With 10 steps or fewer, the top start still lands well below the narrow mode at 2.2.</p>
+  <figure class="l-body setup-fig nfe-fig">
+    <div class="slider-row">
+      <span class="lbl">N</span>
+      <span class="end left"></span>
+      <input id="demo5-n" type="range" min="0" max="6" step="1" value="3" aria-label="number of DDIM steps N">
+      <span class="end"></span>
+      <span id="demo5-nval" class="val"></span>
+    </div>
+    <div class="slider-row stops">
+      <span></span><span></span>
+      <span class="stop-labels"><span>1</span><span>2</span><span>3</span><span>5</span><span>10</span><span>20</span><span>50</span></span>
+      <span></span><span></span>
+    </div>
+    <div class="demo-controls">
+      <span id="demo5-readout" class="demo-readout"></span>
+    </div>
+    <div id="demo5-fig9"></div>
+    <figcaption>Fig. 9. DDIM with <d-math>N</d-math> steps (blue, dots at its steps) from the 10, 30, 50, 70 and 90% quantiles of <d-math>p_1</d-math>, over the exact paths (gray).
+      The readout is the mean of <d-math>|x_0^{\text{DDIM}} - x_0^{\text{exact}}|</d-math> over the five starts.
+      <details class="details">
+        <summary class="details-head">Details</summary>
+        <ul>
+          <li>The steps are uniform in the log-SNR <d-math>\lambda</d-math>, as Fig. 3 shows for 10 steps. So they are short near <d-math>t = 0</d-math>. The grid ends at <d-math>t = 0.001</d-math>, and the error is measured there.</li>
+          <li>Written in <d-math>\lambda</d-math>, the DDIM step is exact when <d-math>\hat{\varepsilon}</d-math> stays constant along the path. Its error over one step of length <d-math>h</d-math> in <d-math>\lambda</d-math> is of order <d-math>h^2</d-math>. Over <d-math>N</d-math> steps this adds up to an error of order <d-math>1/N</d-math>, which is what first order means. Section 5 derives this form of the step.</li>
+          <li>From 20 to 50 steps the mean error falls by a factor of 2.7, close to the 2.5 of order one.</li>
+        </ul>
+      </details>
+    </figcaption>
+  </figure>
+
   <h2 id="one-step-three-ways">5. One step, three ways</h2>
   <p>In log-SNR <d-math>\lambda = \log(\alpha/\sigma)</d-math> the linear part of the ODE is solved exactly, so the samplers differ only in how they <b>approximate ε̂</b> over a step.</p>
   <figure class="l-body">
@@ -660,7 +730,7 @@
     <div id="demo7-hist"></div>
     <figcaption>
       <dl class="key">
-        <dt>Chart</dt><dd>mean distance of each solver's x<sub>0</sub> from the exact ODE's x<sub>0</sub>, against the number of denoiser calls (NFE), log-log. Dashed gray: slopes of order 1, 2 and 3.</dd>
+        <dt>Chart</dt><dd>mean distance of each solver's x<sub>0</sub> from the exact ODE's x<sub>0</sub>, against NFE, log-log. Dashed gray: slopes of order 1, 2 and 3.</dd>
         <dt>Lower panels</dt><dd>endpoints of 2000 samples at the chosen NFE; dark curve: p<sub>data</sub>. Gray counts at the ends: samples outside [−4, 4].</dd>
         <dt>W<sub>1</sub></dt><dd>distance from the samples to p<sub>data</sub> (lower is better).</dd>
         <dt>Controls</dt><dd>NFE slider, or click the chart.</dd>
@@ -702,16 +772,16 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=60" charset="utf-8"></script>
-<script src="js/solvers.js?v=60"></script>
-<script src="js/setup.js?v=60"></script>
-<script type="module" src="js/demo0.js?v=60"></script>
-<script type="module" src="js/demo1.js?v=60"></script>
-<script type="module" src="js/demo2.js?v=60"></script>
-<script type="module" src="js/demo4.js?v=60"></script>
-<script type="module" src="js/demo5.js?v=60"></script>
-<script src="js/demo6.js?v=60"></script>
-<script src="js/demo7.js?v=60"></script>
+<script src="js/core.js?v=61" charset="utf-8"></script>
+<script src="js/solvers.js?v=61"></script>
+<script src="js/setup.js?v=61"></script>
+<script type="module" src="js/demo0.js?v=61"></script>
+<script type="module" src="js/demo1.js?v=61"></script>
+<script type="module" src="js/demo2.js?v=61"></script>
+<script type="module" src="js/demo4.js?v=61"></script>
+<script src="js/demo5.js?v=61"></script>
+<script src="js/demo6.js?v=61"></script>
+<script src="js/demo7.js?v=61"></script>
 
 </body>
 </html>
