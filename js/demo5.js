@@ -1,12 +1,12 @@
 // demo5.js (sections 4 and 5, sampling is solving an ODE): two SVG figures.
 // Classic script; needs core.js, solvers.js, setup.js (global svgPlot).
-//   Fig. 8 (#demo5-flow, static, section 4): a schematic, not a data plot. A two-lump cloud p_data
+//   Fig. 11 (#demo5-flow, static, section 4): a schematic, not a data plot. A two-lump cloud p_data
 //   on the left (t = 0) and a round cloud p_1 on the right (t = 1); four straight particle paths,
 //   each from its own x_0 to its own x_1, cross at one point x. At the point, a light vermillion
 //   arrow along each path (that particle's velocity, toward p_1) and one thick vermillion arrow,
 //   the vector mean of the light ones (equal weights), labeled v(x_t, t). Labels use a serif italic with real subscripts. Drawn in a fixed viewBox
 //   that scales with the column width.
-//   Fig. 9 (#demo5-ddim, at the top of section 5): the exact ODE paths x_t = F_t^{-1}(F_1(x1)) of
+//   Fig. 13 (#demo5-ddim, at the top of section 5): the exact ODE paths x_t = F_t^{-1}(F_1(x1)) of
 //   the 10%, ..., 90% quantiles (thin gray), and DDIM with N steps on logSnrGrid(N) from
 //   the 10, 30, 50, 70, 90% quantiles of p_1 (blue polylines, dots at the steps). One control,
 //   an N slider; the readout is the mean |x0_DDIM - x0_exact| over the 5 starts (at T_MIN).
@@ -17,7 +17,7 @@
   const STEPS = [1, 2, 3, 5, 10, 20, 50];
   const XR = [-3, 3], XT = [-2, 0, 2];
 
-  // ------------------------------------------------------------ Fig. 8
+  // ------------------------------------------------------------ Fig. 11
   {
     const W = 560, H = 330, X = [280, 160];   // viewBox size and the common point x_t
     const svg = document.createElementNS(NS, 'svg');
@@ -108,7 +108,7 @@
     add('path', { d: pathD(sx, sy, pts), fill: 'none', stroke: '#bbb', 'stroke-width': 1 });
   });
 
-  // ------------------------------------------------------------ Fig. 9
+  // ------------------------------------------------------------ Fig. 13
   const X1S = [0.1, 0.3, 0.5, 0.7, 0.9].map((u) => model.quantile(u, 1));
   const EXACT_END = X1S.map((x) => exactOde(x, [T_MIN])[0].x);
   const DD = STEPS.map((n) => X1S.map((x) => ddim(x, n).map((p) => [p.t, p.x])));

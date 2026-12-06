@@ -2,13 +2,13 @@
 // The container ids keep their first numbering (#setup-fig4 and #setup-fig6 were removed); the page numbers are given first.
 //   Fig. 1 (#setup-fig1): target p_data (solid) and prior N(0,1) (dashed).
 //   Fig. 2 (#setup-fig2): the schedule alpha_t (solid), sigma_t (dashed).
-//   Fig. 3 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
+//   Fig. 4 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
 //   10-step grid uniform in lambda (logSnrGrid, used by sections 4-6).
-//   Fig. 4 (#setup-fig5, in section 1): beta_i on this page's grid (solid) and in DDPM (dashed).
-//   Fig. 6 (#setup-c1, in section 3): the DDPM weights c_1 of x0hat (left, log axis) and c_2 of x_i
+//   Fig. 5 (#setup-fig5, in section 1): beta_i on this page's grid (solid) and in DDPM (dashed).
+//   Fig. 8 (#setup-c1, in section 3): the DDPM weights c_1 of x0hat (left, log axis) and c_2 of x_i
 //   (right, linear axis) per step, for N = 1000, 100, 10, 2, as two plots side by side.
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
-// The plot helper is also exported as the global svgPlot (used by demo5.js, Figs. 8 and 9); it
+// The plot helper is also exported as the global svgPlot (used by demo5.js, Figs. 11 and 13); it
 // returns a redraw function for figures with a control.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -74,7 +74,7 @@
     add('text', { x: sx(1) + 6, y: sy(1) + 4, fill: '#8a929c' }, sub('σ', 't'));
   });
 
-  // Fig. 3: lambda_t, cut at T_MIN (lambda -> +inf at t = 0) and at alpha_1 = 0.08 (t = 1);
+  // Fig. 4: lambda_t, cut at T_MIN (lambda -> +inf at t = 0) and at alpha_1 = 0.08 (t = 1);
   // dots: 10 steps uniform in lambda (equal gaps in lambda, crowded near t = 0 in t).
   plot('setup-fig3', [0, 1], [-3, 6], [0, 0.5, 1], [-2, 0, 2, 4, 6], 't', sub('λ', 't'), ({ sx, sy, add, curve }) => {
     const lam = (t) => Math.log(model.sch.alpha(t) / model.sch.sigma(t));
@@ -86,7 +86,7 @@
     }
   });
 
-  // Fig. 4 (#setup-fig5): per-step noise variance beta_i = 1 - a_i on log10 axes, for this page's grid
+  // Fig. 5 (#setup-fig5): per-step noise variance beta_i = 1 - a_i on log10 axes, for this page's grid
   // t_i = i / 1000 (solid) and DDPM's linear schedule 1e-4 .. 0.02 over 1000 steps (dashed).
   const sup = (a, b) => `${a}<tspan baseline-shift="super" font-size="9">${b}</tspan>`;
   plot('setup-fig5', [0, 1], [-5, -1], [0, 0.5, 1], [], 't', sub('β', 'i'), ({ sx, sy, add }) => {
@@ -102,7 +102,7 @@
     add('path', { d: path(ours), fill: 'none', stroke: '#3d4452', 'stroke-width': 2.5 });
   });
 
-  // Fig. 6 (#setup-c1): the two weights of the DDPM step x_{i-1} = c_1 x0hat + c_2 x_i + noise,
+  // Fig. 8 (#setup-c1): the two weights of the DDPM step x_{i-1} = c_1 x0hat + c_2 x_i + noise,
   //   c_1 = sqrt(abar_{i-1}) (1 - a_i) / (1 - abar_i),  c_2 = sqrt(a_i) (1 - abar_{i-1}) / (1 - abar_i),
   // at t = t_i on the uniform grid t_i = i / N. Two plots side by side (stacked below 600px, CSS in
   // index.html): c_1 on a log10 axis (left), c_2 on a linear axis 0..1 (right). Lines for N >= 100,

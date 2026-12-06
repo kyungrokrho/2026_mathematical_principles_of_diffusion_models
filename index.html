@@ -51,6 +51,13 @@
   /* Setup: centered display equations, figures and table. */
   d-article > d-math[block] { display: flex; justify-content: safe center; margin: 10px 0; overflow-x: auto; }
   figure.setup-fig { margin: 14px 0 20px; }
+  figcaption .fig-num { text-align: center; }
+  figure.demo-fig figcaption, figure.hist-fig figcaption { text-align: center; }
+  figure.demo-fig figcaption dl.key, figure.demo-fig figcaption .details { text-align: left; }
+  .inkcup-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; max-width: 640px; margin: 0 auto 6px; }
+  @media (max-width: 600px) { .inkcup-panels { grid-template-columns: 1fr; max-width: 340px; } }
+  .inkcup-panels canvas { display: block; width: 100%; aspect-ratio: 1; }
+  .inkcup-title { text-align: center; font-size: 14px; color: #555; margin-bottom: 2px; }
   figure.setup-fig figcaption { margin-top: 4px; text-align: center; }
   figure.setup-fig figcaption .details { text-align: left; }
   #setup-c1 { display: flex; gap: 8px; }
@@ -58,11 +65,11 @@
   @media (max-width: 600px) { #setup-c1 { flex-direction: column; } }
   .demo-controls .views button[aria-pressed="true"] { font-weight: bold; }
   #demo2-train { min-width: 5.5em; }
-  /* Fig. 7: one N slider whose stops are labeled under it, so no end labels; the value reads "N = 1000". */
+  /* Fig. 9: one N slider whose stops are labeled under it, so no end labels; the value reads "N = 1000". */
   .nfe-fig .slider-row { grid-template-columns: 1.8em 0 1fr 0 10ch; }
   #demo2-loss { margin-top: 14px; }
   figcaption .cap-more { margin-top: 6px; }
-  /* Fig. 7: stop labels under the N slider, each centered on its snap position (thumb width 16px). */
+  /* Fig. 9: stop labels under the N slider, each centered on its snap position (thumb width 16px). */
   .slider-row.stops { margin-top: 0; }   /* same font size as the slider row, so the em columns match */
   .stop-labels { position: relative; height: 1.4em; margin: 0 8px; font-size: 12px; color: #777; }
   .stop-labels > span { position: absolute; transform: translateX(-50%); }
@@ -205,7 +212,7 @@
   <p>Here <d-math>s = 0.008</d-math> keeps <d-math>\alpha_t</d-math> from falling too fast near <d-math>t = 0</d-math>,
     and <d-math>u_{\max} \approx 0.95</d-math> gives <d-math>\alpha_1 = 0.08</d-math>, close to Stable Diffusion <a class="cite" href="#ref-7">[7]</a>.</p>
   <p>The demo below runs the forward chain four times from one data point.</p>
-  <figure class="l-body">
+  <figure class="l-body demo-fig">
     <div id="demo0-plot"></div>
     <div class="slider-row">
       <span class="lbl">x<sub>0</sub></span>
@@ -232,6 +239,7 @@
       </span>
     </div>
     <figcaption>
+      <div class="fig-num">Fig. 3.</div>
       <dl class="key">
         <dt>Surface</dt><dd>The density of the noisy data. Solid is the data at t = 0, dashed is the noise at t = 1. The outlined curve is the density at the current t.</dd>
         <dt>Colored lines</dt><dd>Four noising runs from one data point x<sub>0</sub>.</dd>
@@ -250,7 +258,7 @@
   <h3>Log-SNR</h3>
   <figure class="l-body setup-fig">
     <div id="setup-fig3"></div>
-    <figcaption>Fig. 3. The log-SNR <d-math>\lambda_t</d-math>, with dots marking 10 steps uniform in <d-math>\lambda</d-math>.</figcaption>
+    <figcaption>Fig. 4. The log-SNR <d-math>\lambda_t</d-math>, with dots marking 10 steps uniform in <d-math>\lambda</d-math>.</figcaption>
   </figure>
   <p>The signal-to-noise ratio <d-math>\mathrm{SNR}_t = \alpha_t^2 / \sigma_t^2</d-math> compares the strength of the data part of <d-math>x_t</d-math> with the strength of its noise part.
     A large SNR means that <d-math>x_t</d-math> still looks like the data, and an SNR near zero means that it is almost pure noise.
@@ -258,7 +266,7 @@
     The SNR spans several orders of magnitude, so we work with its log.</p>
   <d-math block>\lambda_t = \log \frac{\alpha_t}{\sigma_t} = \frac{1}{2} \log \mathrm{SNR}_t</d-math>
   <p>The truncation keeps <d-math>\lambda_1 \approx -2.5</d-math> finite, where <d-math>\alpha_1 = 0</d-math> would give <d-math>-\infty</d-math>.
-    Near <d-math>t = 0</d-math>, <d-math>\lambda_t \to +\infty</d-math>, so the time grids stop at <d-math>t = 0.001</d-math>, where <d-math>\lambda \approx 5.1</d-math>, as Fig. 3 shows.</p>
+    Near <d-math>t = 0</d-math>, <d-math>\lambda_t \to +\infty</d-math>, so the time grids stop at <d-math>t = 0.001</d-math>, where <d-math>\lambda \approx 5.1</d-math>, as Fig. 4 shows.</p>
 
   <h3>Marginals</h3>
   <p>Each component stays Gaussian under the forward process, so</p>
@@ -311,18 +319,18 @@
   <p>Like DDPM, we use <d-math>N = 1000</d-math> steps, evenly spaced in time at <d-math>t_i = i / N</d-math>.
     The network input <d-math>i</d-math> corresponds to the time <d-math>t_i</d-math>.
     The coefficients come from the Setup schedule, with <d-math>\bar{\alpha}_i = \alpha_{t_i}^2</d-math> and <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math>.
-    Fig. 4 compares the resulting noise variances <d-math>\beta_i = 1 - a_i</d-math> with the linear schedule of DDPM.
+    Fig. 5 compares the resulting noise variances <d-math>\beta_i = 1 - a_i</d-math> with the linear schedule of DDPM.
     Ours starts smaller and ends larger.</p>
   <figure class="l-body setup-fig">
     <div id="setup-fig5"></div>
-    <figcaption>Fig. 4. Per-step noise variance <d-math>\beta_i</d-math> on this page (solid) and in DDPM (dashed).</figcaption>
+    <figcaption>Fig. 5. Per-step noise variance <d-math>\beta_i</d-math> on this page (solid) and in DDPM (dashed).</figcaption>
   </figure>
   <p>In the demos the start <d-math>x_N</d-math> is labeled <d-math>x_1</d-math>, after its time <d-math>t = 1</d-math>.
     The last step goes from <d-math>t_1 = 0.001</d-math> to <d-math>t_0 = 0</d-math>.</p>
   <p>The noise prediction comes from the exact Setup denoiser, not a trained network.</p>
   <d-math block>\hat{\varepsilon}(x_i) = \mathbb{E}[\varepsilon \mid x_i] = \frac{x_i - \sqrt{\bar{\alpha}_i}\, \hat{x}_0(x_i, t_i)}{\sqrt{1 - \bar{\alpha}_i}}</d-math>
   <p>The demo below runs this sampler four times from the same start, each with its own noise.</p>
-  <figure class="l-body">
+  <figure class="l-body demo-fig">
     <div id="demo1-plot"></div>
     <div class="slider-row">
       <span class="lbl">x<sub>1</sub></span>
@@ -349,6 +357,7 @@
       </span>
     </div>
     <figcaption>
+      <div class="fig-num">Fig. 6.</div>
       <dl class="key">
         <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time. The solid curve is the data at t = 0, and the dashed curve is p<sub>1</sub>, close to N(0, 1).</dd>
         <dt>Colored lines</dt><dd>Four sampling runs from the same start x<sub>1</sub>. Fresh noise is added at every step.</dd>
@@ -441,7 +450,7 @@
   <d-math block>\hat{x}_0 = \mathbb{E}[x_0 \mid x_i] = \frac{x_i - \sqrt{1 - \bar{\alpha}_i}\; \mathbb{E}[\varepsilon \mid x_i]}{\sqrt{\bar{\alpha}_i}}.</d-math>
   <p><b>Predicting the noise and predicting <d-math>x_0</d-math> give the same model.</b>
     The other demos use this exact denoiser.</p>
-  <p>Fig. 5 uses continuous time, with <d-math>x_t</d-math> and <d-math>t</d-math> in place of <d-math>x_i</d-math> and <d-math>t_i</d-math>.
+  <p>Fig. 7 uses continuous time, with <d-math>x_t</d-math> and <d-math>t</d-math> in place of <d-math>x_i</d-math> and <d-math>t_i</d-math>.
     It trains a small network with Algorithm 1 to learn <d-math>\mathbb{E}[\varepsilon \mid x_t]</d-math>, and pressing Train shows the training as it happens.</p>
   <p>In the <d-math>\varepsilon</d-math> view the fit is good at large <d-math>t</d-math> but off near <d-math>t = 0</d-math>.
     In the <d-math>x_0</d-math> view it is the opposite.
@@ -470,7 +479,7 @@
       </span>
     </div>
     <div id="demo2-loss"></div>
-    <figcaption>Fig. 5. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).
+    <figcaption>Fig. 7. A small network trained with Algorithm 1 (solid) approaches the exact conditional mean (dashed).
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
@@ -501,7 +510,7 @@
   <d-math block>x_{i-1} = c_1\, \hat{x}_0 + c_2\, x_i + \sqrt{\tilde{\beta}_i}\; z, \qquad z \sim \mathcal{N}(0, 1).</d-math>
   <p><d-math>c_1</d-math> sets how far one step moves toward <d-math>\hat{x}_0</d-math>, and <d-math>c_2</d-math> sets how much of <d-math>x_i</d-math> it keeps.
     With fewer steps we keep <d-math>t_i = i/N</d-math> and recompute <d-math>a_i = \bar{\alpha}_i / \bar{\alpha}_{i-1}</d-math> on that grid, as in <a class="cite" href="#ref-6">[6]</a>.
-    Fig. 6 shows how both weights change with <d-math>i</d-math>.
+    Fig. 8 shows how both weights change with <d-math>i</d-math>.
     With 1000 steps <d-math>c_1</d-math> stays below 0.01 from <d-math>t_i = 1</d-math> down to <d-math>t_i = 0.2</d-math>, and <d-math>c_2</d-math> stays above 0.98.
     So each step keeps almost all of <d-math>x_i</d-math>, only nudges it toward <d-math>\hat{x}_0</d-math> and adds fresh noise, and the average never takes over.
     With 10 steps <d-math>c_1</d-math> is about 0.2 or more at every step, and <d-math>c_2</d-math> is at most 0.66.
@@ -509,10 +518,10 @@
     At the last step <d-math>\bar{\alpha}_0 = 1</d-math> gives <d-math>c_1 = 1</d-math> and <d-math>c_2 = 0</d-math> for every <span class="nowrap"><d-math>N</d-math>,</span> so the sample lands on <d-math>\hat{x}_0</d-math>.</p>
   <figure class="l-body setup-fig">
     <div id="setup-c1"></div>
-    <figcaption>Fig. 6. The weights <d-math>c_1</d-math> (left) and <d-math>c_2</d-math> (right) at each step, for <d-math>N</d-math> steps at <d-math>t_i = i/N</d-math>.</figcaption>
+    <figcaption>Fig. 8. The weights <d-math>c_1</d-math> (left) and <d-math>c_2</d-math> (right) at each step, for <d-math>N</d-math> steps at <d-math>t_i = i/N</d-math>.</figcaption>
   </figure>
-  <p>Fig. 7 runs DDPM with <d-math>N</d-math> from 1 to 1000 and shows where the samples end.</p>
-  <figure class="l-body nfe-fig">
+  <p>Fig. 9 runs DDPM with <d-math>N</d-math> from 1 to 1000 and shows where the samples end.</p>
+  <figure class="l-body nfe-fig hist-fig">
     <div class="slider-row">
       <span class="lbl">N</span>
       <span class="end left"></span>
@@ -526,11 +535,9 @@
       <span></span><span></span>
     </div>
     <div id="demo4-hist"></div>
-    <figcaption>Fig. 7. A histogram of where 4000 DDPM samples with <d-math>N</d-math> steps end, against <d-math>p_{\text{data}}</d-math>.
-      <div class="cap-more">Bars taller than 1.2 are cut and marked with a triangle.</div>
-    </figcaption>
+    <figcaption>Fig. 9. A histogram of where 4000 DDPM samples with <d-math>N</d-math> steps end, against <d-math>p_{\text{data}}</d-math>.</figcaption>
   </figure>
-  <p>With one step <d-math>c_1 = 1</d-math>, so each sample is <d-math>\hat{x}_0(x_1, 1)</d-math>, and all of them land between the first two modes, as Fig. 7 shows.
+  <p>With one step <d-math>c_1 = 1</d-math>, so each sample is <d-math>\hat{x}_0(x_1, 1)</d-math>, and all of them land between the first two modes, as Fig. 9 shows.
     With 2 steps the samples fill the gap between the two left modes and almost miss the mode at 2.2.
     With 5 steps they crowd into the modes too tightly.
     By 20 steps the histogram is close to <d-math>p_{\text{data}}</d-math>.</p>
@@ -543,7 +550,7 @@
     Then the true reverse step is close to a Gaussian, and the approximation holds.
     With a large step, the true reverse step can have several modes.
     One Gaussian cannot follow it.
-    In section 3 this showed up as a large <d-math>c_1</d-math> that pulls each step toward the average <d-math>\hat{x}_0</d-math>, as Fig. 6 and Fig. 7 show.</p>
+    In section 3 this showed up as a large <d-math>c_1</d-math> that pulls each step toward the average <d-math>\hat{x}_0</d-math>, as Fig. 8 and Fig. 9 show.</p>
   <p>So skipping steps, as the respacing of Improved DDPM <a class="cite" href="#ref-6">[6]</a> does, breaks the model's own assumption once the steps get large.
     <b>In DDPM the number of steps and the validity of the model are tied together.</b></p>
 
@@ -557,7 +564,8 @@
     Water molecules kicked it at random the whole way, so its path was very noisy.
     Tracing it back through every kick would be very hard.
     DDPM does not trace any one particle either.
-    It draws new jagged paths like these, run backward, so it needs tiny steps.</p>
+    It draws a new jagged path that looks like a forward path run backward, and it ends at some plausible start in the drop.
+    Each piece of such a path must be short, so DDPM needs tiny steps.</p>
   <p>Seen from far away, though, the cloud spreads smoothly.
     At each point the ink as a whole has one velocity.
     It is the net flow of ink there divided by the amount of ink there.
@@ -567,24 +575,53 @@
     We do not need the paths of single particles.
     We only need the distribution <d-math>p_t</d-math> at each time <d-math>t</d-math>, and <d-math>p_{\text{data}}</d-math> at the end.
     We want samples of <d-math>p_{\text{data}}</d-math>, not the true origin of each sample.</p>
+  <figure class="l-body setup-fig inkcup-fig">
+    <div class="inkcup-panels">
+      <div><div class="inkcup-title">Microscopic</div><canvas id="inkcup-micro" aria-label="ink particles, microscopic view"></canvas></div>
+      <div><div class="inkcup-title">Macroscopic</div><canvas id="inkcup-macro" aria-label="ink density and flow, macroscopic view"></canvas></div>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">t</span>
+      <span class="end left">drop (t = 0)</span>
+      <input id="inkcup-t" class="t-range" type="range" min="0" max="1" step="0.001" value="0.3" aria-label="t">
+      <span class="end">cloud (t = 1)</span>
+      <span id="inkcup-tval" class="val"></span>
+    </div>
+    <div class="demo-controls">
+      <button id="inkcup-play">Play</button>
+    </div>
+    <figcaption>Fig. 10. A drop of ink spreads in a cup, seen from above.
+      On the left, single ink particles jitter at random.
+      On the right, the same cloud is shown as a density with its flow velocity <d-math>v</d-math>, and dots that follow <d-math>v</d-math> move smoothly.
+      Both views give the same cloud at every <d-math>t</d-math>.
+      <details class="details">
+        <summary class="details-head">Details</summary>
+        <ul>
+          <li>The drop is a mix of three small Gaussian blobs. The ink density <d-math>c_t</d-math> follows the heat equation <d-math>\partial_t c = D\, \Delta c</d-math> with <d-math>D = 0.035</d-math>, in units where the cup has radius 1. Each blob keeps its center, and its variance grows by <d-math>2 D t</d-math>.</li>
+          <li>Each particle on the left moves as <d-math>x_0 + \sqrt{2D}\, W_t</d-math>, where <d-math>W_t</d-math> is a 2D Brownian motion. Its trail shows its last few moves. The blue particle shows its whole path so far.</li>
+          <li>The arrows on the right show <d-math>v = -D\, \nabla \log c_t</d-math>, the net flow of ink divided by the density. Their length is proportional to the speed, with the same scale at every <d-math>t</d-math>. The dots start at the same <d-math>x_0</d-math> as the particles on the left and follow <d-math>dx/dt = v</d-math>. The blue dot starts where the blue particle starts.</li>
+        </ul>
+      </details>
+    </figcaption>
+  </figure>
 
   <h3>The mean velocity</h3>
-  <p>For the math we use a simpler picture of the particles.
-    Keep the noising of section 0.
-    Draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and let <d-math>t</d-math> run.
-    Then <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> moves smoothly from its <d-math>x_0</d-math> to its <d-math>x_1</d-math>.
+  <p>Section 0 gives <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> one time <d-math>t</d-math> at a time.
+    Now draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and keep both fixed while <d-math>t</d-math> runs.
+    Then only <d-math>\alpha_t</d-math> and <d-math>\sigma_t</d-math> change, so <d-math>x_t</d-math> moves on a smooth curve from <d-math>x_0</d-math> to <d-math>x_1</d-math>.
+    It does not jitter like an ink particle, or like the forward chain, which draws fresh noise at every step.
+    Still, at every <d-math>t</d-math> it has the same distribution <d-math>p_t</d-math>.
     Write <d-math>\alpha_t'</d-math> and <d-math>\sigma_t'</d-math> for the derivatives in <d-math>t</d-math>.
     The velocity of <d-math>x_t</d-math> is</p>
   <d-math block>\dot{x}_t = \alpha_t' x_0 + \sigma_t' \varepsilon.</d-math>
-  <p>These particles do not jitter, but at every <d-math>t</d-math> they have the same distribution <d-math>p_t</d-math> as the forward process of section 0.</p>
   <p>Many particles pass through one point <d-math>x</d-math> at time <d-math>t</d-math>, each between its own <d-math>x_0</d-math> and its own <d-math>x_1</d-math>.
-    Fig. 8 shows their velocities and their mean.
+    Fig. 11 shows their velocities and their mean.
     Their mean is the conditional mean given <d-math>x_t = x</d-math>.</p>
   <d-math block>v(x, t) = \mathbb{E}\big[\alpha_t' x_0 + \sigma_t' \varepsilon \mid x_t = x\big]</d-math>
   <d-math block>= \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t)</d-math>
   <figure class="l-body setup-fig">
     <div id="demo5-flow"></div>
-    <figcaption>Fig. 8. Particles that pass through the same point <d-math>x_t</d-math> at time <d-math>t</d-math>, each on its way from its own <d-math>x_0</d-math> to its own <d-math>x_1</d-math>.
+    <figcaption>Fig. 11. Particles that pass through the same point <d-math>x_t</d-math> at time <d-math>t</d-math>, each on its way from its own <d-math>x_0</d-math> to its own <d-math>x_1</d-math>.
       Light arrows are their velocities, and the dark arrow is their mean <d-math>v(x_t, t)</d-math>.
       Sampling follows <d-math>v</d-math> backward, from <d-math>p_1</d-math> to <d-math>p_{\text{data}}</d-math>.
       The sketch is in two dimensions, and real paths are curved.</figcaption>
@@ -609,7 +646,47 @@
     Still, at each time <d-math>t</d-math> it gives a sample of <d-math>p_t</d-math>, and at <d-math>t = 0</d-math> a sample of <d-math>p_{\text{data}}</d-math>.
     This is exact for a perfect network.
     With the trained network it holds up to the network's error.
-    The ODE has no noise, so the same <d-math>x_1</d-math> always gives the same <d-math>x_0</d-math>.</p>
+    The ODE has no noise, so the same <d-math>x_1</d-math> always gives the same <d-math>x_0</d-math>.
+    Fig. 12 compares it with DDPM from one start.</p>
+  <figure class="l-body demo-fig">
+    <div id="demoode-plot"></div>
+    <div class="slider-row">
+      <span class="lbl">x<sub>1</sub></span>
+      <span class="end left">−3.5</span>
+      <input id="demoode-x" type="range" min="-3.5" max="3.5" step="0.01" value="0.5" aria-label="x1 (start noise)">
+      <span class="end">3.5</span>
+      <span id="demoode-xval" class="val"></span>
+    </div>
+    <div class="slider-row">
+      <span class="lbl">t</span>
+      <span class="end left">data (t = 0)</span>
+      <input id="demoode-t" class="t-range" type="range" min="0.001" max="1" step="0.001" value="0.001" aria-label="t">
+      <span class="end">noise (t = 1)</span>
+      <span id="demoode-tval" class="val"></span>
+    </div>
+    <div class="demo-controls">
+      <button id="demoode-play">Play</button>
+      <button id="demoode-noise">New noise</button>
+      <span id="demoode-readout" class="demo-readout"></span>
+      <span id="demoode-views" class="views" role="group" aria-label="camera view">
+        <button data-view="top">Top</button>
+        <button data-view="front">Front</button>
+        <button data-view="oblique">Oblique</button>
+      </span>
+    </div>
+    <figcaption><div class="fig-num">Fig. 12.</div>
+      From the same start <d-math>x_1</d-math>, the probability-flow ODE (black) follows one smooth path, while DDPM runs (colored) jitter and can end in different modes.
+      Both end with the same distribution <d-math>p_{\text{data}}</d-math>.
+      <details class="details">
+        <summary class="details-head">Details</summary>
+        <ul>
+          <li>The surface and the controls are those of Fig. 6. Play runs <d-math>t</d-math> from 1 to 0. New noise redraws only the DDPM runs, and the ODE path stays the same.</li>
+          <li>The black path is the exact ODE solution. In 1D two ODE paths cannot cross, so it keeps the quantile of its start, <d-math>x_t = F_t^{-1}\big(F_1(x_1)\big)</d-math> with <d-math>F_t</d-math> the cdf of <d-math>p_t</d-math>.</li>
+          <li>The colored runs use the DDPM sampler of section 1 with 1000 steps and the exact <d-math>\hat{\varepsilon}</d-math>.</li>
+        </ul>
+      </details>
+    </figcaption>
+  </figure>
 
   <h3>Proof</h3>
   <details class="proof">
@@ -643,7 +720,6 @@
     With the ODE, <d-math>v</d-math> does not depend on the step size.
     A large step only leaves a discretization error, the gap between the solver's path and the exact path.
     For a solver of order <d-math>k</d-math>, this error shrinks like <d-math>h^k</d-math> once the step size <d-math>h</d-math> is small enough.
-    Near <d-math>t = 0</d-math>, <d-math>v</d-math> changes fast, and section 5 handles this by stepping in the log-SNR <d-math>\lambda</d-math>.
     So fast sampling becomes one question.
     How well can we solve this ODE in a few steps?</p>
   <table class="compare">
@@ -655,15 +731,10 @@
   <p><b>Few steps no longer break the model's assumption. They only leave the solver's error.</b></p>
 
   <h3>Solvers ahead</h3>
-  <p>Many solvers build on this view.
-    DDIM <a class="cite" href="#ref-3">[3]</a> holds <d-math>\hat{\varepsilon}</d-math> fixed over each step, so it is a first-order solver.
-    DEIS <a class="cite" href="#ref-4">[4]</a> and DPM-Solver <a class="cite" href="#ref-5">[5]</a> both solve the linear part of the ODE exactly and approximate only the network term.
-    DEIS fits a polynomial through the <d-math>\hat{\varepsilon}</d-math> of the last few steps, so it needs one network call per step.
-    DPM-Solver spends extra network calls inside each step instead.
-    DPM-Solver++ <a class="cite" href="#ref-8">[8]</a> does the same with <d-math>\hat{x}_0</d-math> in place of <d-math>\hat{\varepsilon}</d-math>.
-    The true <d-math>\hat{x}_0</d-math> stays within the range of the data, while an error in <d-math>\hat{\varepsilon}</d-math> enters <d-math>\hat{x}_0</d-math> multiplied by <d-math>\sigma_t / \alpha_t</d-math>.
-    So DPM-Solver++ stays stable even with very few steps.
-    Section 5 explains each solver, and section 6 compares them on our 1D example.</p>
+  <p>Section 5 looks at four solvers for this ODE.
+    They are DDIM <a class="cite" href="#ref-3">[3]</a>, DEIS <a class="cite" href="#ref-4">[4]</a>, DPM-Solver <a class="cite" href="#ref-5">[5]</a> and DPM-Solver++ <a class="cite" href="#ref-8">[8]</a>.
+    They differ in how they approximate <d-math>v</d-math> over one step.
+    Section 6 compares them on our 1D example.</p>
   <h2 id="one-step-three-ways">5. One step, three ways</h2>
   <h3>DDIM, the first solver</h3>
   <p>Outside this 1D toy example the ODE has no closed form, so we solve it in <d-math>N</d-math> steps on a time grid <d-math>t_N = 1 > \cdots > t_0</d-math>, with <d-math>t_0</d-math> at or near 0.
@@ -684,10 +755,10 @@
     <b>DDIM keeps more of <d-math>x_i</d-math> than DDPM and adds no noise.</b></p>
   <p>Over a step, DDIM holds <d-math>\hat{\varepsilon}</d-math> fixed at its value at <d-math>t_i</d-math>.
     For a step of length <d-math>h</d-math> in <d-math>\lambda</d-math>, its error per step is of order <d-math>h^2</d-math>.
-    So it is a first-order solver, as the Details of Fig. 9 explain.
-    Fig. 9 runs DDIM from five starts.
+    So it is a first-order solver, as the Details of Fig. 13 explain.
+    Fig. 13 runs DDIM from five starts.
     Each step keeps the prediction made at its start, so it misses how the exact path bends.
-    Fig. 9 draws each step as a straight segment.
+    Fig. 13 draws each step as a straight segment.
     The gap between where DDIM lands and the gray path is the solver's error, and it shrinks as <d-math>N</d-math> grows.
     The mean error of <d-math>x_0</d-math> falls from 1.29 with one step to 0.02 with 50 steps.
     With 10 steps or fewer, the top start still lands well below the narrow mode at 2.2.</p>
@@ -708,7 +779,7 @@
       <span id="demo5-readout" class="demo-readout"></span>
     </div>
     <div id="demo5-ddim"></div>
-    <figcaption>Fig. 9. DDIM with <d-math>N</d-math> steps (blue) from the 10%, 30%, 50%, 70% and 90% quantiles of <d-math>p_1</d-math>.
+    <figcaption>Fig. 13. DDIM with <d-math>N</d-math> steps (blue) from the 10%, 30%, 50%, 70% and 90% quantiles of <d-math>p_1</d-math>.
       Dots mark the steps.
       Gray lines are the exact ODE paths.
       The readout is the mean of <d-math>|x_0^{\text{DDIM}} - x_0^{\text{exact}}|</d-math> over the five starts.
@@ -716,7 +787,7 @@
         <summary class="details-head">Details</summary>
         <ul>
           <li>In 1D two ODE paths cannot cross, so the exact path keeps each sample's quantile, <d-math>x_t = F_t^{-1}\big(F_1(x_1)\big)</d-math> with <d-math>F_t</d-math> the cdf of <d-math>p_t</d-math>. The gray lines are these exact paths for the 10%, 20% and up to 90% quantiles.</li>
-          <li>The steps are uniform in the log-SNR <d-math>\lambda</d-math>, as Fig. 3 shows for 10 steps. So they are short near <d-math>t = 0</d-math>. The grid ends at <d-math>t = 0.001</d-math>, and the error is measured there.</li>
+          <li>The steps are uniform in the log-SNR <d-math>\lambda</d-math>, as Fig. 4 shows for 10 steps. So they are short near <d-math>t = 0</d-math>. The grid ends at <d-math>t = 0.001</d-math>, and the error is measured there.</li>
           <li>Written in <d-math>\lambda</d-math>, the DDIM step is exact when <d-math>\hat{\varepsilon}</d-math> stays constant along the path. Its error over one step of length <d-math>h</d-math> in <d-math>\lambda</d-math> is of order <d-math>h^2</d-math>. Over <d-math>N</d-math> steps this adds up to an error of order <d-math>1/N</d-math>, which is what first order means. The rest of this section derives this form of the step.</li>
           <li>From 20 to 50 steps the mean error falls by a factor of 2.7. A first-order solver would give 50/20 = 2.5.</li>
         </ul>
@@ -725,7 +796,7 @@
   </figure>
 
   <p>In log-SNR <d-math>\lambda = \log(\alpha/\sigma)</d-math> the linear part of the ODE is solved exactly, so the samplers differ only in how they <b>approximate ε̂</b> over a step.</p>
-  <figure class="l-body">
+  <figure class="l-body demo-fig">
     <div id="demo6-plot"></div>
     <div class="slider-row">
       <span class="lbl">x<sub>1</sub></span>
@@ -752,6 +823,7 @@
       <span id="demo6-readout" class="demo-readout"></span>
     </div>
     <figcaption>
+      <div class="fig-num">Fig. 14.</div>
       <dl class="key">
         <dt>Black curve</dt><dd>exact ε̂ along the exact ODE path through x<sub>t</sub>; gray band: the step [λ<sub>t</sub>, λ<sub>s</sub>].</dd>
         <dt>Blue</dt><dd>DDIM: ε̂ held at its value at λ<sub>t</sub> (drawn wider, so it shows where another line covers it).</dd>
@@ -780,7 +852,7 @@
   </figure>
   <h2 id="speed-vs-accuracy">6. Speed vs accuracy</h2>
   <p>At equal NFE, <b>DEIS</b> is the most accurate here at every NFE; DPM-Solver-2 overshoots with few, large steps and beats DDIM only from about 15 NFE.</p>
-  <figure class="l-body">
+  <figure class="l-body demo-fig">
     <div id="demo7-plot"></div>
     <div class="slider-row" style="grid-template-columns: 2.6em 6.6em 1fr 6.6em 5ch;">
       <span class="lbl">NFE</span>
@@ -794,6 +866,7 @@
     </div>
     <div id="demo7-hist"></div>
     <figcaption>
+      <div class="fig-num">Fig. 15.</div>
       <dl class="key">
         <dt>Chart</dt><dd>mean distance of each solver's x<sub>0</sub> from the exact ODE's x<sub>0</sub>, against NFE, log-log. Dashed gray: slopes of order 1, 2 and 3.</dd>
         <dt>Lower panels</dt><dd>endpoints of 2000 samples at the chosen NFE; dark curve: p<sub>data</sub>. Gray counts at the ends: samples outside [−4, 4].</dd>
@@ -837,16 +910,17 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=64" charset="utf-8"></script>
-<script src="js/solvers.js?v=64"></script>
-<script src="js/setup.js?v=64"></script>
-<script type="module" src="js/demo0.js?v=64"></script>
-<script type="module" src="js/demo1.js?v=64"></script>
-<script type="module" src="js/demo2.js?v=64"></script>
-<script type="module" src="js/demo4.js?v=64"></script>
-<script src="js/demo5.js?v=64"></script>
-<script src="js/demo6.js?v=64"></script>
-<script src="js/demo7.js?v=64"></script>
+<script src="js/core.js?v=65" charset="utf-8"></script>
+<script src="js/solvers.js?v=65"></script>
+<script src="js/setup.js?v=65"></script>
+<script type="module" src="js/demo0.js?v=65"></script>
+<script type="module" src="js/demo1.js?v=65"></script>
+<script type="module" src="js/demo2.js?v=65"></script>
+<script type="module" src="js/demo4.js?v=65"></script>
+<script src="js/inkcup.js?v=65"></script>
+<script src="js/demo5.js?v=65"></script>
+<script src="js/demo6.js?v=65"></script>
+<script src="js/demo7.js?v=65"></script>
 
 </body>
 </html>
