@@ -239,7 +239,7 @@
       </span>
     </div>
     <figcaption>
-      <div class="fig-num">Fig. 3.</div>
+      <div class="fig-num">Fig. 3. The forward process moves one data point <d-math>x_0</d-math> toward noise.</div>
       <dl class="key">
         <dt>Surface</dt><dd>The density of the noisy data. Solid is the data at t = 0, dashed is the noise at t = 1. The outlined curve is the density at the current t.</dd>
         <dt>Colored lines</dt><dd>Four noising runs from one data point x<sub>0</sub>.</dd>
@@ -357,7 +357,7 @@
       </span>
     </div>
     <figcaption>
-      <div class="fig-num">Fig. 6.</div>
+      <div class="fig-num">Fig. 6. DDPM sampling runs from one start <d-math>x_1</d-math> on the density surface <d-math>p_t</d-math>.</div>
       <dl class="key">
         <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time. The solid curve is the data at t = 0, and the dashed curve is p<sub>1</sub>, close to N(0, 1).</dd>
         <dt>Colored lines</dt><dd>Four sampling runs from the same start x<sub>1</sub>. Fresh noise is added at every step.</dd>
@@ -552,7 +552,8 @@
     One Gaussian cannot follow it.
     In section 3 this showed up as a large <d-math>c_1</d-math> that pulls each step toward the average <d-math>\hat{x}_0</d-math>, as Fig. 8 and Fig. 9 show.</p>
   <p>So skipping steps, as the respacing of Improved DDPM <a class="cite" href="#ref-6">[6]</a> does, breaks the model's own assumption once the steps get large.
-    <b>In DDPM the number of steps and the validity of the model are tied together.</b></p>
+    <b>In DDPM the number of steps and the validity of the model are tied together.</b>
+    To sample with few steps, we have to stop copying these paths.</p>
 
   <h3>Particles and flow</h3>
   <p>Think of a drop of ink in a glass of water.
@@ -573,8 +574,8 @@
     A point carried by this flow does not end where any one ink particle began.
     Still, the cloud gathers back into the shape of the drop.
     We do not need the paths of single particles.
-    We only need the distribution <d-math>p_t</d-math> at each time <d-math>t</d-math>, and <d-math>p_{\text{data}}</d-math> at the end.
-    We want samples of <d-math>p_{\text{data}}</d-math>, not the true origin of each sample.</p>
+    We want samples of <d-math>p_{\text{data}}</d-math>, not the true origin of each sample.
+    So all we need is the flow velocity <d-math>v</d-math> at every point and time.</p>
   <figure class="l-body setup-fig inkcup-fig">
     <div class="inkcup-panels">
       <div><div class="inkcup-title">Microscopic</div><canvas id="inkcup-micro" aria-label="ink particles, microscopic view"></canvas></div>
@@ -604,9 +605,13 @@
       </details>
     </figcaption>
   </figure>
+  <p>For the ink, <d-math>v</d-math> comes from the density <d-math>c_t</d-math>, which we can watch.
+    For our data we do not know <d-math>p_t</d-math>.
+    So we need another way to compute <d-math>v</d-math>.</p>
 
-  <h3>The mean velocity</h3>
-  <p>Section 0 gives <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> one time <d-math>t</d-math> at a time.
+  <h3>Computing <d-math>v</d-math></h3>
+  <p>To compute <d-math>v</d-math>, we look at particles whose velocity we can write down.
+    Section 0 gives <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> one time <d-math>t</d-math> at a time.
     Now draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and keep both fixed while <d-math>t</d-math> runs.
     Then only <d-math>\alpha_t</d-math> and <d-math>\sigma_t</d-math> change, so <d-math>x_t</d-math> moves on a smooth curve from <d-math>x_0</d-math> to <d-math>x_1</d-math>.
     It does not jitter like an ink particle, or like the forward chain, which draws fresh noise at every step.
@@ -626,14 +631,40 @@
       Sampling follows <d-math>v</d-math> backward, from <d-math>p_1</d-math> to <d-math>p_{\text{data}}</d-math>.
       The sketch is in two dimensions, and real paths are curved.</figcaption>
   </figure>
-  <p>The density changes only through the net flow at each point.
-    Moving every particle with <d-math>v</d-math> keeps the net flow, so the density changes in the same way, as the proof below shows.
-    This <d-math>v</d-math> is the same kind of velocity as the ink's, the net flow divided by the density.</p>
+  <p>This <d-math>v</d-math> is the ink's flow velocity again, the net flow divided by the density.
+    Moving every particle with <d-math>v</d-math> keeps the net flow, so the density changes in the same way.
+    The proof below makes this exact.</p>
+
+  <h3>Proof</h3>
+  <details class="proof">
+    <summary>Show proof</summary>
+    <p>Let <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> be the particles above, so <d-math>x_t</d-math> has density <d-math>p_t</d-math> and its mean velocity given <d-math>x_t = x</d-math> is <d-math>v(x, t)</d-math>.
+      Let <d-math>\varphi</d-math> be any smooth test function with compact support.
+      Here <d-math>\varphi'</d-math> is the derivative in <d-math>x</d-math>.
+      Given <d-math>x_t</d-math>, the factor <d-math>\varphi'(x_t)</d-math> is a constant.
+      So we may replace <d-math>\dot{x}_t</d-math> by its mean given <d-math>x_t</d-math>.</p>
+    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(x_t)] = \mathbb{E}\big[\varphi'(x_t)\, \dot{x}_t\big] = \mathbb{E}\big[\varphi'(x_t)\, \mathbb{E}[\dot{x}_t \mid x_t]\big]</d-math>
+    <d-math block>= \mathbb{E}\big[\varphi'(x_t)\, v(x_t, t)\big]</d-math>
+    <p>Now let <d-math>y_t</d-math> solve <d-math>dy/dt = v(y, t)</d-math> with <d-math>y_1 \sim p_1</d-math>.
+      Its velocity is <d-math>v(y_t, t)</d-math> itself, so the same identity holds.</p>
+    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(y_t)] = \mathbb{E}\big[\varphi'(y_t)\, v(y_t, t)\big]</d-math>
+    <p>Write <d-math>\rho_t</d-math> for the density of <d-math>y_t</d-math>.
+      Written as integrals, the first identity becomes the line below.
+      The last step integrates by parts.</p>
+    <d-math block>\int \varphi\, \partial_t p_t\, dx = \int \varphi'\, v\, p_t\, dx = -\int \varphi\, \partial_x (p_t\, v)\, dx</d-math>
+    <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>\rho_t</d-math>.
+      So <d-math>p_t</d-math> and <d-math>\rho_t</d-math> both solve the continuity equation below.
+      It says that the density changes only through the net flow <d-math>p\, v</d-math>, so <d-math>v</d-math> is the velocity of that flow.</p>
+    <d-math block>\partial_t p + \partial_x (p\, v) = 0</d-math>
+    <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
+      For our Gaussian mixture and <d-math>t > 0</d-math>, <d-math>v</d-math> is smooth and Lipschitz in <d-math>x</d-math>, so this equation has only one solution from a given <d-math>p_1</d-math>.
+      So <d-math>\rho_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
+  </details>
 
   <h3>The trained network gives <d-math>v</d-math></h3>
-  <p>Do we need a new model to learn <d-math>v</d-math>?
+  <p>The formula for <d-math>v</d-math> needs the conditional means <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math>.
+    Do we need a new model to learn them?
     We do not.
-    The formula needs only the conditional means <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math>.
     Section 2 showed that the DDPM loss trains the network to output exactly the conditional mean <d-math>\hat{\varepsilon}</d-math>.
     Then <d-math>\hat{x}_0 = (x - \sigma_t \hat{\varepsilon}) / \alpha_t</d-math> follows.
     So the network we already trained gives <d-math>v</d-math>.
@@ -644,9 +675,6 @@
   <p>This is the probability-flow ODE <a class="cite" href="#ref-2">[2]</a>.
     Its path is not the noising path of any one sample.
     Still, at each time <d-math>t</d-math> it gives a sample of <d-math>p_t</d-math>, and at <d-math>t = 0</d-math> a sample of <d-math>p_{\text{data}}</d-math>.
-    This is exact for a perfect network.
-    With the trained network it holds up to the network's error.
-    The ODE has no noise, so the same <d-math>x_1</d-math> always gives the same <d-math>x_0</d-math>.
     Fig. 12 compares it with DDPM from one start.</p>
   <figure class="l-body demo-fig">
     <div id="demoode-plot"></div>
@@ -674,8 +702,7 @@
         <button data-view="oblique">Oblique</button>
       </span>
     </div>
-    <figcaption><div class="fig-num">Fig. 12.</div>
-      From the same start <d-math>x_1</d-math>, the probability-flow ODE (black) follows one smooth path, while DDPM runs (colored) jitter and can end in different modes.
+    <figcaption>Fig. 12. From the same start <d-math>x_1</d-math>, the probability-flow ODE (black) follows one smooth path, while DDPM runs (colored) jitter and can end in different modes.
       Both end with the same distribution <d-math>p_{\text{data}}</d-math>.
       <details class="details">
         <summary class="details-head">Details</summary>
@@ -688,38 +715,13 @@
     </figcaption>
   </figure>
 
-  <h3>Proof</h3>
-  <details class="proof">
-    <summary>Show proof</summary>
-    <p>Let <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> be the particles above, so <d-math>x_t</d-math> has density <d-math>p_t</d-math> and its mean velocity given <d-math>x_t = x</d-math> is <d-math>v(x, t)</d-math>.
-      Let <d-math>\varphi</d-math> be any smooth test function with compact support.
-      Here <d-math>\varphi'</d-math> is the derivative in <d-math>x</d-math>.
-      Given <d-math>x_t</d-math>, the factor <d-math>\varphi'(x_t)</d-math> is a constant.
-      So we may replace <d-math>\dot{x}_t</d-math> by its mean given <d-math>x_t</d-math>.</p>
-    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(x_t)] = \mathbb{E}\big[\varphi'(x_t)\, \dot{x}_t\big] = \mathbb{E}\big[\varphi'(x_t)\, \mathbb{E}[\dot{x}_t \mid x_t]\big]</d-math>
-    <d-math block>= \mathbb{E}\big[\varphi'(x_t)\, v(x_t, t)\big]</d-math>
-    <p>Now let <d-math>y_t</d-math> solve the ODE with <d-math>y_1 \sim p_1</d-math>.
-      Its velocity is <d-math>v(y_t, t)</d-math> itself, so the same identity holds.</p>
-    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(y_t)] = \mathbb{E}\big[\varphi'(y_t)\, v(y_t, t)\big]</d-math>
-    <p>Write <d-math>\rho_t</d-math> for the density of <d-math>y_t</d-math>.
-      Written as integrals, the first identity becomes the line below.
-      The last step integrates by parts.</p>
-    <d-math block>\int \varphi\, \partial_t p_t\, dx = \int \varphi'\, v\, p_t\, dx = -\int \varphi\, \partial_x (p_t\, v)\, dx</d-math>
-    <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>\rho_t</d-math>.
-      So <d-math>p_t</d-math> and <d-math>\rho_t</d-math> both solve the continuity equation below.
-      It says that the density changes only through the net flow <d-math>p\, v</d-math>, so <d-math>v</d-math> is the velocity of that flow.</p>
-    <d-math block>\partial_t p + \partial_x (p\, v) = 0</d-math>
-    <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
-      For our Gaussian mixture and <d-math>t > 0</d-math>, <d-math>v</d-math> is smooth and Lipschitz in <d-math>x</d-math>, so this equation has only one solution from a given <d-math>p_1</d-math>.
-      So <d-math>\rho_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
-  </details>
-
   <h3>What changes</h3>
-  <p>With DDPM, fast sampling fights the model's own assumption.
+  <p>Sampling is now solving an ODE whose velocity the network gives.
+    This changes what a large step costs.
+    With DDPM, fast sampling fights the model's own assumption.
     A large step makes the Gaussian step wrong.
     With the ODE, <d-math>v</d-math> does not depend on the step size.
     A large step only leaves a discretization error, the gap between the solver's path and the exact path.
-    For a solver of order <d-math>k</d-math>, this error shrinks like <d-math>h^k</d-math> once the step size <d-math>h</d-math> is small enough.
     So fast sampling becomes one question.
     How well can we solve this ODE in a few steps?</p>
   <table class="compare">
@@ -823,7 +825,7 @@
       <span id="demo6-readout" class="demo-readout"></span>
     </div>
     <figcaption>
-      <div class="fig-num">Fig. 14.</div>
+      <div class="fig-num">Fig. 14. The exact <d-math>\hat{\varepsilon}</d-math> over one step, and how DDIM, DEIS-3 and DPM-Solver-2 approximate it.</div>
       <dl class="key">
         <dt>Black curve</dt><dd>exact ε̂ along the exact ODE path through x<sub>t</sub>; gray band: the step [λ<sub>t</sub>, λ<sub>s</sub>].</dd>
         <dt>Blue</dt><dd>DDIM: ε̂ held at its value at λ<sub>t</sub> (drawn wider, so it shows where another line covers it).</dd>
@@ -866,7 +868,7 @@
     </div>
     <div id="demo7-hist"></div>
     <figcaption>
-      <div class="fig-num">Fig. 15.</div>
+      <div class="fig-num">Fig. 15. How far each solver lands from the exact ODE for a given number of network calls, and where its samples end.</div>
       <dl class="key">
         <dt>Chart</dt><dd>mean distance of each solver's x<sub>0</sub> from the exact ODE's x<sub>0</sub>, against NFE, log-log. Dashed gray: slopes of order 1, 2 and 3.</dd>
         <dt>Lower panels</dt><dd>endpoints of 2000 samples at the chosen NFE; dark curve: p<sub>data</sub>. Gray counts at the ends: samples outside [−4, 4].</dd>
@@ -910,17 +912,17 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=65" charset="utf-8"></script>
-<script src="js/solvers.js?v=65"></script>
-<script src="js/setup.js?v=65"></script>
-<script type="module" src="js/demo0.js?v=65"></script>
-<script type="module" src="js/demo1.js?v=65"></script>
-<script type="module" src="js/demo2.js?v=65"></script>
-<script type="module" src="js/demo4.js?v=65"></script>
-<script src="js/inkcup.js?v=65"></script>
-<script src="js/demo5.js?v=65"></script>
-<script src="js/demo6.js?v=65"></script>
-<script src="js/demo7.js?v=65"></script>
+<script src="js/core.js?v=66" charset="utf-8"></script>
+<script src="js/solvers.js?v=66"></script>
+<script src="js/setup.js?v=66"></script>
+<script type="module" src="js/demo0.js?v=66"></script>
+<script type="module" src="js/demo1.js?v=66"></script>
+<script type="module" src="js/demo2.js?v=66"></script>
+<script type="module" src="js/demo4.js?v=66"></script>
+<script src="js/inkcup.js?v=66"></script>
+<script src="js/demo5.js?v=66"></script>
+<script src="js/demo6.js?v=66"></script>
+<script src="js/demo7.js?v=66"></script>
 
 </body>
 </html>
