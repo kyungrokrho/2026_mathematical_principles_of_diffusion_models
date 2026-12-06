@@ -173,7 +173,7 @@
   <ol start="4">
     <li><a href="#sampling-ode">Sampling is solving an ODE</a></li>
     <li><a href="#one-step-three-ways">One step, three ways</a></li>
-    <li><a href="#speed-vs-accuracy">Speed vs accuracy</a></li>
+    <li><a href="#comparison">Comparison</a></li>
   </ol>
   <ul class="toc-tail">
     <li><a href="#references">References</a></li>
@@ -1038,41 +1038,80 @@
   </table>
   <p>The real cost of sampling is the number of network calls, the NFE, not the number of steps.
     Section 6 compares the three solvers at equal NFE.</p>
-  <h2 id="speed-vs-accuracy">6. Speed vs accuracy</h2>
-  <p>At equal NFE, <b>DEIS</b> is the most accurate here at every NFE; DPM-Solver-2 overshoots with few, large steps and beats DDIM only from about 15 NFE.</p>
+  <h2 id="comparison">6. Comparison</h2>
+  <p>Section 5 gave three guesses of the average slope over one step.
+    Here each guess runs a whole path.
+    Fig. 19 starts DDIM, DEIS and DPM-Solver-2 from the same <d-math>x_1</d-math> and gives them the same budget of network calls.
+    DDIM and DEIS spend one call per step, so they take as many steps as the budget.
+    DPM-Solver-2 spends two calls per step, so it takes half as many.
+    The dark line is the exact path.
+    The error of a solver is the distance between its end point and the exact end point.</p>
   <figure class="l-body demo-fig">
     <div id="demo7-plot"></div>
-    <div class="slider-row" style="grid-template-columns: 2.6em 6.6em 1fr 6.6em 5ch;">
+    <div class="slider-row">
+      <span class="lbl">x<sub>1</sub></span>
+      <span class="end left">−3.5</span>
+      <input id="demo7-x" type="range" min="-3.5" max="3.5" step="0.01" value="1.5" aria-label="x1 (start noise)">
+      <span class="end">3.5</span>
+      <span id="demo7-xval" class="val"></span>
+    </div>
+    <div class="slider-row">
       <span class="lbl">NFE</span>
-      <span class="end left">3</span>
-      <input id="demo7-n" type="range" min="0" max="10" step="1" value="5" aria-label="NFE">
-      <span class="end">100</span>
+      <span class="end left">4</span>
+      <input id="demo7-n" type="range" min="0" max="8" step="1" value="3" aria-label="NFE (network calls)">
+      <span class="end">20</span>
       <span id="demo7-nval" class="val"></span>
     </div>
     <div class="demo-controls">
       <span id="demo7-readout" class="demo-readout" style="white-space: normal;"></span>
+      <span id="demo7-views" class="views" role="group" aria-label="camera view">
+        <button data-view="top">Top</button>
+        <button data-view="front">Front</button>
+        <button data-view="oblique">Oblique</button>
+      </span>
     </div>
-    <div id="demo7-hist"></div>
+    <div id="demo7-err"></div>
     <figcaption>
-      <div class="fig-num">Fig. 19. How far each solver lands from the exact ODE for a given number of network calls, and where its samples end.</div>
+      <div class="fig-num">Fig. 19. DDIM, DEIS and DPM-Solver-2 from one start <d-math>x_1</d-math> with the same number of network calls, on the density surface <d-math>p_t</d-math>.</div>
       <dl class="key">
-        <dt>Chart</dt><dd>mean distance of each solver's x<sub>0</sub> from the exact ODE's x<sub>0</sub>, against NFE, log-log. Dashed gray: slopes of order 1, 2 and 3.</dd>
-        <dt>Lower panels</dt><dd>endpoints of 2000 samples at the chosen NFE; dark curve: p<sub>data</sub>. Gray counts at the ends: samples outside [−4, 4].</dd>
-        <dt>W<sub>1</sub></dt><dd>distance from the samples to p<sub>data</sub> (lower is better).</dd>
-        <dt>Controls</dt><dd>NFE slider, or click the chart.</dd>
+        <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time, as in Fig. 6.</dd>
+        <dt>Dark line</dt><dd>The exact ODE path from x<sub>1</sub>. Its end point is the target.</dd>
+        <dt>Colored lines</dt><dd>DDIM (blue), DEIS with three points (green) and DPM-Solver-2 (orange). Small dots are the states at the grid times. Large dots are the end points.</dd>
+        <dt>Chart</dt><dd>The mean error over 2000 starts against NFE, on a log scale. The gray line marks the chosen NFE.</dd>
+        <dt>Controls</dt><dd>Set the start with x<sub>1</sub> and the budget with NFE, or click the chart. Drag to rotate the view.</dd>
       </dl>
       <div class="details">
         <span class="details-head">Details</span>
         <ul>
-          <li>Starts: <d-math>x_1 \sim p_1</d-math>, the exact marginal at <d-math>t = 1</d-math> (close to <d-math>\mathcal{N}(0, 1)</d-math>): <d-math>x_1 = F_1^{-1}\big((i + \tfrac12)/2000\big)</d-math> for <d-math>i = 0</d-math> to 1999, the same for every solver and NFE. Exact endpoint: in 1D the exact path keeps each sample's quantile, so <d-math>x_0 = F_0^{-1}(F_1(x_1))</d-math>. Error: the mean of <d-math>|x_0^{\text{solver}} - x_0|</d-math> over the 2000 starts.</li>
-          <li><d-math>W_1 = \int |F_n(x) - F(x)|\, dx</d-math> with the exact cdf <d-math>F</d-math> of <d-math>p_{\text{data}}</d-math>. The exact ODE from these starts has <d-math>W_1</d-math> = <span id="demo7-w1exact"></span>, so <d-math>W_1</d-math> shows the solver's error alone.</li>
-          <li>NFE accounting, all on grids uniform in <d-math>\lambda</d-math>: DDIM and DEIS take NFE steps of 1 call each (DEIS reuses earlier values). Our DEIS fits its polynomial in <d-math>\lambda</d-math>, not in <d-math>t</d-math> as the original tAB-DEIS does. DPM-Solver-2 takes NFE/2 steps of 2 calls; an odd NFE adds one final DDIM step.</li>
-          <li>Measured slopes from 50 to 100 NFE: about 1.0 for DDIM, 2.4 for DEIS-2, 1.8 for DPM-Solver-2, and ≈2.7 for DEIS-3 (not 3: its first, low-order steps cap it in the limit).</li>
-          <li>With NFE <d-math>\le 6</d-math>, DPM-Solver-2's steps are huge (<d-math>h \approx 2.5</d-math>&ndash;<d-math>4</d-math>). The weight <d-math>e^{-\lambda}</d-math> then sits near <d-math>\lambda_t</d-math>, yet it applies the midpoint's ε̂, taken from an inaccurate half step, to the whole step, and overshoots; its error is not even monotone there. Its order-2 behavior shows from about 10 NFE.</li>
+          <li>The exact path keeps the quantile of its start, <d-math>x_t = F_t^{-1}\big(F_1(x_1)\big)</d-math>, as in Fig. 13.</li>
+          <li>Every grid is uniform in <d-math>\lambda</d-math> and runs from <d-math>t = 1</d-math> to <d-math>t = 0.001</d-math>. The trial points of DPM-Solver-2 are not drawn.</li>
+          <li>DEIS uses the values of <d-math>\hat{\varepsilon}</d-math> from its own earlier steps. Its first two steps have fewer values and use a lower degree. It fits its polynomial in <d-math>\lambda</d-math>, not in <d-math>t</d-math> as the original tAB-DEIS does.</li>
+          <li>The readout is for the one start of the slider. The chart uses the starts <d-math>x_1 = F_1^{-1}\big((i + \tfrac12)/2000\big)</d-math> for <d-math>i = 0</d-math> to 1999, the same for every solver and NFE.</li>
+          <li>End points beyond <d-math>x = \pm 4</d-math> are drawn at the edge of the surface. The budget starts at 4. With 2 calls DPM-Solver-2 takes a single step, and its mean error is about 19.</li>
         </ul>
       </div>
     </figcaption>
   </figure>
+  <p><b>Watch this.</b> Set NFE to 4 and look at the orange path.
+    Its two long steps leave the exact path far behind.
+    Now raise NFE.
+    All three end dots close in on the dark one, and the green dot gets there first.
+    Then set <d-math>x_1</d-math> to 1.
+    This start lies near the border between two modes.
+    There DDIM ends in the wrong mode even with 20 calls.
+    DEIS needs 14 calls to find the right mode, and DPM-Solver-2 needs only 8.</p>
+  <p>One start can mislead, so the chart averages over 2000 starts.
+    DEIS is the most accurate at every budget.
+    With 10 calls its mean error is 0.025, about seven times smaller than the 0.18 of DDIM.
+    DPM-Solver-2 has only half as many steps.
+    With fewer than 12 calls its steps are so long that the trial point misleads it.
+    With 4 calls its mean error is 2.5, against 0.41 for DDIM.
+    From 12 calls on it beats DDIM, and with 20 calls its error is 0.034 against 0.088.
+    Going from 10 to 20 calls halves the error of DDIM, as first order predicts.
+    The other two gain about a factor of five.</p>
+  <p><b>At a fixed budget, a better guess of the slope beats more steps.</b>
+    These numbers hold for our 1D example with the exact <d-math>\hat{\varepsilon}</d-math>.
+    With a trained network in many dimensions the gaps differ, so the ranking is a guide and not a rule.</p>
 
   <h2 id="references">References</h2>
   <ol class="refs">
@@ -1108,7 +1147,7 @@
 <script src="js/inkcup.js?v=72"></script>
 <script src="js/demo5.js?v=72"></script>
 <script src="js/demo6.js?v=72"></script>
-<script src="js/demo7.js?v=72"></script>
+<script type="module" src="js/demo7.js?v=72"></script>
 
 </body>
 </html>
