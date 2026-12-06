@@ -1,30 +1,30 @@
-// demo6.js (section 5, Figs. 13 to 15): the coordinates y = x / alpha_t and rho = sigma_t / alpha_t,
-// in which the probability-flow ODE reads dy/drho = epshat. Plain SVG; classic script, needs core.js,
-// solvers.js and setup.js (globals).
-//   Fig. 13 (#sec5-rho): rho_t against t for our schedule (svgPlot from setup.js).
-//   Fig. 14 (#sec5-eps): two panels. Left, the marginal p_1 drawn sideways (x vertical) with a draggable
-//     start x1. Right, epshat along the exact ODE path from x1 against log rho, noise (rho_1) on the left
-//     and the grid's last rho on the right; dots at the times of logSnrGrid(10), evenly spaced on this axis.
-//   Fig. 15 (#sec5-ddim): one DDIM step in the (rho, y) plane, rho in [0, 2] (linear). Gray: the exact
-//     path from x1 = X1. The step starts on it at rho_t = RT and ends at rho_s (slider). Blue: the step
-//     along the tangent (arrow), dashed on to rho = 0, where it hits x0hat = y_t - rho_t epshat_t.
-//     Bracket: DDIM's point against the exact point at rho_s.
-// The exact path keeps the quantile of its start: x_t = F_t^{-1}(F_1(x1)) (core.js); the grid ends at
-// T_MIN, where rho is about 0.006 and alpha about 1.
+// demo6.js (section 5, Fig. 13): one solver step in the coordinates y = x / alpha_t and
+// rho = sigma_t / alpha_t, where the probability-flow ODE reads dy/drho = epshat. Plain SVG; classic
+// script, needs core.js and solvers.js (globals).
+//   #sec5-step: the plane of rho (linear, noise left, data right) and y. Gray: the exact path from
+//   x1 = X1. The step starts on it at rho_t = RT and ends at rho_s (slider). Buttons pick DDIM, DEIS,
+//   DPM-Solver or All. Each solver draws a straight segment from y_t to its y_s, computed with its
+//   own one-step update (the formulas of solvers.js, in lambda). Rings mark where the solver calls
+//   the network: DDIM at the start; DEIS at the start and two earlier points on the exact path,
+//   DL apart in lambda (in a real run they would come from its own earlier steps); DPM-Solver at the
+//   start and its trial point u (a DDIM half step in lambda, so on the DDIM tangent). DDIM alone also
+//   shows its tangent dashed on to rho = 0, where it meets x0hat. One solver: a bracket from its end to
+//   the exact point at rho_s. All: no brackets, the three errors in the readout.
+// The exact path keeps the quantile of its start: x_t = F_t^{-1}(F_1(x1)) (core.js).
 (() => {
+  const el = document.getElementById('sec5-step');
+  if (!el) return;
   const NS = 'http://www.w3.org/2000/svg';
   const al = (t) => model.sch.alpha(t), sg = (t) => model.sch.sigma(t), rho = (t) => sg(t) / al(t);
   const eps = (x, t) => model.denoise(x, t).eps;
-  const tOfRho = (r) => (r <= rho(T_MIN) ? T_MIN : svTOfLambda(-Math.log(r)));
-  const R1 = rho(1), RMIN = rho(T_MIN);
-  const X1 = -1;   // default start in Fig. 14, and the fixed start of Fig. 15
-  const GRAY = '#9a9a9a', DDIM = '#0072B2', DARK = '#222';
-  // rho samples from R1 down to rho(T_MIN): uniform in rho plus uniform in lambda (dense near 0)
-  const RS = [...new Set([...linspace(rho(T_MIN), R1, 160), ...logSnrGrid(160).map(rho)])].sort((a, b) => b - a);
-  const exactPath = (x1) => {
-    const u = model.cdf(x1, 1);
-    return RS.map((r) => { const t = tOfRho(r), x = model.quantile(u, t); return { r, t, x, y: x / al(t), e: eps(x, t) }; });
-  };
+  const tOfRho = (r) => svTOfLambda(-Math.log(r));
+  const X1 = -1, RT = 1.6, RZ = 2.8, DL = 0.25;   // start, step start, plotted rho range, DEIS spacing
+  const HMIN = 0.05, HMAX = RT - 0.05;           // rho_s from 1.55 down to 0.05
+  const GRAY = '#9a9a9a', DARK = '#222';
+  const COL = { ddim: '#0072B2', deis: '#009E73', dpm: '#D55E00' };
+  const NAME = { ddim: 'DDIM', deis: 'DEIS', dpm: 'DPM-Solver' };
+  const KEYS = ['ddim', 'deis', 'dpm'];
+
   const add = (parent, tag, attrs, text) => {
     const e = document.createElementNS(NS, tag);
     for (const a in attrs) e.setAttribute(a, attrs[a]);
@@ -35,188 +35,135 @@
   const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="9">${b}</tspan>`;
   const hat = (a) => `${a}&#770;`;
   const fmt = (v, d = 2) => (v < 0 && Math.abs(v).toFixed(d) != 0 ? '−' : '') + Math.abs(v).toFixed(d);
-  const niceStep = (span, n) => {
-    const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
-    return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
-  };
-  const yTicks = (svg, sy, y0, y1, x) => {
-    const d = niceStep(y1 - y0, 4);
-    for (let v = Math.ceil(y0 / d) * d; v <= y1 + 1e-9; v += d) {
-      add(svg, 'text', { x, y: sy(v) + 4, 'text-anchor': 'end', fill: '#777' }, fmt(v, d < 1 ? 1 : 0));
-    }
-  };
-  const onResize = (el, draw) => {
-    let lastW = 0;
-    new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; draw(); } }).observe(el);
-  };
-  const sliderRow = (parent, label, min, max, step, value, left, right) => {
-    const row = document.createElement('div');
-    row.className = 'slider-row';
-    row.innerHTML = `<span class="lbl">${label}</span><span class="end left">${left}</span>` +
-      `<input type="range" min="${min}" max="${max}" step="${step}" value="${value}"><span class="end">${right}</span><span class="val"></span>`;
-    parent.appendChild(row);
-    return { input: row.querySelector('input'), val: row.querySelector('.val') };
-  };
 
-  // ---------------------------------------------------------------- Fig. 13
-  if (document.getElementById('sec5-rho')) {
-    svgPlot('sec5-rho', [0, 1], [0, 14], [0, 0.5, 1], [0, 4, 8, 12], 't', sub('ρ', 't'), ({ sx, sy, add: a, curve }) => {
-      curve(rho, linspace(0, 1, 300), { stroke: '#333' });
-      a('circle', { cx: sx(1), cy: sy(R1), r: 3.5, fill: '#333' });
-      a('text', { x: sx(1) - 8, y: sy(R1) + 4, 'text-anchor': 'end', fill: '#444' }, `${sub('ρ', '1')} ≈ ${R1.toFixed(1)}`);
-    });
+  // exact path, start point and the solvers' fixed inputs
+  const U = model.cdf(X1, 1);
+  const xAt = (t) => model.quantile(U, t);
+  const path = linspace(RZ, rho(T_MIN), 240).map((r) => { const t = tOfRho(r); return { r, y: xAt(t) / al(t) }; });
+  const tS = tOfRho(RT), xS = xAt(tS), yS = xS / al(tS), eS = eps(xS, tS), lt = svLambda(tS);
+  const x0hat = yS - RT * eS;   // where the tangent meets rho = 0
+  const deisNodes = [0, -DL, -2 * DL].map((d) => {
+    const t = svTOfLambda(lt + d), x = xAt(t);
+    return { d, r: rho(t), y: x / al(t), e: eps(x, t) };
+  });
+
+  // one step from (xS, tS) to rho_s with each solver; y values and the extra call points
+  function step(rs) {
+    const s = tOfRho(rs), ls = svLambda(s), hl = ls - lt, as = al(s), at = al(tS);
+    const ddim = ddimStep(xS, tS, s) / as;
+    const m = svTOfLambda(lt + hl / 2);
+    const u = (al(m) / at) * xS - sg(m) * Math.expm1(hl / 2) * eS;
+    const dpm = ((as / at) * xS - sg(s) * Math.expm1(hl) * eps(u, m)) / as;
+    const w = deisWeights(deisNodes.map((p) => p.d), hl);
+    const deis = ((as / at) * xS - as * Math.exp(-lt) * deisNodes.reduce((a, p, i) => a + w[i] * p.e, 0)) / as;
+    return { rs, exact: xAt(s) / as, ys: { ddim, deis, dpm }, trial: { r: rho(m), y: u / al(m) } };
   }
 
-  // ---------------------------------------------------------------- Fig. 14
-  const epsEl = document.getElementById('sec5-eps');
-  if (epsEl) {
-    const XR = 3.5;
-    let x1 = X1, path = exactPath(x1);
-    const left = document.createElement('div'), right = document.createElement('div');
-    epsEl.append(left, right);
-    const svgL = add(left, 'svg', { style: 'display: block; margin: 0 auto; font: 12px sans-serif; touch-action: none; cursor: ns-resize;', tabindex: 0, role: 'slider', 'aria-label': 'start x1' });
-    const svgR = add(right, 'svg', { style: 'display: block; font: 12px sans-serif;' });
-    const H = 240, TOP = 22, PH = 180;
-    const GRID = logSnrGrid(10);
-    const pts = () => GRID.map((t) => { const x = model.quantile(model.cdf(x1, 1), t); return [rho(t), eps(x, t)]; });
-    let syL = null;
-    function draw() {
-      // left: p_1 sideways, x vertical
-      const WL = Math.min(left.clientWidth, 220), WR = right.clientWidth;
-      if (WL < 60 || WR < 150) return;
-      svgL.setAttribute('width', WL); svgL.setAttribute('height', H);
-      svgL.replaceChildren();
-      const ax = WL - 12, sy = (x) => TOP + PH / 2 - x / XR * (PH / 2);
-      syL = sy;
-      const xs = linspace(-XR, XR, 121), dens = xs.map((x) => model.pdf(x, 1));
-      const dmax = Math.max(...dens), wid = Math.min(ax - 34, 90);
-      const sxD = (d) => ax - d / dmax * wid;
-      add(svgL, 'path', { d: xs.map((x, i) => (i ? 'L' : 'M') + sxD(dens[i]).toFixed(1) + ',' + sy(x).toFixed(1)).join('') + `L${ax},${sy(XR)}L${ax},${sy(-XR)}Z`, fill: '#ddd', stroke: '#666', 'stroke-width': 1.4 });
-      add(svgL, 'line', { x1: ax, y1: sy(XR), x2: ax, y2: sy(-XR), stroke: '#999' });
-      add(svgL, 'text', { x: ax - wid / 2, y: TOP - 6, 'text-anchor': 'middle', fill: '#444', 'font-style': 'italic' }, sub('p', '1'));
-      add(svgL, 'line', { x1: sxD(model.pdf(x1, 1)), y1: sy(x1), x2: ax, y2: sy(x1), stroke: DARK, 'stroke-width': 1 });
-      add(svgL, 'circle', { cx: ax, cy: sy(x1), r: 6, fill: DARK, stroke: '#fff', 'stroke-width': 1.5 });
-      add(svgL, 'text', { x: ax - 10, y: sy(x1) + (x1 > 0 ? 18 : -10), 'text-anchor': 'end', fill: DARK, stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, `${sub('x', '1')} = ${fmt(x1)}`);
-      // right: epshat against rho, noise left
-      svgR.setAttribute('width', WR); svgR.setAttribute('height', H);
-      svgR.replaceChildren();
-      const LEFT = 34, RIGHT = 14, PW = WR - LEFT - RIGHT;
-      const es = path.map((p) => p.e);
-      let y0 = Math.min(0, ...es), y1 = Math.max(0, ...es);
-      const pad = 0.12 * Math.max(y1 - y0, 0.5); y0 -= pad; y1 += pad;
-      // log rho axis, noise (R1) left, the grid's last rho (RMIN) right; the lambda grid is evenly spaced on it
-      const LR1 = Math.log(R1), LRM = Math.log(RMIN);
-      const sx = (r) => LEFT + (LR1 - Math.log(r)) / (LR1 - LRM) * PW, syR = (v) => TOP + PH - (v - y0) / (y1 - y0) * PH;
-      add(svgR, 'line', { x1: LEFT, y1: TOP + PH, x2: LEFT + PW, y2: TOP + PH, stroke: '#ccc' });
-      add(svgR, 'line', { x1: LEFT, y1: TOP, x2: LEFT, y2: TOP + PH, stroke: '#ccc' });
-      add(svgR, 'line', { x1: LEFT, y1: syR(0), x2: LEFT + PW, y2: syR(0), stroke: '#ddd', 'stroke-dasharray': '3 3' });
-      yTicks(svgR, syR, y0, y1, LEFT - 5);
-      for (const v of (PW < 300 ? [10, 1, 0.1, 0.01] : [10, 3, 1, 0.3, 0.1, 0.03, 0.01])) {
-        add(svgR, 'line', { x1: sx(v), y1: TOP + PH, x2: sx(v), y2: TOP + PH + 4, stroke: '#ccc' });
-        add(svgR, 'text', { x: sx(v), y: TOP + PH + 15, 'text-anchor': 'middle', fill: '#777' }, String(v));
-      }
-      add(svgR, 'text', { x: LEFT + 2, y: TOP - 8, fill: '#444', 'font-style': 'italic', 'font-size': 13 }, hat('ε'));
-      add(svgR, 'text', { x: LEFT, y: TOP + PH + 32, fill: '#999' }, '← noise');
-      add(svgR, 'text', { x: LEFT + PW, y: TOP + PH + 32, 'text-anchor': 'end', fill: '#999' }, 'data →');
-      add(svgR, 'text', { x: LEFT + PW / 2, y: TOP + PH + 32, 'text-anchor': 'middle', fill: '#444', 'font-style': 'italic' }, 'ρ <tspan font-style="normal" fill="#999">(log scale)</tspan>');
-      add(svgR, 'path', { d: path.map((p, i) => (i ? 'L' : 'M') + sx(p.r).toFixed(1) + ',' + syR(p.e).toFixed(1)).join(''), fill: 'none', stroke: DARK, 'stroke-width': 2.2 });
-      for (const [r, e] of pts()) add(svgR, 'circle', { cx: sx(r), cy: syR(e), r: 3.2, fill: '#fff', stroke: DARK, 'stroke-width': 1.4 });
-      svgL.setAttribute('aria-valuenow', x1.toFixed(2));
-    }
-    const set = (v) => { x1 = Math.max(-XR + 0.05, Math.min(XR - 0.05, v)); path = exactPath(x1); draw(); };
-    let drag = false;
-    const fromEvent = (ev) => {
-      const b = svgL.getBoundingClientRect(), y = ev.clientY - b.top;
-      set((TOP + PH / 2 - y) / (PH / 2) * XR);
-    };
-    svgL.addEventListener('pointerdown', (ev) => { drag = true; svgL.setPointerCapture(ev.pointerId); fromEvent(ev); });
-    svgL.addEventListener('pointermove', (ev) => { if (drag) fromEvent(ev); });
-    svgL.addEventListener('pointerup', () => { drag = false; });
-    svgL.addEventListener('keydown', (ev) => {
-      if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight') { set(x1 + 0.1); ev.preventDefault(); }
-      if (ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') { set(x1 - 0.1); ev.preventDefault(); }
-    });
-    window.sec5SetX1 = set;   // for the screenshot script
-    onResize(epsEl, draw);
+  // fixed y range over all slider positions
+  const ys = [...path.map((p) => p.y), x0hat];
+  for (const rs of linspace(RT - HMAX, RT - HMIN, 40)) { const q = step(rs); ys.push(...Object.values(q.ys), q.trial.y); }
+  const Y0 = Math.min(...ys) - 0.1, Y1 = Math.max(...ys) + 0.1;
+
+  // controls
+  const ctr = document.createElement('div');
+  ctr.className = 'demo-controls';
+  const btns = {};
+  for (const k of [...KEYS, 'all']) {
+    const b = document.createElement('button');
+    b.innerHTML = k === 'all' ? 'All' : `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;background:${COL[k]}"></span>${NAME[k]}`;
+    b.addEventListener('click', () => { mode = k; draw(); });
+    ctr.appendChild(b);
+    btns[k] = b;
   }
+  el.appendChild(ctr);
+  const row = document.createElement('div');
+  row.className = 'slider-row';
+  row.innerHTML = `<span class="lbl">ρ<sub>s</sub></span><span class="end left">${(RT - HMIN).toFixed(2)}</span>` +
+    `<input type="range" min="${HMIN}" max="${HMAX}" step="0.005" value="1.1"><span class="end">${(RT - HMAX).toFixed(2)}</span><span class="val"></span>`;
+  el.appendChild(row);
+  const slider = row.querySelector('input'), sval = row.querySelector('.val');
+  const svg = add(el, 'svg', { style: 'display: block; font: 12px sans-serif;' });
+  const readout = document.createElement('div');
+  readout.className = 'fig-readout';
+  el.appendChild(readout);
+  let mode = 'ddim', h = 1.1;
 
-  // ---------------------------------------------------------------- Fig. 15
-  const ddEl = document.getElementById('sec5-ddim');
-  if (ddEl) {
-    const RT = 1.6, RZ = 2;   // the step starts at rho_t = RT; the plot shows rho in [0, RZ]
-    const HMIN = 0.05, HMAX = RT - 0.05;   // rho_s from 1.55 down to 0.05
-    const path = exactPath(X1).filter((p) => p.r <= RZ);
-    const xAt = (r) => model.quantile(model.cdf(X1, 1), tOfRho(r));
-    const tS = tOfRho(RT), xS = xAt(RT), yS = xS / al(tS), eS = eps(xS, tS);
-    const x0hat = yS - RT * eS;   // the tangent meets rho = 0 here
-    const yEx = (r) => xAt(r) / al(tOfRho(r));
-    const hs = sliderRow(ddEl, 'ρ<sub>s</sub>', HMIN, HMAX, 0.005, 1.1, (RT - HMIN).toFixed(2), (RT - HMAX).toFixed(2));
-    const svg = add(ddEl, 'svg', { style: 'display: block; font: 12px sans-serif;' });
-    const readout = document.createElement('div');
-    readout.className = 'fig-readout';
-    ddEl.appendChild(readout);
-    let h = 1.1;
-    // fixed y range: the exact path on [0, RZ], the tangent on [0, RZ] and x0hat
-    const ys = [...path.map((p) => p.y), yS + (RZ - RT) * eS, x0hat];
-    const Y0 = Math.min(...ys) - 0.12, Y1 = Math.max(...ys) + 0.12;
-
-    function draw() {
-      const W = ddEl.clientWidth;
-      if (W < 200) return;
-      const LEFT = 40, RIGHT = 34, TOP = 20, PH = 260, w = W - LEFT - RIGHT, H = TOP + PH + 42;
-      svg.setAttribute('width', W); svg.setAttribute('height', H);
-      svg.replaceChildren();
-      const sx = (r) => LEFT + (RZ - r) / RZ * w, sy = (v) => TOP + PH - (v - Y0) / (Y1 - Y0) * PH;
-      const m = add(add(svg, 'defs', {}), 'marker', { id: 'ddim-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto' });
-      add(m, 'path', { d: 'M0,1 L10,5 L0,9 Z', fill: DDIM });
-      // axes and ticks
-      add(svg, 'line', { x1: LEFT, y1: TOP + PH, x2: LEFT + w, y2: TOP + PH, stroke: '#ccc' });
-      add(svg, 'line', { x1: LEFT, y1: TOP, x2: LEFT, y2: TOP + PH, stroke: '#ccc' });
-      add(svg, 'line', { x1: sx(0), y1: TOP, x2: sx(0), y2: TOP + PH, stroke: '#bbb' });
-      yTicks(svg, sy, Y0, Y1, LEFT - 5);
-      for (const v of [2, 1.5, 1, 0.5, 0]) add(svg, 'text', { x: sx(v), y: TOP + PH + 15, 'text-anchor': 'middle', fill: '#777' }, fmt(v, 1));
-      add(svg, 'text', { x: LEFT + 2, y: TOP - 6, fill: '#444', 'font-style': 'italic', 'font-size': 13 }, 'y');
-      add(svg, 'text', { x: LEFT, y: TOP + PH + 32, fill: '#999' }, '← noise');
-      add(svg, 'text', { x: LEFT + w, y: TOP + PH + 32, 'text-anchor': 'end', fill: '#999' }, 'data →');
-      add(svg, 'text', { x: LEFT + w / 2, y: TOP + PH + 32, 'text-anchor': 'middle', fill: '#444', 'font-style': 'italic' }, 'ρ');
-      const rs = RT - h, yD = yS - h * eS, yE = yEx(rs);
-      // light vertical guides at rho_t and rho_s, labeled at the axis
-      for (const [r, lab] of [[RT, sub('ρ', 't')], [rs, sub('ρ', 's')]]) {
-        add(svg, 'line', { x1: sx(r), y1: TOP, x2: sx(r), y2: TOP + PH, stroke: '#ccc', 'stroke-dasharray': '3 3' });
-        add(svg, 'text', { x: sx(r), y: TOP + PH - 6, 'text-anchor': 'middle', fill: '#777', 'font-style': 'italic', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, lab);
-      }
-      // exact path
-      add(svg, 'path', { d: path.map((p, i) => (i ? 'L' : 'M') + sx(p.r).toFixed(1) + ',' + sy(p.y).toFixed(1)).join(''), fill: 'none', stroke: GRAY, 'stroke-width': 3 });
-      // tangent: dashed to rho = 0, solid (with arrow) for the step
-      add(svg, 'line', { x1: sx(rs), y1: sy(yD), x2: sx(0), y2: sy(x0hat), stroke: DDIM, 'stroke-width': 1, 'stroke-dasharray': '4 3' });
-      add(svg, 'line', { x1: sx(0) - 6, y1: sy(x0hat), x2: sx(0) + 6, y2: sy(x0hat), stroke: DDIM, 'stroke-width': 2 });
-      add(svg, 'text', { x: sx(0) + 9, y: sy(x0hat) + 4, fill: DDIM, 'font-style': 'italic' }, sub(hat('x'), '0'));
-      add(svg, 'line', { x1: sx(RT), y1: sy(yS), x2: sx(rs), y2: sy(yD), stroke: DDIM, 'stroke-width': 2.2, 'marker-end': 'url(#ddim-arrow)' });
-      // start, DDIM point, exact point
-      add(svg, 'circle', { cx: sx(RT), cy: sy(yS), r: 5, fill: DARK, stroke: '#fff', 'stroke-width': 1.2 });
-      add(svg, 'text', { x: sx(RT) - 8, y: sy(yS) - 8, 'text-anchor': 'end', fill: DARK, 'font-style': 'italic', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, sub('y', 't'));
-      add(svg, 'circle', { cx: sx(rs), cy: sy(yD), r: 4, fill: DDIM });
-      add(svg, 'circle', { cx: sx(rs), cy: sy(yE), r: 4.5, fill: DARK, stroke: '#fff', 'stroke-width': 1.2 });
-      // labels: DDIM below its point, exact above the path (the path lies above the tangent here)
-      const up = yE > yD;
-      add(svg, 'text', { x: sx(rs) - 8, y: sy(yD) + (up ? 16 : -9), 'text-anchor': 'end', fill: DDIM, stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, 'DDIM');
-      add(svg, 'text', { x: sx(rs) - 8, y: sy(yE) + (up ? -9 : 16), 'text-anchor': 'end', fill: DARK, stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, 'exact');
-      // bracket between the two points, to the right of them
-      const ya = sy(yD), yb = sy(yE);
+  function draw() {
+    const W = el.clientWidth;
+    if (W < 200) return;
+    const LEFT = 40, RIGHT = 34, TOP = 20, PH = 300, w = W - LEFT - RIGHT, H = TOP + PH + 42;
+    svg.setAttribute('width', W); svg.setAttribute('height', H);
+    svg.replaceChildren();
+    const sx = (r) => LEFT + (RZ - r) / RZ * w, sy = (v) => TOP + PH - (v - Y0) / (Y1 - Y0) * PH;
+    const defs = add(svg, 'defs', {});
+    for (const k of KEYS) {
+      const m = add(defs, 'marker', { id: 'step-arrow-' + k, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto' });
+      add(m, 'path', { d: 'M0,1 L10,5 L0,9 Z', fill: COL[k] });
+    }
+    const halo = { stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' };
+    // axes
+    add(svg, 'line', { x1: LEFT, y1: TOP + PH, x2: LEFT + w, y2: TOP + PH, stroke: '#ccc' });
+    add(svg, 'line', { x1: LEFT, y1: TOP, x2: LEFT, y2: TOP + PH, stroke: '#ccc' });
+    add(svg, 'line', { x1: sx(0), y1: TOP, x2: sx(0), y2: TOP + PH, stroke: '#bbb' });
+    for (let v = Math.ceil(Y0 * 2) / 2; v <= Y1 + 1e-9; v += 0.5) add(svg, 'text', { x: LEFT - 5, y: sy(v) + 4, 'text-anchor': 'end', fill: '#777' }, fmt(v, 1));
+    for (const v of [2.5, 2, 1.5, 1, 0.5, 0].filter((v) => w > 300 || v % 1 === 0)) add(svg, 'text', { x: sx(v), y: TOP + PH + 15, 'text-anchor': 'middle', fill: '#777' }, String(v));
+    add(svg, 'text', { x: LEFT + 2, y: TOP - 6, fill: '#444', 'font-style': 'italic', 'font-size': 13 }, 'y');
+    add(svg, 'text', { x: LEFT, y: TOP + PH + 32, fill: '#999' }, '← noise');
+    add(svg, 'text', { x: LEFT + w, y: TOP + PH + 32, 'text-anchor': 'end', fill: '#999' }, 'data →');
+    add(svg, 'text', { x: LEFT + w / 2, y: TOP + PH + 32, 'text-anchor': 'middle', fill: '#444', 'font-style': 'italic' }, 'ρ');
+    const q = step(RT - h), rs = q.rs;
+    for (const [r, lab] of [[RT, sub('ρ', 't')], [rs, sub('ρ', 's')]]) {
+      add(svg, 'line', { x1: sx(r), y1: TOP, x2: sx(r), y2: TOP + PH, stroke: '#ccc', 'stroke-dasharray': '3 3' });
+      add(svg, 'text', { x: sx(r), y: TOP + PH - 6, 'text-anchor': 'middle', fill: '#777', 'font-style': 'italic', ...halo }, lab);
+    }
+    // exact path
+    add(svg, 'path', { d: path.map((p, i) => (i ? 'L' : 'M') + sx(p.r).toFixed(1) + ',' + sy(p.y).toFixed(1)).join(''), fill: 'none', stroke: GRAY, 'stroke-width': 3 });
+    const shown = mode === 'all' ? KEYS : [mode];
+    // extra network calls: DEIS earlier points, DPM-Solver trial point (with its DDIM half step)
+    const ring = (r, y, k, rad = 7) => add(svg, 'circle', { cx: sx(r), cy: sy(y), r: rad, fill: 'none', stroke: COL[k], 'stroke-width': 1.6 });
+    if (shown.includes('deis')) deisNodes.slice(1).forEach((p) => { ring(p.r, p.y, 'deis'); add(svg, 'circle', { cx: sx(p.r), cy: sy(p.y), r: 2.5, fill: COL.deis }); });
+    if (shown.includes('dpm')) {
+      add(svg, 'line', { x1: sx(RT), y1: sy(yS), x2: sx(q.trial.r), y2: sy(q.trial.y), stroke: COL.dpm, 'stroke-width': 1, 'stroke-dasharray': '3 3' });
+      ring(q.trial.r, q.trial.y, 'dpm'); add(svg, 'circle', { cx: sx(q.trial.r), cy: sy(q.trial.y), r: 2.5, fill: COL.dpm });
+    }
+    // DDIM alone: tangent dashed on to rho = 0, x0hat
+    if (mode === 'ddim') {
+      add(svg, 'line', { x1: sx(rs), y1: sy(q.ys.ddim), x2: sx(0), y2: sy(x0hat), stroke: COL.ddim, 'stroke-width': 1, 'stroke-dasharray': '4 3' });
+      add(svg, 'line', { x1: sx(0) - 6, y1: sy(x0hat), x2: sx(0) + 6, y2: sy(x0hat), stroke: COL.ddim, 'stroke-width': 2 });
+      add(svg, 'text', { x: sx(0) + 9, y: sy(x0hat) + 4, fill: COL.ddim, 'font-style': 'italic' }, sub(hat('x'), '0'));
+    }
+    // the steps
+    for (const k of shown) add(svg, 'line', { x1: sx(RT), y1: sy(yS), x2: sx(rs), y2: sy(q.ys[k]), stroke: COL[k], 'stroke-width': 2.2, 'marker-end': `url(#step-arrow-${k})` });
+    // start with the rings of the start call
+    add(svg, 'circle', { cx: sx(RT), cy: sy(yS), r: 5, fill: DARK, stroke: '#fff', 'stroke-width': 1.2 });
+    shown.forEach((k, i) => ring(RT, yS, k, 8 + 3 * i));
+    add(svg, 'text', { x: sx(RT) - 16, y: sy(yS) - 14, 'text-anchor': 'end', fill: DARK, 'font-style': 'italic', ...halo }, sub('y', 't'));
+    // end points
+    for (const k of shown) add(svg, 'circle', { cx: sx(rs), cy: sy(q.ys[k]), r: 4, fill: COL[k] });
+    add(svg, 'circle', { cx: sx(rs), cy: sy(q.exact), r: 4.5, fill: DARK, stroke: '#fff', 'stroke-width': 1.2 });
+    if (mode === 'all') {
+      add(svg, 'text', { x: sx(rs) + 8, y: sy(q.exact) + 4, fill: DARK, ...halo }, 'exact');
+      const errs = KEYS.map((k) => `${Math.abs(q.ys[k] - q.exact).toFixed(3)} for ${NAME[k]}`);
+      readout.innerHTML = `Step size h = ${h.toFixed(2)}. Errors are ${errs[0]}, ${errs[1]} and ${errs[2]}.`.replace('DPM-Solver', 'DPM&#8209;Solver');
+    } else {
+      const k = mode, yk = q.ys[k], below = yk < q.exact;   // the solver's point below the exact one
+      const ya = sy(yk), yb = sy(q.exact);
+      add(svg, 'text', { x: sx(rs) - 8, y: ya + (below ? 26 : -9), 'text-anchor': 'end', fill: COL[k], ...halo }, NAME[k]);
+      add(svg, 'text', { x: sx(rs) - 8, y: yb + (below ? -9 : 16), 'text-anchor': 'end', fill: DARK, ...halo }, 'exact');
       if (Math.abs(ya - yb) > 5) {
         const xb = sx(rs) + 9;
         add(svg, 'path', { d: `M${xb - 4},${ya} L${xb},${ya} L${xb},${yb} L${xb - 4},${yb}`, fill: 'none', stroke: '#444', 'stroke-width': 1.2 });
-        // label under the bracket, clear of the path: from the bracket if it fits, else ending at the right edge
-        const lx = xb - 2, ly = Math.max(ya, yb), fits = lx + 125 < LEFT + w;
-        add(svg, 'text', { x: fits ? lx : LEFT + w - 2, y: ly + 34, 'text-anchor': fits ? 'start' : 'end', fill: '#444', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, 'discretization error');
+        // above and left of the upper point: the steps come in from the lower left, so this is clear
+        add(svg, 'text', { x: sx(rs) - 8, y: Math.min(ya, yb) - 26, 'text-anchor': 'end', fill: '#444', ...halo }, 'discretization error');
       }
-      readout.innerHTML = `Step size h = ${h.toFixed(2)}. Discretization error ${Math.abs(yD - yE).toFixed(3)}.`;
-      hs.input.setAttribute('aria-valuetext', `rho_s = ${rs.toFixed(2)}`);
+      readout.innerHTML = `Step size h = ${h.toFixed(2)}. ${NAME[k]} error ${Math.abs(yk - q.exact).toFixed(3)}.`;
     }
-    const upd = () => { hs.val.textContent = (RT - h).toFixed(2); draw(); };
-    hs.input.addEventListener('input', () => { h = +hs.input.value; upd(); });
-    window.sec5Step = (rs) => { h = Math.min(HMAX, Math.max(HMIN, RT - rs)); hs.input.value = h; upd(); };   // for the screenshot script
-    hs.val.textContent = (RT - h).toFixed(2);
-    onResize(ddEl, draw);
+    for (const k in btns) btns[k].setAttribute('aria-pressed', String(k === mode));
+    sval.textContent = rs.toFixed(2);
+    slider.setAttribute('aria-valuetext', `rho_s = ${rs.toFixed(2)}`);
   }
+  slider.addEventListener('input', () => { h = +slider.value; draw(); });
+  window.sec5Step = (m, rs) => { mode = m; h = Math.min(HMAX, Math.max(HMIN, RT - rs)); slider.value = h; draw(); };   // for the screenshot script
+  let lastW = 0;
+  new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; draw(); } }).observe(el);
 })();
