@@ -748,7 +748,7 @@
   <p>Section 4 turned sampling into the ODE <d-math>dx/dt = v</d-math>.
     Outside our 1D example this ODE has no closed form.
     So a solver moves along it in <d-math>N</d-math> steps on a time grid, from <d-math>t = 1</d-math> down to near 0.
-    Each step calls the network, and section 3 counted these calls as NFE.</p>
+    Each step calls the network at least once, and section 3 counted these calls as NFE.</p>
   <p>Section 4 also gave two facts about the conditional means <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> at a point <d-math>x</d-math> and time <d-math>t</d-math>.
     The first is the velocity <d-math>v = \alpha_t' \hat{x}_0 + \sigma_t' \hat{\varepsilon}</d-math>.
     The second is <d-math>x = \alpha_t \hat{x}_0 + \sigma_t \hat{\varepsilon}</d-math>.
@@ -772,6 +772,8 @@
   </details>
   <p><b>In these coordinates the velocity is just the network output.</b>
     Take one step from time <d-math>t</d-math> to an earlier time <d-math>s < t</d-math>, and write <d-math>\rho_t</d-math> and <d-math>\rho_s</d-math> for <d-math>\rho</d-math> at these times.
+    Let <d-math>h</d-math> be the size of the step.
+    In the figures of this section we measure it in <d-math>\rho</d-math>, so <d-math>h = \rho_t - \rho_s</d-math>.
     Over the step, <d-math>y</d-math> changes by the integral of <d-math>\hat{\varepsilon}</d-math> over <d-math>\rho</d-math>.</p>
   <d-math block>y_s - y_t = \int_{\rho_t}^{\rho_s} \hat{\varepsilon}\, d\rho</d-math>
   <p>Fig. 13 shows <d-math>\hat{\varepsilon}</d-math> along the exact path over one step of our example.
@@ -781,7 +783,7 @@
   <figure class="l-body setup-fig">
     <div class="rhostep" data-solver="exact"></div>
     <figcaption>Fig. 13. The exact <d-math>\hat{\varepsilon}</d-math> along the exact ODE path, against <d-math>\rho</d-math>.
-      The shaded area over the step is how far <d-math>y</d-math> moves in this step.
+      The shaded area over the step is the signed change of <d-math>y</d-math> in this step.
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
@@ -794,7 +796,9 @@
   </figure>
   <p>The three solvers below differ only in their guess.
     Each guess leaves a gap to the exact curve.
-    Since <d-math>dy/d\rho = \hat{\varepsilon}</d-math>, the signed area of this gap is exactly the solver's error in <d-math>y</d-math> over the step.</p>
+    Since <d-math>dy/d\rho = \hat{\varepsilon}</d-math>, the signed area of this gap is exactly the solver's error in <d-math>y</d-math> over the step.
+    Since <d-math>\rho</d-math> falls during the step, a guess above the curve moves <d-math>y</d-math> too far down, so the error is negative.
+    Figs. 14 to 16 show this gap for each solver, and their buttons switch between the solvers.</p>
 
   <h3>DDIM, hold <d-math>\hat{\varepsilon}</d-math> constant</h3>
   <p>DDIM <a class="cite" href="#ref-3">[3]</a> calls the network once at the start of the step and holds <d-math>\hat{\varepsilon}</d-math> fixed.
@@ -803,10 +807,10 @@
   <p>This is exactly Euler's method in <d-math>y</d-math> and <d-math>\rho</d-math>.
     In terms of <d-math>x</d-math>, DDIM predicts <d-math>\hat{x}_0</d-math> at time <d-math>t</d-math>.
     Then it adds noise back to the level of time <d-math>s</d-math> with the same <d-math>\hat{\varepsilon}</d-math>.
-    It is the step of section 3 without fresh noise.</p>
+    It has the form of the step of section 3, with different weights and no fresh noise.</p>
   <p>In Fig. 14 the guess is a flat line.
     Where <d-math>\hat{\varepsilon}</d-math> bends, the line misses it, and the shaded gap is the error.
-    For a step of length <d-math>h</d-math>, the gap grows like <d-math>h</d-math> across the step, so its area is of order <d-math>h^2</d-math>.
+    The gap grows like <d-math>h</d-math> across the step, so its area is of order <d-math>h^2</d-math>.
     Over <d-math>N</d-math> steps these errors add up to order <d-math>1/N</d-math>.
     This is what first order means.</p>
   <details class="proof">
@@ -826,19 +830,19 @@
     <div class="rhostep" data-solver="ddim"></div>
     <figcaption>Fig. 14. DDIM's guess of <d-math>\hat{\varepsilon}</d-math> over the step of Fig. 13 is a flat line.
       The shaded gap to the exact curve is its error in <d-math>y</d-math>.
-      The buttons switch to the other two solvers.</figcaption>
+      The buttons switch solvers.</figcaption>
   </figure>
 
   <h3>DEIS, reuse the past</h3>
   <p>Earlier steps already called the network, and those values of <d-math>\hat{\varepsilon}</d-math> are paid for.
-    DEIS <a class="cite" href="#ref-4">[4]</a> keeps the last two or three of them.
+    DEIS <a class="cite" href="#ref-4">[4]</a> takes the new value and one or two earlier ones.
     It draws a line or a parabola through them and extends it over the step.
     Then it integrates this curve exactly.
     It still calls the network only once per step.</p>
-  <p>In Fig. 15 the dots are DEIS's own values, from this step and the two before it.
+  <p>In Fig. 15 the dots are DEIS's own values, the new one and two earlier ones.
     Where <d-math>\hat{\varepsilon}</d-math> keeps bending the same way, the parabola follows it and the gap shrinks.
-    Where <d-math>\hat{\varepsilon}</d-math> turns, the old trend misses the turn, as in Fig. 15.
-    A higher degree would extend even wilder curves, so two or three points are typical.
+    Here <d-math>\hat{\varepsilon}</d-math> bends down faster than the old trend, so a gap is left.
+    A higher degree extrapolates further and can swing wildly, so low degrees are common.
     With <d-math>q</d-math> points, the error per step is of order <d-math>h^{q+1}</d-math>.</p>
   <details class="proof">
     <summary>Details</summary>
@@ -858,22 +862,23 @@
   </details>
   <figure class="l-body setup-fig">
     <div class="rhostep" data-solver="deis"></div>
-    <figcaption>Fig. 15. DEIS extends a parabola through its last three values of <d-math>\hat{\varepsilon}</d-math> over the step.
+    <figcaption>Fig. 15. DEIS extends a parabola through the new value of <d-math>\hat{\varepsilon}</d-math> and two earlier ones over the step.
       The dashed part is the fit and the solid part is the guess.
-      The shaded gap is its error in <d-math>y</d-math>.</figcaption>
+      The shaded gap is its error in <d-math>y</d-math>.
+      The buttons switch solvers.</figcaption>
   </figure>
 
   <h3>DPM-Solver, look ahead</h3>
   <p>DPM-Solver <a class="cite" href="#ref-5">[5]</a> spends a second network call inside the step.
-    It first takes a DDIM half step to a trial point.
-    Then it calls the network there.
-    The two values show the slope of <d-math>\hat{\varepsilon}</d-math> across the step.
-    Over the whole step, a straight line with this slope averages to its value in the middle.
-    So DPM-Solver-2 uses the value at the trial point for the whole step, as the midpoint rule does.</p>
+    If <d-math>\hat{\varepsilon}</d-math> were a straight line, its value in the middle would be its average over the step.
+    So DPM-Solver-2 calls the network near the middle of the step and uses that value for the whole step.
+    It finds this trial point by a DDIM half step in <d-math>\lambda</d-math>.
+    The first call only serves to find the trial point.</p>
   <p>DPM-Solver measures time in the log-SNR <d-math>\lambda = -\log \rho</d-math>.
     Equal steps in <d-math>\lambda</d-math> shrink <d-math>\rho</d-math> by the same factor each step.
     So the steps get small near the data, where <d-math>\hat{\varepsilon}</d-math> changes fastest.
-    The trial point sits halfway in <d-math>\lambda</d-math>, at <d-math>\rho_m = \sqrt{\rho_t \rho_s}</d-math>.
+    In <d-math>\lambda</d-math> the trial point is exactly halfway, at <d-math>\rho_m = \sqrt{\rho_t \rho_s}</d-math>.
+    Against <d-math>\rho</d-math> it sits a little toward the data side, which still gives second order.
     In Fig. 16 the second dot is the value at the trial point.
     The trial point is only a prediction, so this value is not exactly on the curve.
     Here the prediction is good, and the dot sits close to the curve.</p>
@@ -882,7 +887,8 @@
     The error per step of DPM-Solver-2 is of order <d-math>h^3</d-math>, so it is second order.</p>
   <details class="proof">
     <summary>Details</summary>
-    <p>Let <d-math>h = \lambda_s - \lambda_t > 0</d-math>, and let <d-math>m</d-math> be the time with <d-math>\lambda_m = \lambda_t + h/2</d-math>.
+    <p>DPM-Solver measures the step in <d-math>\lambda</d-math>, so here <d-math>h = \lambda_s - \lambda_t > 0</d-math>.
+      Let <d-math>m</d-math> be the time with <d-math>\lambda_m = \lambda_t + h/2</d-math>.
       The trial point <d-math>u</d-math> is one DDIM step from <d-math>t</d-math> to <d-math>m</d-math>.</p>
     <d-math block>u = \frac{\alpha_m}{\alpha_t}\, x_t - \sigma_m \big(e^{h/2} - 1\big)\, \hat{\varepsilon}(x_t, t)</d-math>
     <d-math block>x_s = \frac{\alpha_s}{\alpha_t}\, x_t - \sigma_s \big(e^{h} - 1\big)\, \hat{\varepsilon}(u, m)</d-math>
@@ -893,7 +899,8 @@
   <figure class="l-body setup-fig">
     <div class="rhostep" data-solver="dpm"></div>
     <figcaption>Fig. 16. DPM-Solver-2 calls the network at the start and at a trial point <d-math>\rho_m</d-math>, and holds the second value over the step.
-      The shaded gap is its error in <d-math>y</d-math>.</figcaption>
+      The shaded gap is its error in <d-math>y</d-math>.
+      The buttons switch solvers.</figcaption>
   </figure>
 
   <h3>Three guesses</h3>
@@ -901,7 +908,7 @@
   <table class="compare">
     <tr><th>Solver</th><th>Guess of <d-math>\hat{\varepsilon}</d-math> over one step</th><th>Network calls per step</th></tr>
     <tr><td>DDIM</td><td>Constant, the value at the start</td><td>1</td></tr>
-    <tr><td>DEIS</td><td>A line or parabola through earlier values</td><td>1</td></tr>
+    <tr><td>DEIS</td><td>A line or parabola through the new value and one or two earlier ones</td><td>1</td></tr>
     <tr><td>DPM-Solver-2</td><td>The value at a trial point in the middle</td><td>2</td></tr>
   </table>
   <p>The real cost of sampling is the number of network calls, the NFE, not the number of steps.
