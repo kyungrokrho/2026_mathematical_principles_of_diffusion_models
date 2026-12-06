@@ -853,12 +853,6 @@
       <li>return <d-math>x_0 = y</d-math></li>
     </ol>
   </div>
-  <details class="proof">
-    <summary>Details</summary>
-    <p>Line 1 draws from <d-math>p_1</d-math>, the marginal at <d-math>t = 1</d-math>, which is close to the prior <d-math>\mathcal{N}(0, 1)</d-math> of Fig. 1.
-      Line 7 holds because <d-math>\alpha = 1</d-math> at <d-math>\rho = 0</d-math>, so there <d-math>y</d-math> is the sample itself.
-      Our grid stops just short of it, at <d-math>t = 0.001</d-math>.</p>
-  </details>
 
   <h3>One step, one average</h3>
   <p><b>Solvers differ only in how they make the guess of line 5.</b>
@@ -868,16 +862,10 @@
   <d-math block>\bar{\varepsilon} = \frac{1}{\rho_s - \rho_t} \int_{\rho_t}^{\rho_s} \hat{\varepsilon}\, d\rho, \qquad y_s = y_t + (\rho_s - \rho_t)\, \bar{\varepsilon}</d-math>
   <p>So the exact step needs the average <d-math>\bar{\varepsilon}</d-math>, and each solver guesses it from a few values of <d-math>\hat{\varepsilon}</d-math>.
     Figs. 15 to 17 show one step of each solver in the plane of <d-math>t</d-math> and <d-math>x</d-math>.
-    All three show the same start and the same step, from <d-math>t</d-math> to <d-math>s</d-math>.
+    All three show the same start <d-math>x_1 = 0.25</d-math> and the same step, from <d-math>t = 0.33</d-math> to <d-math>s = 0.17</d-math> on a grid of 6 steps.
     The gray curve is the exact path, and the black dot at <d-math>s</d-math> is where it lands.
     A ring marks each point where the solver uses the network output.
     The colored curve is the path that the solver's guess implies, and the bracket is its error.</p>
-  <details class="proof">
-    <summary>Details</summary>
-    <p>In <d-math>y</d-math> and <d-math>\rho</d-math> the exact step moves <d-math>y</d-math> by <d-math>(\rho_s - \rho_t)</d-math> times <d-math>\bar{\varepsilon}</d-math>.
-      Each colored curve in Figs. 15 to 17 is <d-math>\alpha_\tau</d-math> times the value of <d-math>y</d-math> that the solver's guess gives at each time <d-math>\tau</d-math> of the step.
-      So it ends at the solver's own update.</p>
-  </details>
 
   <h3>DDIM</h3>
   <p>DDIM <a class="cite" href="#ref-3">[3]</a> uses the value of <d-math>\hat{\varepsilon}</d-math> at the start for the whole step.
@@ -886,18 +874,11 @@
   <d-math block>x_s = \alpha_s\, \hat{x}_0 + \sigma_s\, \hat{\varepsilon}</d-math>
   <p>In Fig. 15 the blue curve does this for every time between <d-math>t</d-math> and <d-math>s</d-math>.
     Its dashed part goes on to <d-math>t = 0</d-math>, where it reaches <d-math>\hat{x}_0</d-math>.
+    The blue curve is a straight line in <d-math>y</d-math> and <d-math>\rho</d-math>, but it bends in <d-math>x</d-math> and <d-math>t</d-math>, because <d-math>\alpha_t</d-math> and <d-math>\sigma_t</d-math> are curved in <d-math>t</d-math>.
     DDIM costs one network call per step.</p>
   <figure class="l-body setup-fig">
     <div id="sec5-ddim"></div>
-    <figcaption>Fig. 15. One DDIM step (blue) from <d-math>t</d-math> to <d-math>s</d-math>, next to the exact path (gray).
-      <details class="details">
-        <summary class="details-head">Details</summary>
-        <ul>
-          <li>The start is <d-math>x_1 = 0.25</d-math>, on a grid of 6 steps uniform in <d-math>t</d-math>. The step is the fifth, from <d-math>t = 0.33</d-math> to <d-math>s = 0.17</d-math>. Figs. 16 and 17 show the same step.</li>
-          <li>The dashed curve keeps <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> of the start fixed and runs on to <d-math>t = 0</d-math>.</li>
-        </ul>
-      </details>
-    </figcaption>
+    <figcaption>Fig. 15. One DDIM step (blue) from <d-math>t</d-math> to <d-math>s</d-math>, next to the exact path (gray).</figcaption>
   </figure>
   <details class="proof">
     <summary>Details</summary>
@@ -905,24 +886,9 @@
       The step also follows from the velocity of section 4.
       In <d-math>dx/dt = \alpha_t' \hat{x}_0 + \sigma_t' \hat{\varepsilon}</d-math>, hold <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> fixed over the step and integrate <d-math>\alpha_t'</d-math> and <d-math>\sigma_t'</d-math> exactly.
       This gives <d-math>x_s = \alpha_s \hat{x}_0 + \sigma_s \hat{\varepsilon}</d-math>, the same step.</p>
-    <p>Multiply the step by <d-math>\alpha_s</d-math> and use <d-math>x_t = \alpha_t \hat{x}_0 + \sigma_t \hat{\varepsilon}</d-math>.
-      The terms in <d-math>\sigma_t \hat{\varepsilon}</d-math> cancel.</p>
-    <d-math block>x_s = \frac{\alpha_s}{\alpha_t}\, x_t + \Big(\sigma_s - \frac{\alpha_s \sigma_t}{\alpha_t}\Big) \hat{\varepsilon} = \alpha_s\, \hat{x}_0 + \sigma_s\, \hat{\varepsilon}</d-math>
-    <p>Both predictions are taken at <d-math>(x_t, t)</d-math>.
-      Now replace <d-math>\hat{\varepsilon}</d-math> by <d-math>(x_t - \alpha_t \hat{x}_0) / \sigma_t</d-math>.
-      This gives the form <d-math>x_s = c_1 \hat{x}_0 + c_2 x_t</d-math> of the step of section 3, with different weights and no noise term.
-      Here <d-math>t</d-math> plays the role of <d-math>t_i</d-math>, and <d-math>s</d-math> plays the role of <d-math>t_{i-1}</d-math>.</p>
-    <d-math block>c_1 = \alpha_s - \frac{\sigma_s\, \alpha_t}{\sigma_t}, \qquad c_2 = \frac{\sigma_s}{\sigma_t}</d-math>
-    <p>On the same step, the <d-math>c_2</d-math> of DDPM is <d-math>e^{\lambda_t - \lambda_s}</d-math> times this <d-math>c_2</d-math>.
-      The log-SNR falls as <d-math>t</d-math> grows, so <d-math>\lambda_t < \lambda_s</d-math> and the factor is below 1.
-      So DDIM keeps more of <d-math>x_t</d-math> than DDPM and adds no noise.</p>
-    <p>Holding <d-math>v</d-math> itself fixed gives the plain Euler step <d-math>x_s = x_t + (s - t)\, v</d-math> in <d-math>x</d-math> and <d-math>t</d-math>.
-      That is a different step, and for our curved schedule it is not DDIM.</p>
-    <p>Let <d-math>h = \rho_t - \rho_s > 0</d-math> be the length of one step in <d-math>\rho</d-math>.
-      The error of one step is of order <d-math>h^2</d-math>.
-      When <d-math>N</d-math> doubles, the steps get about half as long.
-      So over <d-math>N</d-math> steps these errors add up to order <d-math>1/N</d-math>.
-      This is what first order means, and our runs confirm it.</p>
+    <p>Holding <d-math>v</d-math> itself fixed gives the plain Euler step <d-math>x_s = x_t + (s - t)\, v</d-math>, a straight line in <d-math>x</d-math> and <d-math>t</d-math>.
+      That is a different step, and for our curved schedule it is not DDIM.
+      DDIM is first order, so its error falls like <d-math>1/N</d-math> over <d-math>N</d-math> steps.</p>
   </details>
 
   <h3>DEIS</h3>
@@ -934,14 +900,7 @@
     DEIS still costs one network call per step.</p>
   <figure class="l-body setup-fig">
     <div id="sec5-deis"></div>
-    <figcaption>Fig. 16. One DEIS step (green) on the same step, with the two earlier values it reuses.
-      <details class="details">
-        <summary class="details-head">Details</summary>
-        <ul>
-          <li>The earlier rings are at the two grid times before <d-math>t</d-math>, at <d-math>t = 0.50</d-math> and <d-math>0.67</d-math>. Here their values are taken on the exact path. In a real run they come from DEIS's own earlier steps, as in section 6.</li>
-        </ul>
-      </details>
-    </figcaption>
+    <figcaption>Fig. 16. One DEIS step (green) on the same step, with the two earlier values it reuses, taken here on the exact path.</figcaption>
   </figure>
   <details class="proof">
     <summary>Details</summary>
@@ -952,13 +911,10 @@
     <p>Each <d-math>\ell_j</d-math> is 1 at its own point and 0 at the others.
       The step integrates <d-math>P</d-math> over <d-math>\rho</d-math>, with <d-math>\rho</d-math> written as a function of time.</p>
     <d-math block>y_s = y_t + \sum_j w_j\, \hat{\varepsilon}_j, \qquad w_j = \int_{t}^{s} \ell_j(\tau)\, \frac{d\rho}{d\tau}\, d\tau</d-math>
-    <p>The weights <d-math>w_j</d-math> depend only on the grid, so they are computed once, here by numerical quadrature.
+    <p>The weights <d-math>w_j</d-math> depend only on the grid, so they are computed once.
       With one point <d-math>P</d-math> is constant, and DEIS is DDIM.
-      The first steps have fewer earlier values, so they use a lower degree.
-      A polynomial of high degree can swing wildly outside its points, so two or three points are common.
-      With three points DEIS is third order in theory.
-      Our runs measure about second order, because the first steps use a lower degree and the path is not smooth in <d-math>t</d-math> near <d-math>t = 0</d-math>.
-      This is the tAB-DEIS of <a class="cite" href="#ref-4">[4]</a>.</p>
+      This is the tAB-DEIS of <a class="cite" href="#ref-4">[4]</a>.
+      With three points it is third order in theory, but our runs measure about second order.</p>
   </details>
 
   <h3>DPM-Solver</h3>
@@ -970,15 +926,7 @@
     With one call it is DDIM.</p>
   <figure class="l-body setup-fig">
     <div id="sec5-dpm"></div>
-    <figcaption>Fig. 17. One DPM-Solver-2 step (orange) on the same step, with its trial point reached by a DDIM half step (dashed).
-      <details class="details">
-        <summary class="details-head">Details</summary>
-        <ul>
-          <li>The trial point is at the middle of the step in <d-math>\lambda</d-math>, at time 0.24.</li>
-          <li>In section 6 DPM-Solver-2 steps on a grid like that of Fig. 14. Here it takes the step of Figs. 15 and 16, so that the three errors compare.</li>
-        </ul>
-      </details>
-    </figcaption>
+    <figcaption>Fig. 17. One DPM-Solver-2 step (orange) on the same step, with its trial point reached by a DDIM half step (dashed).</figcaption>
   </figure>
   <details class="proof">
     <summary>Details</summary>
@@ -989,12 +937,7 @@
     <d-math block>x_s = \frac{\alpha_s}{\alpha_t}\, x_t - \sigma_s \big(e^{h_\lambda} - 1\big)\, \hat{\varepsilon}(u, m)</d-math>
     <p>Since <d-math>\sigma_s (e^{h_\lambda} - 1) / \alpha_s = \rho_t - \rho_s</d-math>, the second line reads <d-math>y_s = y_t + (\rho_s - \rho_t)\, \hat{\varepsilon}(u, m)</d-math>.
       So the update holds <d-math>\hat{\varepsilon}(u, m)</d-math> fixed over the whole step.
-      The average <d-math>\bar{\varepsilon}</d-math> is over <d-math>\rho</d-math>, so in <d-math>\lambda</d-math> it carries the weight <d-math>e^{-\lambda}</d-math>.
-      The middle value differs from it by a term of order <d-math>h_\lambda^2</d-math>.
-      The step multiplies it by <d-math>\rho_s - \rho_t</d-math>, so the step is off only by a term of third order.
-      So its error per step is of order <d-math>h^3</d-math>, since the two step sizes <d-math>h</d-math> and <d-math>h_\lambda</d-math> shrink together.
-      So DPM-Solver-2 is second order.
-      This is the DPM-Solver-2 of <a class="cite" href="#ref-5">[5]</a> with the trial point at the middle in <d-math>\lambda</d-math>.</p>
+      DPM-Solver-2 is second order, so its error falls like <d-math>1/N^2</d-math> over <d-math>N</d-math> steps.</p>
   </details>
 
   <h3>Three guesses</h3>
@@ -1013,9 +956,8 @@
     The real cost of sampling is the number of network calls, the NFE, not the number of steps.
     Section 6 compares the three solvers at equal NFE.</p>
   <h2 id="comparison">6. Comparison</h2>
-  <p>Now each solver runs whole paths on its own grid.
-    All three use the same model, the same starts and the same number of network calls, the NFE.
-    DDIM and DEIS spend one call per step, so they take NFE steps.
+  <p>Now each solver runs whole paths on its own grid, with the same number of network calls, the NFE.
+    DDIM and DEIS take NFE steps.
     DPM-Solver-2 spends two calls per step, so it takes half as many.</p>
   <figure class="l-body demo-fig">
     <div id="demo7-plot"></div>
@@ -1046,23 +988,13 @@
       <dl class="key">
         <dt>Dark line</dt><dd>The exact ODE path from x<sub>1</sub>.</dd>
         <dt>Colored lines</dt><dd>DDIM (blue), DEIS with three points (green) and DPM-Solver-2 (orange), through their states at their grid times.</dd>
-        <dt>Controls</dt><dd>Set the start with x<sub>1</sub> and the budget with NFE. Drag to rotate the view.</dd>
+        <dt>Controls</dt><dd>Set the start with x<sub>1</sub> and the budget with NFE. Drag to rotate the view. End points beyond x = ±4 are drawn at the edge.</dd>
       </dl>
-      <div class="details">
-        <span class="details-head">Details</span>
-        <ul>
-          <li>The grids run from <d-math>t = 1</d-math> to <d-math>t = 0.001</d-math>, uniform in <d-math>t</d-math> for DDIM and DEIS and uniform in <d-math>\lambda</d-math> for DPM-Solver-2.</li>
-          <li>End points beyond <d-math>x = \pm 4</d-math> are drawn at the edge of the surface.</li>
-        </ul>
-      </div>
     </figcaption>
   </figure>
-  <p>In Fig. 18, with 4 calls DPM-Solver-2 takes two long steps and overshoots far past the exact end.
-    With 2 steps on the grid uniform in <d-math>\lambda</d-math>, its first step runs from <d-math>t = 1</d-math> to about <d-math>t = 0.18</d-math>.
-    One trial point cannot describe <d-math>\hat{\varepsilon}</d-math> over that span.
-    As NFE grows, the three end dots close in on the dark one.
-    From 8 calls on, the green dot of DEIS is the closest.
-    One start can mislead, so Fig. 19 looks at many.</p>
+  <p>In Fig. 18, with 4 calls DPM-Solver-2 takes only two long steps and overshoots far past the exact end.
+    As NFE grows, the three end dots close in on the dark one, and from 8 calls on the green dot of DEIS is the closest.
+    Fig. 19 repeats this for 2000 starts.</p>
   <figure class="l-body demo-fig">
     <div class="slider-row">
       <span class="lbl">NFE</span>
@@ -1074,14 +1006,12 @@
     <div id="demo7-hist"></div>
     <figcaption>Fig. 19. Histograms of where 2000 samples of each solver end, against <d-math>p_{\text{data}}</d-math>, for the chosen number of network calls.</figcaption>
   </figure>
-  <p>Fig. 19 shows where 2000 samples of each solver end.
-    With 4 calls DPM-Solver-2 scatters its samples, and about half of them land outside the plot.
-    DDIM and DEIS find the three modes, but their peaks have the wrong heights and widths.
-    With 10 calls DDIM and DEIS are close to <d-math>p_{\text{data}}</d-math>, while DPM-Solver-2 still squeezes the middle mode, shifts the right one and flattens the left one.
+  <p>With 4 calls DPM-Solver-2 scatters its samples, and about half of them land outside the plot.
+    With 10 calls DDIM and DEIS are close to <d-math>p_{\text{data}}</d-math>, while DPM-Solver-2 still distorts the modes.
     With 20 calls all three match <d-math>p_{\text{data}}</d-math> closely.</p>
-  <p>At an equal number of calls, looking back costs nothing, while looking ahead halves the number of steps.
-    So here DEIS has the smallest mean error at every budget from 4 to 20 calls.
-    DPM-Solver-2 catches up with DDIM at about 14 calls and stays ahead of it only from 18.
+  <p><b>At equal NFE, looking back costs nothing, while looking ahead halves the number of steps.</b>
+    So here DEIS has the smallest mean error at every budget, and DPM-Solver-2 stays ahead of DDIM only from 18 calls.
+    Its grid also fits our schedule poorly, since about 40% of its steps lie below <d-math>t = 0.1</d-math>.
     These results hold for our 1D example with the exact <d-math>\hat{\varepsilon}</d-math>.</p>
 
   <h2 id="references">References</h2>
@@ -1107,18 +1037,18 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=75" charset="utf-8"></script>
-<script src="js/solvers.js?v=75"></script>
-<script src="js/setup.js?v=75"></script>
-<script type="module" src="js/demo0.js?v=75"></script>
-<script type="module" src="js/demo1.js?v=75"></script>
-<script type="module" src="js/demo2.js?v=75"></script>
-<script type="module" src="js/demo3.js?v=75"></script>
-<script type="module" src="js/demo4.js?v=75"></script>
-<script src="js/inkcup.js?v=75"></script>
-<script src="js/demo5.js?v=75"></script>
-<script src="js/demo6.js?v=75"></script>
-<script type="module" src="js/demo7.js?v=75"></script>
+<script src="js/core.js?v=76" charset="utf-8"></script>
+<script src="js/solvers.js?v=76"></script>
+<script src="js/setup.js?v=76"></script>
+<script type="module" src="js/demo0.js?v=76"></script>
+<script type="module" src="js/demo1.js?v=76"></script>
+<script type="module" src="js/demo2.js?v=76"></script>
+<script type="module" src="js/demo3.js?v=76"></script>
+<script type="module" src="js/demo4.js?v=76"></script>
+<script src="js/inkcup.js?v=76"></script>
+<script src="js/demo5.js?v=76"></script>
+<script src="js/demo6.js?v=76"></script>
+<script type="module" src="js/demo7.js?v=76"></script>
 
 </body>
 </html>
