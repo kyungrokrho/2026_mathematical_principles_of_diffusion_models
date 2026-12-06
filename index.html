@@ -786,13 +786,23 @@
     Write <d-math>\rho_t</d-math> and <d-math>\rho_s</d-math> for <d-math>\rho</d-math> at these times.
     Over the step, <d-math>y</d-math> changes by the integral of <d-math>\hat{\varepsilon}</d-math> over <d-math>\rho</d-math>.</p>
   <d-math block>y_s - y_t = \int_{\rho_t}^{\rho_s} \hat{\varepsilon}\, d\rho</d-math>
-  <p>So sampling is the following recipe.</p>
-  <ol>
-    <li>Draw <d-math>x_1</d-math> from <d-math>p_1</d-math>, the marginal at <d-math>t = 1</d-math>. It is close to the prior <d-math>\mathcal{N}(0, 1)</d-math> of Fig. 1.</li>
-    <li>Set <d-math>y = x_1 / \alpha_1</d-math>.</li>
-    <li>For each step from <d-math>\rho_t</d-math> to <d-math>\rho_s</d-math>, call the network at <d-math>x = \alpha_t\, y</d-math> to get <d-math>\hat{\varepsilon}</d-math>. Then update <d-math>y</d-math> by a guess of the integral of <d-math>\hat{\varepsilon}</d-math> over the step. Solvers differ only in this guess.</li>
-    <li>At <d-math>\rho = 0</d-math> we have <d-math>\alpha = 1</d-math>, so the sample is <d-math>x_0 = y</d-math>. Our grid stops just short of it, at <d-math>t = 0.001</d-math>.</li>
-  </ol>
+  <p>So sampling is the following algorithm.</p>
+  <div class="algo">
+    <div class="algo-head"><b>Algorithm</b>&ensp;Sampling with an ODE solver</div>
+    <ol class="algo-lines">
+      <li><d-math>x_1 \sim p_1</d-math></li>
+      <li><d-math>y \leftarrow x_1 / \alpha_1</d-math></li>
+      <li>for each step from <d-math>\rho_t</d-math> to <d-math>\rho_s</d-math> do</li>
+      <li class="ind"><d-math>\hat{\varepsilon} \leftarrow</d-math> network output at <d-math>x = \alpha_t\, y</d-math> and time <d-math>t</d-math></li>
+      <li class="ind"><d-math>y \leftarrow y\, +</d-math> a guess of <d-math>\int_{\rho_t}^{\rho_s} \hat{\varepsilon}\, d\rho</d-math></li>
+      <li>end for</li>
+      <li>return <d-math>x_0 = y</d-math></li>
+    </ol>
+  </div>
+  <p>Line 1 draws from <d-math>p_1</d-math>, the marginal at <d-math>t = 1</d-math>, which is close to the prior <d-math>\mathcal{N}(0, 1)</d-math> of Fig. 1.
+    Line 7 holds because <d-math>\alpha = 1</d-math> at <d-math>\rho = 0</d-math>, so there <d-math>y</d-math> is the sample itself.
+    Our grid stops just short of it, at <d-math>t = 0.001</d-math>.
+    <b>Solvers differ only in the guess of line 5.</b></p>
   <p>Fig. 14 shows <d-math>\hat{\varepsilon}</d-math> along the exact path from one start <d-math>x_1</d-math>.
     Its <d-math>\rho</d-math> axis is logarithmic.
     Its dots are the 10-step grid, uniform in <d-math>\lambda</d-math> as in Fig. 4.
@@ -991,17 +1001,17 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=69" charset="utf-8"></script>
-<script src="js/solvers.js?v=69"></script>
-<script src="js/setup.js?v=69"></script>
-<script type="module" src="js/demo0.js?v=69"></script>
-<script type="module" src="js/demo1.js?v=69"></script>
-<script type="module" src="js/demo2.js?v=69"></script>
-<script type="module" src="js/demo4.js?v=69"></script>
-<script src="js/inkcup.js?v=69"></script>
-<script src="js/demo5.js?v=69"></script>
-<script src="js/demo6.js?v=69"></script>
-<script src="js/demo7.js?v=69"></script>
+<script src="js/core.js?v=70" charset="utf-8"></script>
+<script src="js/solvers.js?v=70"></script>
+<script src="js/setup.js?v=70"></script>
+<script type="module" src="js/demo0.js?v=70"></script>
+<script type="module" src="js/demo1.js?v=70"></script>
+<script type="module" src="js/demo2.js?v=70"></script>
+<script type="module" src="js/demo4.js?v=70"></script>
+<script src="js/inkcup.js?v=70"></script>
+<script src="js/demo5.js?v=70"></script>
+<script src="js/demo6.js?v=70"></script>
+<script src="js/demo7.js?v=70"></script>
 
 </body>
 </html>
