@@ -820,7 +820,7 @@
     The dots in Fig. 14 are ten such steps.
     This is the grid DPM-Solver uses.
     In <d-math>\rho</d-math> its steps are long near the noise and short near the data.
-    DDIM and DEIS step uniformly in <d-math>t</d-math> instead, as in their papers.</p>
+    DDIM and DEIS step uniformly in <d-math>t</d-math> instead.</p>
   <p>In these coordinates the <d-math>\hat{x}_0</d-math> terms cancel, and the ODE becomes</p>
   <d-math block>\frac{dy}{d\rho} = \hat{\varepsilon}</d-math>
   <details class="proof">
@@ -874,14 +874,14 @@
     The colored curve is the path that the solver's guess implies, and the bracket is its error.</p>
   <details class="proof">
     <summary>Details</summary>
-    <p>In the plane of <d-math>\rho</d-math> and <d-math>y</d-math> the slope of the exact path is <d-math>dy/d\rho = \hat{\varepsilon}</d-math>, so there the exact step is a straight line with slope <d-math>\bar{\varepsilon}</d-math>.
+    <p>In <d-math>y</d-math> and <d-math>\rho</d-math> the exact step moves <d-math>y</d-math> by <d-math>(\rho_s - \rho_t)</d-math> times <d-math>\bar{\varepsilon}</d-math>.
       Each colored curve in Figs. 15 to 17 is <d-math>\alpha_\tau</d-math> times the value of <d-math>y</d-math> that the solver's guess gives at each time <d-math>\tau</d-math> of the step.
       So it ends at the solver's own update.</p>
   </details>
 
   <h3>DDIM</h3>
   <p>DDIM <a class="cite" href="#ref-3">[3]</a> uses the value of <d-math>\hat{\varepsilon}</d-math> at the start for the whole step.
-    This is the original recipe.
+    This is how DDIM was first written.
     It predicts <d-math>\hat{x}_0</d-math> and adds the same predicted noise back at the next noise level.</p>
   <d-math block>x_s = \alpha_s\, \hat{x}_0 + \sigma_s\, \hat{\varepsilon}</d-math>
   <p>In Fig. 15 the blue curve does this for every time between <d-math>t</d-math> and <d-math>s</d-math>.
@@ -928,7 +928,7 @@
   <h3>DEIS</h3>
   <p>Earlier steps already called the network and got values of <d-math>\hat{\varepsilon}</d-math>.
     DDIM throws them away, but DEIS <a class="cite" href="#ref-4">[4]</a> keeps them.
-    It draws a line or a parabola in <d-math>t</d-math> through the new value and one or two earlier ones, extends it over the step and uses its average there.
+    It draws a line or a parabola in <d-math>t</d-math> through the new value and one or two earlier ones, extends it over the step and uses its average over the step.
     So DDIM assumes that <d-math>\hat{\varepsilon}</d-math> stays the same over the step, while DEIS assumes that it keeps changing the way it has been changing.
     Fig. 16 uses three values, and the green curve ends much closer to the exact point than DDIM.
     DEIS still costs one network call per step.</p>
@@ -956,7 +956,7 @@
       With one point <d-math>P</d-math> is constant, and DEIS is DDIM.
       The first steps have fewer earlier values, so they use a lower degree.
       A polynomial of high degree can swing wildly outside its points, so two or three points are common.
-      With three points each step is third order in theory.
+      With three points DEIS is third order in theory.
       Our runs measure about second order, because the first steps use a lower degree and the path is not smooth in <d-math>t</d-math> near <d-math>t = 0</d-math>.
       This is the tAB-DEIS of <a class="cite" href="#ref-4">[4]</a>.</p>
   </details>
@@ -975,7 +975,7 @@
         <summary class="details-head">Details</summary>
         <ul>
           <li>The trial point is at the middle of the step in <d-math>\lambda</d-math>, at time 0.24.</li>
-          <li>In section 6 DPM-Solver-2 steps on the grid of Fig. 14. Here it takes the step of Figs. 15 and 16, so that the three errors compare.</li>
+          <li>In section 6 DPM-Solver-2 steps on a grid like that of Fig. 14. Here it takes the step of Figs. 15 and 16, so that the three errors compare.</li>
         </ul>
       </details>
     </figcaption>
@@ -993,6 +993,7 @@
       The middle value differs from it by a term of order <d-math>h_\lambda^2</d-math>.
       The step multiplies it by <d-math>\rho_s - \rho_t</d-math>, so the step is off only by a term of third order.
       So its error per step is of order <d-math>h^3</d-math>, since the two step sizes <d-math>h</d-math> and <d-math>h_\lambda</d-math> shrink together.
+      So DPM-Solver-2 is second order.
       This is the DPM-Solver-2 of <a class="cite" href="#ref-5">[5]</a> with the trial point at the middle in <d-math>\lambda</d-math>.</p>
   </details>
 
@@ -1006,7 +1007,8 @@
     <tr><td>DEIS</td><td>The trend of the new value and one or two earlier ones</td><td>1</td></tr>
     <tr><td>DPM-Solver-2</td><td>The value at a trial point in the middle</td><td>2</td></tr>
   </table>
-  <p>DDIM and DEIS use a grid uniform in <d-math>t</d-math>, as in their papers.
+  <p>DDIM and DEIS use a grid uniform in <d-math>t</d-math>, one of the grids their papers use.
+    The DEIS paper also tests other grids.
     DPM-Solver uses a grid uniform in <d-math>\lambda</d-math>, which is part of its idea.
     The real cost of sampling is the number of network calls, the NFE, not the number of steps.
     Section 6 compares the three solvers at equal NFE.</p>
@@ -1056,7 +1058,10 @@
     </figcaption>
   </figure>
   <p>In Fig. 18, with 4 calls DPM-Solver-2 takes two long steps and overshoots far past the exact end.
-    As NFE grows, the three end dots close in on the dark one, and the green dot of DEIS gets there first.
+    With 2 steps on the grid uniform in <d-math>\lambda</d-math>, its first step runs from <d-math>t = 1</d-math> to about <d-math>t = 0.18</d-math>.
+    One trial point cannot describe <d-math>\hat{\varepsilon}</d-math> over that span.
+    As NFE grows, the three end dots close in on the dark one.
+    From 8 calls on, the green dot of DEIS is the closest.
     One start can mislead, so Fig. 19 looks at many.</p>
   <figure class="l-body demo-fig">
     <div class="slider-row">
@@ -1072,9 +1077,12 @@
   <p>Fig. 19 shows where 2000 samples of each solver end.
     With 4 calls DPM-Solver-2 scatters its samples, and about half of them land outside the plot.
     DDIM and DEIS find the three modes, but their peaks have the wrong heights and widths.
-    With 10 calls DDIM and DEIS are close to <d-math>p_{\text{data}}</d-math>, while DPM-Solver-2 still squeezes the two right modes into spikes and smears the left one.
+    With 10 calls DDIM and DEIS are close to <d-math>p_{\text{data}}</d-math>, while DPM-Solver-2 still squeezes the middle mode, shifts the right one and flattens the left one.
     With 20 calls all three match <d-math>p_{\text{data}}</d-math> closely.</p>
-  <p>These results hold for our 1D example with the exact <d-math>\hat{\varepsilon}</d-math>.</p>
+  <p>At an equal number of calls, looking back costs nothing, while looking ahead halves the number of steps.
+    So here DEIS has the smallest mean error at every budget from 4 to 20 calls.
+    DPM-Solver-2 catches up with DDIM at about 14 calls and stays ahead of it only from 18.
+    These results hold for our 1D example with the exact <d-math>\hat{\varepsilon}</d-math>.</p>
 
   <h2 id="references">References</h2>
   <ol class="refs">
@@ -1099,18 +1107,18 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=74" charset="utf-8"></script>
-<script src="js/solvers.js?v=74"></script>
-<script src="js/setup.js?v=74"></script>
-<script type="module" src="js/demo0.js?v=74"></script>
-<script type="module" src="js/demo1.js?v=74"></script>
-<script type="module" src="js/demo2.js?v=74"></script>
-<script type="module" src="js/demo3.js?v=74"></script>
-<script type="module" src="js/demo4.js?v=74"></script>
-<script src="js/inkcup.js?v=74"></script>
-<script src="js/demo5.js?v=74"></script>
-<script src="js/demo6.js?v=74"></script>
-<script type="module" src="js/demo7.js?v=74"></script>
+<script src="js/core.js?v=75" charset="utf-8"></script>
+<script src="js/solvers.js?v=75"></script>
+<script src="js/setup.js?v=75"></script>
+<script type="module" src="js/demo0.js?v=75"></script>
+<script type="module" src="js/demo1.js?v=75"></script>
+<script type="module" src="js/demo2.js?v=75"></script>
+<script type="module" src="js/demo3.js?v=75"></script>
+<script type="module" src="js/demo4.js?v=75"></script>
+<script src="js/inkcup.js?v=75"></script>
+<script src="js/demo5.js?v=75"></script>
+<script src="js/demo6.js?v=75"></script>
+<script type="module" src="js/demo7.js?v=75"></script>
 
 </body>
 </html>

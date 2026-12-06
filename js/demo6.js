@@ -1,6 +1,7 @@
 // demo6.js (section 5): static figures. All values come from the exact model and the solver
 // formulas of solvers.js. Plain SVG; classic script, needs core.js, solvers.js and setup.js.
-//   Fig. 14 (#sec5-rho): rho_t against t, with the points of logSnrGrid(10) (svgPlot of setup.js).
+//   Fig. 14 (#sec5-rho): rho_t against t (noise on the left), with the points of logSnrGrid(10)
+//     (svgPlot of setup.js).
 //   Figs. 15-17 (#sec5-ddim, #sec5-deis, #sec5-dpm): one step of DDIM, DEIS (3 points) and
 //     DPM-Solver-2 in the plane of t (noise left, data right) and x, in ONE common frame: the same
 //     start x1, the same step from t = G[K] to s = G[K + 1] of tGrid(N) (uniform in t) and the same axis
@@ -39,10 +40,15 @@
 
   // ---------------------------------------------------------------- Fig. 14
   if (document.getElementById('sec5-rho')) {
-    svgPlot('sec5-rho', [0, 1], [0, 14], [0, 0.5, 1], [0, 4, 8, 12], 't', sub('ρ', 't'), ({ sx, sy, add: a, curve }) => {
+    // t runs from 1 (noise) on the left to 0 (data) on the right, like Figs. 15-17
+    svgPlot('sec5-rho', [1, 0], [0, 14], [1, 0.5, 0], [0, 4, 8, 12], 't', sub('ρ', 't'), ({ sx, sy, add: a, curve }) => {
       curve(rho, linspace(0, 1, 300), { stroke: '#333' });
       for (const t of logSnrGrid(10)) a('circle', { cx: sx(t), cy: sy(rho(t)), r: 3.5, fill: '#fff', stroke: '#333', 'stroke-width': 1.5 });
-      a('text', { x: sx(1) - 10, y: sy(R1) + 4, 'text-anchor': 'end', fill: '#444' }, `${sub('ρ', '1')} ≈ ${R1.toFixed(1)}`);
+      a('text', { x: sx(1) + 10, y: sy(R1) + 4, fill: '#444' }, `${sub('ρ', '1')} ≈ ${R1.toFixed(1)}`);
+      // the noise / data hints under the axis (the plot helper's svg is made a little taller for them)
+      const hint = a('text', { x: sx(1), y: sy(0) + 31, fill: '#999' }, '← noise');
+      a('text', { x: sx(0), y: sy(0) + 31, 'text-anchor': 'end', fill: '#999' }, 'data →');
+      hint.ownerSVGElement.setAttribute('height', sy(0) + 38);
     });
   }
 
@@ -84,7 +90,9 @@
   const TT = linspace(1, T_MIN, 300);
   const path = TT.map((t) => [t, xa(t)]);
   const ddimTail = taus(ls, svLambda(T_MIN), 120).map((t) => [t, ddimX(t)]);
-  const allY = [...path.map((p) => p[1]), ...ddimTail.map((p) => p[1]), ...deisCurve.map((p) => p[1]), ddimEnd, deisEnd, dpmEnd, U, x0hat];
+  // the common y range: the path from a little before DEIS's first reused point on (the path further
+  // left is clipped at the frame), the solvers' curves, x0hat
+  const allY = [...path.filter((p) => p[0] <= G[K - 2] + 0.04).map((p) => p[1]), ...ddimTail.map((p) => p[1]), ...deisCurve.map((p) => p[1]), ddimEnd, deisEnd, dpmEnd, U, x0hat];
   const yLo = Math.min(...allY), yHi = Math.max(...allY), yPad = yHi - yLo;
   const YR = [yLo - 0.22 * yPad, yHi + 0.1 * yPad];   // room below for the labels under the step
   const ERR = { ddim: Math.abs(ddimEnd - exact), deis: Math.abs(deisEnd - exact), dpm: Math.abs(dpmEnd - exact) };
@@ -115,7 +123,9 @@
         add(svg, 'text', { x: sx(tv), y: m.t + 10, 'text-anchor': 'middle', fill: '#777', 'font-style': 'italic', ...halo }, lab);
       }
       // the exact path
-      add(svg, 'path', { d: pathD(path, sx, sy), fill: 'none', stroke: GRAY, 'stroke-width': 3 });
+      const clip = add(add(svg, 'defs', {}), 'clipPath', { id: `s5-clip-${id}` });
+      add(clip, 'rect', { x: m.l, y: m.t - 4, width: pw, height: ph + 4 });
+      add(svg, 'path', { d: pathD(path, sx, sy), fill: 'none', stroke: GRAY, 'stroke-width': 3, 'clip-path': `url(#s5-clip-${id})` });
       const defs = add(svg, 'defs', {});
       const mk = add(defs, 'marker', { id: `s5-arrow-${id}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto' });
       add(mk, 'path', { d: 'M0,1 L10,5 L0,9 Z', fill: COL[key] });

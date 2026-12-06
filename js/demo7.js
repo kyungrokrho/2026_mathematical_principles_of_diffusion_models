@@ -1,4 +1,4 @@
-// demo7.js (section 6, comparison, Fig. 19): from one start x1, the exact ODE path (dark) and the
+// demo7.js (section 6, comparison). Fig. 18: from one start x1, the exact ODE path (dark) and the
 // paths of DDIM, DEIS (3 points) and DPM-Solver-2 on the p_t(x) surface, each through its own
 // states at its own grid times, for one NFE budget. DDIM and DEIS take NFE steps of one call on a
 // grid uniform in t, DPM-Solver-2 takes NFE / 2 steps of two calls on a grid uniform in lambda
