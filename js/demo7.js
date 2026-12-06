@@ -1,9 +1,10 @@
 // demo7.js (section 6, comparison, Fig. 19): from one start x1, the exact ODE path (dark) and the
 // paths of DDIM, DEIS (3 points) and DPM-Solver-2 on the p_t(x) surface, each through its own
-// states at its own grid times, for one NFE budget. DDIM and DEIS take NFE steps of one call,
-// DPM-Solver-2 takes NFE / 2 steps of two calls. All grids are uniform in lambda (solvers.js).
-// Below, a small chart of the mean end error against NFE (log scale) over 2000 starts, with a
-// marker at the chosen NFE.
+// states at its own grid times, for one NFE budget. DDIM and DEIS take NFE steps of one call on a
+// grid uniform in t, DPM-Solver-2 takes NFE / 2 steps of two calls on a grid uniform in lambda
+// (the defaults of solvers.js).
+// Fig. 19: histograms of the end points of 2000 starts (the quantiles (i + 1/2) / 2000 of p_1)
+// for each solver at one NFE (its own slider), against p_data, on one fixed axis like Fig. 10.
 // ES module; needs core.js and solvers.js (globals). Local modules are loaded with this
 // module's own ?v= query, like demo1.js.
 const { createSurfaceDemo, pushSurfSegment, DARK } = await import('./surface3d.js' + new URL(import.meta.url).search);
@@ -62,23 +63,22 @@ function draw() {
   demo.setT(T_MIN);
 }
 
-// ---------------------------------------------------------------- error against NFE (2000 starts)
+// ---------------------------------------------------------------- Fig. 19, end-point histograms
 const M = 2000;
 const X1S = Float64Array.from(quantileSamples(model, M, 1));
-const EX = X1S.map(exactEnd);
-const ERR = NFES.map(() => null);   // ERR[i][key]: mean |end - exact end|
+const HLO = -4, HHI = 4, NB = 80, BW = (HHI - HLO) / NB, YMAX = 1.2;
+const HIST = NFES.map(() => null);   // HIST[i][key] = { h: density per bin, out: samples outside [HLO, HHI] }
 function ensure(i) {
-  if (ERR[i]) return ERR[i];
+  if (HIST[i]) return HIST[i];
   const r = {};
   for (const s of SOLVERS) {
-    const e = s.ends(X1S, NFES[i]);
-    let sum = 0;
-    for (let j = 0; j < M; j++) sum += Math.abs(e[j] - EX[j]);
-    r[s.key] = sum / M;
+    const h = new Float64Array(NB);
+    let out = 0;
+    for (const x of s.ends(X1S, NFES[i])) { const b = Math.floor((x - HLO) / BW); if (b >= 0 && b < NB) h[b] += 1 / (M * BW); else out++; }
+    r[s.key] = { h, out };
   }
-  return (ERR[i] = r);
+  return (HIST[i] = r);
 }
-
 const add = (parent, tag, attrs, text) => {
   const e = document.createElementNS(NS, tag);
   for (const a in attrs) e.setAttribute(a, attrs[a]);
@@ -86,78 +86,66 @@ const add = (parent, tag, attrs, text) => {
   parent.appendChild(e);
   return e;
 };
-const cel = $('demo7-err');
-const svg = add(cel, 'svg', {});
-svg.style.cssText = 'display: block; font: 12px sans-serif; cursor: pointer;';
-const TOP = 30, PH = 150, LEFT = 46, RIGHT = 92, H = TOP + PH + 38;
-const YL = [3e-3, 5];
-let PW = 0;
-const sx = (n) => LEFT + (n - NFES[0]) / (NFES[NFES.length - 1] - NFES[0]) * PW;
-const sy = (e) => TOP + PH - Math.log(e / YL[0]) / Math.log(YL[1] / YL[0]) * PH;
-function drawChart() {
-  const W = cel.clientWidth;
+const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="9">${b}</tspan>`;
+const hel = $('demo7-hist');
+const CX = linspace(HLO, HHI, 241), PD = CX.map((x) => model.pdf(x, 0));
+let hidx = +$('demo7-hn').value;
+function drawHist() {
+  const W = hel.clientWidth;
   if (W < 200) return;
-  PW = W - LEFT - RIGHT;
-  svg.setAttribute('width', W);
-  svg.setAttribute('height', H);
-  svg.replaceChildren();
-  add(svg, 'text', { x: LEFT, y: 12, fill: '#444' }, 'mean error over 2000 starts');
-  add(svg, 'line', { x1: LEFT, y1: TOP + PH, x2: LEFT + PW, y2: TOP + PH, stroke: '#ccc' });
-  add(svg, 'line', { x1: LEFT, y1: TOP, x2: LEFT, y2: TOP + PH, stroke: '#ccc' });
-  for (const n of NFES) add(svg, 'text', { x: sx(n), y: TOP + PH + 15, 'text-anchor': 'middle', fill: '#777' }, String(n));
-  for (const [e, lab] of [[0.01, '0.01'], [0.1, '0.1'], [1, '1']]) {
-    add(svg, 'line', { x1: LEFT, y1: sy(e), x2: LEFT + PW, y2: sy(e), stroke: '#f0f0f0' });
-    add(svg, 'text', { x: LEFT - 6, y: sy(e) + 4, 'text-anchor': 'end', fill: '#777' }, lab);
-  }
-  add(svg, 'text', { x: LEFT + PW, y: TOP + PH + 32, 'text-anchor': 'end', fill: '#444' }, 'NFE');
-  add(svg, 'line', { x1: sx(nfe), y1: TOP, x2: sx(nfe), y2: TOP + PH, stroke: '#bbb', 'stroke-width': 1.5 });
-  for (const s of SOLVERS) {
-    const pts = NFES.map((n, i) => (ERR[i] ? [n, ERR[i][s.key]] : null)).filter(Boolean);
-    if (!pts.length) continue;
-    add(svg, 'path', { d: pts.map(([n, e], i) => (i ? 'L' : 'M') + sx(n).toFixed(1) + ',' + sy(e).toFixed(1)).join(''),
-      fill: 'none', stroke: s.color, 'stroke-width': 2 });
-    for (const [n, e] of pts) add(svg, 'circle', { cx: sx(n), cy: sy(e), r: n === nfe ? 5 : 2.8, fill: s.color, stroke: '#fff', 'stroke-width': 1 });
-  }
-  // a label right of the end of each line, nudged apart
-  const last = ERR[ERR.length - 1];
-  if (last) {
-    const ys = SOLVERS.map((s) => sy(last[s.key]) + 4);
-    for (let i = 1; i < ys.length; i++) for (let j = 0; j < i; j++) if (Math.abs(ys[i] - ys[j]) < 13) ys[i] = ys[j] + (ys[i] >= ys[j] ? 13 : -13);
-    SOLVERS.forEach((s, k) => add(svg, 'text', { x: LEFT + PW + 8, y: ys[k], fill: s.color, 'font-size': 11 }, s.name));
-  }
+  hel.replaceChildren();
+  const st = ensure(hidx), narrow = W < 450, GAP = 22;
+  const PWp = narrow ? W - 40 : (W - 2 * GAP - 34) / 3, HTOP = 24, HPH = 110, HH = HTOP + HPH + 34;
+  const svg = add(hel, 'svg', { width: W, height: narrow ? 3 * HH : HH });
+  svg.style.cssText = 'display: block; font: 12px sans-serif;';
+  SOLVERS.forEach((s, k) => {
+    const x0 = narrow ? 30 : 30 + k * (PWp + GAP), y0 = narrow ? k * HH : 0;
+    const hx = (x) => x0 + (x - HLO) / (HHI - HLO) * PWp, hy = (y) => y0 + HTOP + HPH - y / YMAX * HPH;
+    const r = st[s.key];
+    add(svg, 'text', { x: x0, y: y0 + 13, fill: s.color, 'font-weight': 'bold' }, s.name);
+    let d = `M${hx(HLO).toFixed(1)},${hy(0).toFixed(1)}`;
+    r.h.forEach((h, b) => { d += `V${hy(Math.min(h, YMAX)).toFixed(1)}H${hx(HLO + (b + 1) * BW).toFixed(1)}`; });
+    add(svg, 'path', { d: d + `V${hy(0).toFixed(1)}Z`, fill: s.color, 'fill-opacity': 0.45, stroke: 'none' });
+    r.h.forEach((h, b) => {   // bars above the axis are cut and get a caret, as in Fig. 10
+      if (h <= YMAX) return;
+      const cx = hx(HLO + (b + 0.5) * BW), y = hy(YMAX) - 3;
+      add(svg, 'path', { d: `M${(cx - 3.5).toFixed(1)},${y.toFixed(1)}L${cx.toFixed(1)},${(y - 5).toFixed(1)}L${(cx + 3.5).toFixed(1)},${y.toFixed(1)}Z`, fill: '#555' });
+    });
+    add(svg, 'path', { d: CX.map((x, j) => (j ? 'L' : 'M') + hx(x).toFixed(1) + ',' + hy(PD[j]).toFixed(1)).join(''), fill: 'none', stroke: '#3d4452', 'stroke-width': 1.5 });
+    add(svg, 'line', { x1: hx(HLO), y1: hy(0), x2: hx(HHI), y2: hy(0), stroke: '#ccc' });
+    add(svg, 'line', { x1: hx(HLO), y1: hy(0), x2: hx(HLO), y2: hy(YMAX), stroke: '#ccc' });
+    for (const v of [-4, -2, 0, 2, 4]) add(svg, 'text', { x: hx(v), y: hy(0) + 15, 'text-anchor': 'middle', fill: '#777' }, String(v).replace('-', '−'));
+    for (const v of [0, 0.6, 1.2]) add(svg, 'text', { x: hx(HLO) - 5, y: hy(v) + 4, 'text-anchor': 'end', fill: '#777' }, String(v));
+    if (r.out) add(svg, 'text', { x: hx(HHI), y: y0 + 13, 'text-anchor': 'end', fill: '#777', 'font-size': 11 }, `${r.out} of ${M} outside`);
+  });
 }
-svg.addEventListener('click', (ev) => {
-  const x = ev.clientX - svg.getBoundingClientRect().left;
-  let best = 0;
-  NFES.forEach((n, i) => { if (Math.abs(sx(n) - x) < Math.abs(sx(NFES[best]) - x)) best = i; });
-  $('demo7-n').value = best;
-  setN(best);
-});
+function setH(i) {
+  hidx = i;
+  $('demo7-hnval').textContent = NFES[i];
+  drawHist();
+}
+$('demo7-hn').addEventListener('input', () => setH(+$('demo7-hn').value));
+let lw = 0;
+new ResizeObserver(() => { if (hel.clientWidth !== lw) { lw = hel.clientWidth; drawHist(); } }).observe(hel);
+setH(hidx);
 
-// ---------------------------------------------------------------- state
+// ---------------------------------------------------------------- 3D state
 function setN(i) {
   nfe = NFES[i];
   $('demo7-nval').textContent = nfe;
-  ensure(i);
   draw();
-  drawChart();
 }
 $('demo7-n').addEventListener('input', () => setN(+$('demo7-n').value));
 setN(+$('demo7-n').value);
-const bg = () => {
-  const i = ERR.findIndex((e) => !e);
-  if (i < 0) return drawChart();
-  ensure(i);
-  setTimeout(bg, 0);
-};
-setTimeout(bg, 200);
-let lw = 0;
-new ResizeObserver(() => { if (cel.clientWidth !== lw) { lw = cel.clientWidth; drawChart(); } }).observe(cel);
+// the other histograms in the background, one NFE per tick
+const bg = () => { const i = HIST.findIndex((h) => !h); if (i >= 0) { ensure(i); setTimeout(bg, 0); } };
+setTimeout(bg, 300);
 
-// headless checks: set the NFE and the camera view
+// headless checks: set the NFE and the camera view of Fig. 18, or the NFE of Fig. 19
 window.demo7Set = (n, view) => {
   const i = NFES.indexOf(n);
   $('demo7-n').value = i;
   setN(i);
   $('demo7-views').querySelector(`button[data-view="${view}"]`)?.click();
 };
+window.demo7Hist = (n) => { const i = NFES.indexOf(n); $('demo7-hn').value = i; setH(i); };
