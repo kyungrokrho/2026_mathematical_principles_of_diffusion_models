@@ -1,7 +1,7 @@
 // inkcup.js: Fig. 10 (section 4), a drop of ink spreading in a cup, seen from above.
 // Classic script, no dependencies. Two canvases share one t in [0, 1].
 //   Microscopic: single ink particles, x_t = x_0 + sqrt(2D) W_t (seeded Brownian paths).
-//   Macroscopic: the density c_t of the 2D heat equation, its velocity v = -D grad log c_t as
+//   Macroscopic: the density p_t of the 2D heat equation, its velocity v = -D grad log p_t as
 //   arrows, and tracer dots that start at the same x_0 and follow dx/dt = v.
 // Model (cup units, cup radius 1): c_0 is a mixture of 3 small Gaussian blobs with std S0;
 // under the heat equation dc/dt = D Laplacian c each blob keeps its mean and its variance

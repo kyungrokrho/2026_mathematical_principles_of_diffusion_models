@@ -565,7 +565,7 @@
     Water molecules kicked it at random the whole way, so its path was very noisy.
     Tracing it back through every kick would be very hard.
     DDPM does not trace any one particle either.
-    It draws a new jagged path that looks like a forward path run backward, and it ends at some plausible start in the drop.
+    Instead, it draws a new jagged path that looks like a forward path run backward, and it ends at some plausible start in the drop.
     Each piece of such a path must be short, so DDPM needs tiny steps.</p>
   <p>Seen from far away, though, the cloud spreads smoothly.
     At each point the ink as a whole has one velocity.
@@ -598,15 +598,17 @@
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
-          <li>The drop is a mix of three small Gaussian blobs. The ink density <d-math>c_t</d-math> follows the heat equation <d-math>\partial_t c = D\, \Delta c</d-math> with <d-math>D = 0.035</d-math>, in units where the cup has radius 1. Each blob keeps its center, and its variance grows by <d-math>2 D t</d-math>.</li>
+          <li>The drop is a mix of three small Gaussian blobs. The ink density <d-math>p_t</d-math> follows the heat equation <d-math>\partial_t p_t = D\, \Delta p_t</d-math> with <d-math>D = 0.035</d-math>, in units where the cup has radius 1. Each blob keeps its center, and its variance grows by <d-math>2 D t</d-math>.</li>
           <li>Each particle on the left moves as <d-math>x_0 + \sqrt{2D}\, W_t</d-math>, where <d-math>W_t</d-math> is a 2D Brownian motion. Its trail shows its last few moves. The blue particle shows its whole path so far.</li>
-          <li>The arrows on the right show <d-math>v = -D\, \nabla \log c_t</d-math>, the net flow of ink divided by the density. Their length is proportional to the speed, with the same scale at every <d-math>t</d-math>. The dots start at the same <d-math>x_0</d-math> as the particles on the left and follow <d-math>dx/dt = v</d-math>. The blue dot starts where the blue particle starts.</li>
+          <li>The arrows on the right show <d-math>v = -D\, \nabla \log p_t</d-math>, the net flow of ink divided by the density. Their length is proportional to the speed, with the same scale at every <d-math>t</d-math>. The dots start at the same <d-math>x_0</d-math> as the particles on the left and follow <d-math>dx/dt = v</d-math>. The blue dot starts where the blue particle starts.</li>
         </ul>
       </details>
     </figcaption>
   </figure>
-  <p>For the ink, <d-math>v</d-math> comes from the density <d-math>c_t</d-math>, which we can watch.
-    For our data we do not know <d-math>p_t</d-math>.
+  <p>For the ink we know the density <d-math>p_t</d-math>, because it follows the heat equation.
+    From it we can compute <d-math>v</d-math> exactly, <d-math>v = -D\, \nabla \log p_t</d-math>, and Fig. 10 does just that.
+    In DDPM this route is closed.
+    There <d-math>p_t</d-math> is what we want to learn, and we have no formula for it.
     So we need another way to compute <d-math>v</d-math>.</p>
 
   <h3>Computing <d-math>v</d-math></h3>
@@ -912,17 +914,17 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=66" charset="utf-8"></script>
-<script src="js/solvers.js?v=66"></script>
-<script src="js/setup.js?v=66"></script>
-<script type="module" src="js/demo0.js?v=66"></script>
-<script type="module" src="js/demo1.js?v=66"></script>
-<script type="module" src="js/demo2.js?v=66"></script>
-<script type="module" src="js/demo4.js?v=66"></script>
-<script src="js/inkcup.js?v=66"></script>
-<script src="js/demo5.js?v=66"></script>
-<script src="js/demo6.js?v=66"></script>
-<script src="js/demo7.js?v=66"></script>
+<script src="js/core.js?v=67" charset="utf-8"></script>
+<script src="js/solvers.js?v=67"></script>
+<script src="js/setup.js?v=67"></script>
+<script type="module" src="js/demo0.js?v=67"></script>
+<script type="module" src="js/demo1.js?v=67"></script>
+<script type="module" src="js/demo2.js?v=67"></script>
+<script type="module" src="js/demo4.js?v=67"></script>
+<script src="js/inkcup.js?v=67"></script>
+<script src="js/demo5.js?v=67"></script>
+<script src="js/demo6.js?v=67"></script>
+<script src="js/demo7.js?v=67"></script>
 
 </body>
 </html>
