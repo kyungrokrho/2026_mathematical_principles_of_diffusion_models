@@ -4,7 +4,7 @@
 //   on the left (t = 0) and a round cloud p_1 on the right (t = 1); four straight particle paths,
 //   each from its own x_0 to its own x_1, cross at one point x. At the point, a light vermillion
 //   arrow along each path (that particle's velocity, toward p_1) and one thick vermillion arrow,
-//   the vector mean of the light ones (equal weights), labeled v(x, t). Drawn in a fixed viewBox
+//   the vector mean of the light ones (equal weights), labeled v(x_t, t). Labels use a serif italic with real subscripts. Drawn in a fixed viewBox
 //   that scales with the column width.
 //   Fig. 9 (#demo5-ddim, at the top of section 5): the exact ODE paths x_t = F_t^{-1}(F_1(x1)) of
 //   the 10%, ..., 90% quantiles (thin gray), and DDIM with N steps on logSnrGrid(N) from
@@ -19,7 +19,7 @@
 
   // ------------------------------------------------------------ Fig. 8
   {
-    const W = 560, H = 320, X = [280, 160];   // viewBox size and the common point x
+    const W = 560, H = 330, X = [280, 160];   // viewBox size and the common point x_t
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('role', 'img');
@@ -33,7 +33,6 @@
       parent.appendChild(e);
       return e;
     };
-    const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="12">${b}</tspan>`;
     const defs = add(svg, 'defs', {});
     const grad = (id, color, op) => {
       const g = add(defs, 'radialGradient', { id });
@@ -54,8 +53,18 @@
     add(svg, 'ellipse', { cx: 84, cy: 100, rx: 66, ry: 56, fill: 'url(#demo5-gd)' });
     add(svg, 'ellipse', { cx: 100, cy: 222, rx: 60, ry: 50, fill: 'url(#demo5-gd)' });
     add(svg, 'circle', { cx: 455, cy: 160, r: 112, fill: 'url(#demo5-g1)' });
-    add(svg, 'text', { x: 90, y: 306, 'text-anchor': 'middle', fill: '#3d4452' }, sub('p', 'data') + ' (t = 0)');
-    add(svg, 'text', { x: 455, y: 306, 'text-anchor': 'middle', fill: '#6b737c' }, sub('p', '1') + ' (t = 1)');
+    // Math labels in a serif italic like KaTeX: m(base, sub, upright) gives base with a real
+    // subscript (upright for text subscripts such as "data").
+    const MATH = "KaTeX_Main, 'Times New Roman', serif";
+    const m = (base, s, up = false) => `<tspan font-style="italic">${base}</tspan>`
+      + (s ? `<tspan baseline-shift="sub" font-size="13" font-style="${up ? 'normal' : 'italic'}">${s}</tspan>` : '');
+    const halo = { stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' };
+    const mathText = (x, y, html, fill, extra = {}) => add(svg, 'text', { x, y, fill, 'font-family': MATH, 'font-size': 19, ...halo, ...extra }, html);
+    const smallText = (x, y, s) => add(svg, 'text', { x, y, 'text-anchor': 'middle', fill: '#777', 'font-size': 13 }, s);
+    mathText(90, 292, m('p', 'data', true), '#3d4452', { 'text-anchor': 'middle' });
+    smallText(90, 322, 't = 0');
+    mathText(455, 292, m('p', '1'), '#6b737c', { 'text-anchor': 'middle' });
+    smallText(455, 322, 't = 1');
 
     // Particle paths through X: x0 in p_data, x1 = X + s (X - x0) in p_1; speed L (px) at X.
     const P = [
@@ -79,14 +88,13 @@
     const M = [X[0] + mean[0], X[1] + mean[1]];
     add(svg, 'line', { x1: X[0], y1: X[1], x2: M[0], y2: M[1], stroke: '#D55E00', 'stroke-width': 5, 'marker-end': 'url(#demo5-md)' });
     add(svg, 'circle', { cx: X[0], cy: X[1], r: 5, fill: '#111' });
-    const halo = { stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' };
-    add(svg, 'text', { x: X[0] - 12, y: X[1] - 14, 'text-anchor': 'end', fill: '#111', 'font-style': 'italic', ...halo }, sub('x', 't'));
-    add(svg, 'text', { x: M[0] + 14, y: M[1] + 6, 'text-anchor': 'start', fill: '#D55E00', 'font-style': 'italic', 'font-weight': 'bold', ...halo }, 'v(x, t)');
-    // Leader from the light arrow that goes down toward p_1 (P[0]) to its label below.
-    const tip = [X[0] + P[0].v[0], X[1] + P[0].v[1]], lab = [300, 300];
-    add(svg, 'line', { x1: tip[0] - 3, y1: tip[1] + 5, x2: lab[0] + 6, y2: lab[1] - 18, stroke: '#999', 'stroke-width': 0.8 });
-    add(svg, 'text', { x: lab[0], y: lab[1], 'text-anchor': 'middle', fill: '#c06a50', 'font-style': 'italic', ...halo },
-      `α′${'<tspan baseline-shift="sub" font-size="12">t</tspan>'} ${sub('x', '0')} + σ′${'<tspan baseline-shift="sub" font-size="12">t</tspan>'} ε`);
+    mathText(X[0] - 12, X[1] - 14, m('x', 't'), '#111', { 'text-anchor': 'end' });
+    mathText(M[0] + 14, M[1] + 6, `${m('v')}(${m('x', 't')}, ${m('t')})`, '#D55E00', { 'font-weight': 'bold' });
+    // Leader from the label below to a point on the light arrow of P[0] (it ends on the arrow).
+    const on = [X[0] + 0.55 * P[0].v[0], X[1] + 0.55 * P[0].v[1]], lab = [300, 296];
+    add(svg, 'line', { x1: lab[0] + 4, y1: lab[1] - 18, x2: on[0], y2: on[1], stroke: '#999', 'stroke-width': 0.9 });
+    add(svg, 'circle', { cx: on[0], cy: on[1], r: 1.8, fill: '#999' });
+    mathText(lab[0], lab[1], `${m('α′', 't')} ${m('x', '0')} + ${m('σ′', 't')} ${m('ε')}`, '#c06a50', { 'text-anchor': 'middle' });
   }
 
   // Time points for the exact curves, from 1 down to 0: uniform in t plus a log-SNR grid,

@@ -548,27 +548,24 @@
     <b>In DDPM the number of steps and the validity of the model are tied together.</b></p>
 
   <h3>Particles and flow</h3>
-  <p>DDPM tries to copy the forward process step by step.
-    Its reverse chain makes paths that look like forward paths, run backward.
-    These paths are jagged, so each step must be small.</p>
-  <p>But we do not need these paths.
-    We only need the distribution <d-math>p_t</d-math> at each time <d-math>t</d-math>, and <d-math>p_{\text{data}}</d-math> at the end.</p>
   <p>Think of a drop of ink in a glass of water.
     The ink slowly spreads into a faint cloud.
     This is diffusion in the literal sense, and it plays the role of the forward process.
-    The drop plays <d-math>p_{\text{data}}</d-math>, and the faint cloud plays <d-math>p_1</d-math>.
+    The drop stands for <d-math>p_{\text{data}}</d-math>, and the faint cloud stands for <d-math>p_1</d-math>.
     Pick one ink particle in the cloud.
     Where in the drop did it start?
-    Water molecules kicked it at random all the way, so its path was very noisy.
+    Water molecules kicked it at random the whole way, so its path was very noisy.
     Tracing it back through every kick would be very hard.
-    DDPM does something like this.
-    It retraces jagged paths backward, so it needs tiny steps.</p>
+    DDPM does not trace any one particle either.
+    It draws new jagged paths like these, run backward, so it needs tiny steps.</p>
   <p>Seen from far away, though, the cloud spreads smoothly.
-    At each point the ink as a whole moves with one velocity, the net flow of ink there divided by the amount of ink there.
-    Suppose we play this smooth flow backward.
-    No particle returns to the exact spot where it started.
+    At each point the ink as a whole has one velocity.
+    It is the net flow of ink there divided by the amount of ink there.
+    Suppose we record this velocity at every point and time, and then move ink along it backward.
+    A point carried by this flow does not end where any one ink particle began.
     Still, the cloud gathers back into the shape of the drop.
-    That is all we need.
+    We do not need the paths of single particles.
+    We only need the distribution <d-math>p_t</d-math> at each time <d-math>t</d-math>, and <d-math>p_{\text{data}}</d-math> at the end.
     We want samples of <d-math>p_{\text{data}}</d-math>, not the true origin of each sample.</p>
 
   <h3>The mean velocity</h3>
@@ -577,22 +574,24 @@
     Draw <d-math>x_0 \sim p_{\text{data}}</d-math> and <d-math>\varepsilon \sim \mathcal{N}(0, 1)</d-math> once, and let <d-math>t</d-math> run.
     Then <d-math>x_t = \alpha_t x_0 + \sigma_t \varepsilon</d-math> moves smoothly from its <d-math>x_0</d-math> to its <d-math>x_1</d-math>.
     Write <d-math>\alpha_t'</d-math> and <d-math>\sigma_t'</d-math> for the derivatives in <d-math>t</d-math>.
-    Its velocity is</p>
+    The velocity of <d-math>x_t</d-math> is</p>
   <d-math block>\dot{x}_t = \alpha_t' x_0 + \sigma_t' \varepsilon.</d-math>
-  <p>These particles do not jitter, but at every <d-math>t</d-math> they have the same distribution <d-math>p_t</d-math> as the ink.</p>
+  <p>These particles do not jitter, but at every <d-math>t</d-math> they have the same distribution <d-math>p_t</d-math> as the forward process of section 0.</p>
   <p>Many particles pass through one point <d-math>x</d-math> at time <d-math>t</d-math>, each between its own <d-math>x_0</d-math> and its own <d-math>x_1</d-math>.
     Fig. 8 shows their velocities and their mean.
-    We weight each particle by how likely it is to be at <d-math>x</d-math>.</p>
+    Their mean is the conditional mean given <d-math>x_t = x</d-math>.</p>
   <d-math block>v(x, t) = \mathbb{E}\big[\alpha_t' x_0 + \sigma_t' \varepsilon \mid x_t = x\big]</d-math>
   <d-math block>= \alpha_t'\, \hat{x}_0(x, t) + \sigma_t'\, \hat{\varepsilon}(x, t)</d-math>
   <figure class="l-body setup-fig">
     <div id="demo5-flow"></div>
-    <figcaption>Fig. 8. Particles that pass through the same point <d-math>x</d-math> at time <d-math>t</d-math>, each on its way from its own <d-math>x_0</d-math> to its own <d-math>x_1</d-math>.
-      Light arrows are their velocities, and the dark arrow is their mean <d-math>v(x, t)</d-math>.
-      Sampling follows <d-math>v</d-math> backward, from <d-math>p_1</d-math> to <d-math>p_{\text{data}}</d-math>.</figcaption>
+    <figcaption>Fig. 8. Particles that pass through the same point <d-math>x_t</d-math> at time <d-math>t</d-math>, each on its way from its own <d-math>x_0</d-math> to its own <d-math>x_1</d-math>.
+      Light arrows are their velocities, and the dark arrow is their mean <d-math>v(x_t, t)</d-math>.
+      Sampling follows <d-math>v</d-math> backward, from <d-math>p_1</d-math> to <d-math>p_{\text{data}}</d-math>.
+      The sketch is in two dimensions, and real paths are curved.</figcaption>
   </figure>
   <p>The density changes only through the net flow at each point.
-    Moving every particle with <d-math>v</d-math> keeps the net flow, so the density changes in the same way, as the proof below shows.</p>
+    Moving every particle with <d-math>v</d-math> keeps the net flow, so the density changes in the same way, as the proof below shows.
+    This <d-math>v</d-math> is the same kind of velocity as the ink's, the net flow divided by the density.</p>
 
   <h3>The trained network gives <d-math>v</d-math></h3>
   <p>Do we need a new model to learn <d-math>v</d-math>?
@@ -634,7 +633,7 @@
       It says that the density changes only through the net flow <d-math>p\, v</d-math>, so <d-math>v</d-math> is the velocity of that flow.</p>
     <d-math block>\partial_t p + \partial_x (p\, v) = 0</d-math>
     <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
-      For <d-math>t > 0</d-math>, <d-math>v</d-math> is smooth and Lipschitz in <d-math>x</d-math>, so this equation has only one solution from a given <d-math>p_1</d-math>.
+      For our Gaussian mixture and <d-math>t > 0</d-math>, <d-math>v</d-math> is smooth and Lipschitz in <d-math>x</d-math>, so this equation has only one solution from a given <d-math>p_1</d-math>.
       So <d-math>\rho_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
   </details>
 
@@ -644,13 +643,13 @@
     With the ODE, <d-math>v</d-math> does not depend on the step size.
     A large step only leaves a discretization error, the gap between the solver's path and the exact path.
     For a solver of order <d-math>k</d-math>, this error shrinks like <d-math>h^k</d-math> once the step size <d-math>h</d-math> is small enough.
-    Near <d-math>t = 0</d-math> the path bends sharply, and section 5 handles this by stepping in the log-SNR <d-math>\lambda</d-math>.
+    Near <d-math>t = 0</d-math>, <d-math>v</d-math> changes fast, and section 5 handles this by stepping in the log-SNR <d-math>\lambda</d-math>.
     So fast sampling becomes one question.
     How well can we solve this ODE in a few steps?</p>
   <table class="compare">
     <tr><th></th><th>DDPM</th><th>ODE</th></tr>
     <tr><td>What one step does</td><td>Draws from one Gaussian in place of the true reverse step</td><td>Moves along one smooth path by one solver step</td></tr>
-    <tr><td>What a large step does</td><td>Breaks the Gaussian assumption</td><td>Leaves an integration error</td></tr>
+    <tr><td>What a large step does</td><td>Breaks the Gaussian assumption</td><td>Leaves a discretization error</td></tr>
     <tr><td>How to reduce the error</td><td>Only by taking many small steps</td><td>Take more steps or use a higher-order solver</td></tr>
   </table>
   <p><b>Few steps no longer break the model's assumption. They only leave the solver's error.</b></p>
@@ -658,11 +657,12 @@
   <h3>Solvers ahead</h3>
   <p>Many solvers build on this view.
     DDIM <a class="cite" href="#ref-3">[3]</a> holds <d-math>\hat{\varepsilon}</d-math> fixed over each step, so it is a first-order solver.
-    DEIS <a class="cite" href="#ref-4">[4]</a> fits a polynomial through the <d-math>\hat{\varepsilon}</d-math> of the last few steps and extends it over the next step.
-    It reaches a higher order with one network call per step.
-    DPM-Solver <a class="cite" href="#ref-5">[5]</a> solves the linear part of the ODE exactly and spends extra network calls inside each step to reach a higher order.
+    DEIS <a class="cite" href="#ref-4">[4]</a> and DPM-Solver <a class="cite" href="#ref-5">[5]</a> both solve the linear part of the ODE exactly and approximate only the network term.
+    DEIS fits a polynomial through the <d-math>\hat{\varepsilon}</d-math> of the last few steps, so it needs one network call per step.
+    DPM-Solver spends extra network calls inside each step instead.
     DPM-Solver++ <a class="cite" href="#ref-8">[8]</a> does the same with <d-math>\hat{x}_0</d-math> in place of <d-math>\hat{\varepsilon}</d-math>.
-    Since <d-math>\hat{x}_0</d-math> stays within the range of the data, it stays stable even with very few steps.
+    The true <d-math>\hat{x}_0</d-math> stays within the range of the data, while an error in <d-math>\hat{\varepsilon}</d-math> enters <d-math>\hat{x}_0</d-math> multiplied by <d-math>\sigma_t / \alpha_t</d-math>.
+    So DPM-Solver++ stays stable even with very few steps.
     Section 5 explains each solver, and section 6 compares them on our 1D example.</p>
   <h2 id="one-step-three-ways">5. One step, three ways</h2>
   <h3>DDIM, the first solver</h3>
