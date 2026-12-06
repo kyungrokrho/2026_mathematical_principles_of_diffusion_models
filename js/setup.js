@@ -8,7 +8,7 @@
 //   Fig. 8 (#setup-c1, in section 3): the DDPM weights c_1 of x0hat (left, log axis) and c_2 of x_i
 //   (right, linear axis) per step, for N = 1000, 100, 10, 2, as two plots side by side.
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
-// The plot helper is also exported as the global svgPlot (used by demo5.js, Figs. 11 and 13); it
+// The plot helper is also exported as the global svgPlot (for other scripts; none uses it now); it
 // returns a redraw function for figures with a control.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';

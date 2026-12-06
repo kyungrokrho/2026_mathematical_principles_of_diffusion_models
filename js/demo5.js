@@ -1,4 +1,4 @@
-// demo5.js (sections 4 and 5, sampling is solving an ODE): two SVG figures.
+// demo5.js (section 4, sampling is solving an ODE): one SVG figure.
 // Classic script; needs core.js, solvers.js, setup.js (global svgPlot).
 //   Fig. 11 (#demo5-flow, static, section 4): a schematic, not a data plot. A two-lump cloud p_data
 //   on the left (t = 0) and a round cloud p_1 on the right (t = 1); four straight particle paths,
@@ -6,16 +6,9 @@
 //   arrow along each path (that particle's velocity, toward p_1) and one thick vermillion arrow,
 //   the vector mean of the light ones (equal weights), labeled v(x_t, t). Labels use a serif italic with real subscripts. Drawn in a fixed viewBox
 //   that scales with the column width.
-//   Fig. 13 (#demo5-ddim, at the top of section 5): the exact ODE paths x_t = F_t^{-1}(F_1(x1)) of
-//   the 10%, ..., 90% quantiles (thin gray), and DDIM with N steps on logSnrGrid(N) from
-//   the 10, 30, 50, 70, 90% quantiles of p_1 (blue polylines, dots at the steps). One control,
-//   an N slider; the readout is the mean |x0_DDIM - x0_exact| over the 5 starts (at T_MIN).
 (() => {
   const $ = (id) => document.getElementById(id);
   const NS = 'http://www.w3.org/2000/svg';
-  const DDIM_COLOR = '#0072B2';                         // Okabe-Ito blue, as in sections 5-6
-  const STEPS = [1, 2, 3, 5, 10, 20, 50];
-  const XR = [-3, 3], XT = [-2, 0, 2];
 
   // ------------------------------------------------------------ Fig. 11
   {
@@ -97,38 +90,4 @@
     mathText(lab[0], lab[1], `${m('α′', 't')} ${m('x', '0')} + ${m('σ′', 't')} ${m('ε')}`, '#c06a50', { 'text-anchor': 'middle' });
   }
 
-  // Time points for the exact curves, from 1 down to 0: uniform in t plus a log-SNR grid,
-  // which is dense near t = 0.
-  const TE = [...new Set([...linspace(0, 1, 201), ...logSnrGrid(200)])].sort((a, b) => b - a);
-  const QU = Array.from({ length: 9 }, (_, i) => (i + 1) / 10);
-  const EXACT = QU.map((u) => TE.map((t) => [t, model.quantile(u, t)]));
-  const pathD = (sx, sy, pts) => pts.map(([t, x], i) => (i ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(x).toFixed(1)).join('');
-  // Thin gray exact paths.
-  const drawExact = ({ sx, sy, add }) => EXACT.forEach((pts) => {
-    add('path', { d: pathD(sx, sy, pts), fill: 'none', stroke: '#bbb', 'stroke-width': 1 });
-  });
-
-  // ------------------------------------------------------------ Fig. 13
-  const X1S = [0.1, 0.3, 0.5, 0.7, 0.9].map((u) => model.quantile(u, 1));
-  const EXACT_END = X1S.map((x) => exactOde(x, [T_MIN])[0].x);
-  const DD = STEPS.map((n) => X1S.map((x) => ddim(x, n).map((p) => [p.t, p.x])));
-  const ERR = DD.map((paths) => paths.reduce((s, p, k) => s + Math.abs(p.at(-1)[1] - EXACT_END[k]), 0) / X1S.length);
-  const slider = $('demo5-n'), nVal = $('demo5-nval'), readout = $('demo5-readout');
-  let idx = +slider.value;
-  const redraw = svgPlot('demo5-ddim', [0, 1], XR, [0, 0.5, 1], XT, 't', 'x', (p) => {
-    const { sx, sy, add } = p;
-    drawExact(p);
-    const N = STEPS[idx], r = N >= 20 ? 2 : 3;
-    for (const pts of DD[idx]) {
-      add('path', { d: pathD(sx, sy, pts), fill: 'none', stroke: DDIM_COLOR, 'stroke-width': 1.8 });
-      pts.forEach(([t, x], i) => add('circle', { cx: sx(t), cy: sy(x), r: i ? r : 3.5, fill: i ? DDIM_COLOR : '#fff', stroke: DDIM_COLOR, 'stroke-width': 1.5 }));
-    }
-  });
-  function update() {
-    nVal.textContent = 'N = ' + STEPS[idx];
-    readout.textContent = 'mean error ' + ERR[idx].toFixed(3);
-    redraw();
-  }
-  slider.addEventListener('input', () => { idx = +slider.value; update(); });
-  update();
 })();

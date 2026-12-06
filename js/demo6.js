@@ -1,60 +1,104 @@
-// demo6.js (section 5, one step three ways): epshat along one big step [lambda_t, lambda_s] of
-// an N-step log-SNR grid, on the exact ODE path through x_t (black), and how DDIM, DEIS-3 and
-// DPM-Solver-2 approximate it. Lower panel: where each lands, x_s, against the exact x_s.
-// Every solver starts the step from the same exact x_t; DEIS's earlier values are the exact
-// epshat on the exact path. Plain SVG; classic script, needs core.js and solvers.js (globals).
+// demo6.js (section 5, Figs. 13 to 16): one step of the probability-flow ODE in the coordinates
+// y = x / alpha and rho = sigma / alpha, where dy/drho = epshat. Plain SVG; classic script,
+// needs core.js and solvers.js (globals).
+//
+// Every div.rhostep on the page is one instance. data-solver picks what it shows first:
+//   exact: only the exact epshat over the step, shaded down to 0 (the area is y_s - y_t up to sign);
+//   ddim / deis / dpm: that solver's guess of epshat over the step, shaded against the exact
+//   curve, with buttons to switch solvers.
+// The setup is fixed: start x1 = 0.5, the common grid logSnrGrid(10) (uniform in lambda), and
+// step K (from t = G[K] to s = G[K + 1]), where epshat bends.
+//
+// Honesty of the picture. Each solver runs its own steps from x1 up to t, so it reaches its own
+// x_t. The black curve is the exact epshat along the exact path through that x_t, so the shaded
+// signed area over the step, Int_{rho_t}^{rho_s} (guess - exact) drho, is exactly that solver's
+// error in y over this one step (checked against the update formulas, see verifyArea below).
+//   DDIM: the guess is epshat(x_t, t), held flat.
+//   DEIS-3: the Lagrange polynomial in lambda = -log rho through DEIS's own three latest values
+//     (the current one and two from its earlier steps), so it is curved against rho.
+//   DPM-Solver-2: the update integrates epshat(u, m) flat over the step, u its predicted state at
+//     the lambda-midpoint m; both of its values are drawn as dots, the second off the curve.
+// The rho axis is linear over the step and a bit around it; left of that (larger rho, toward the
+// noise) it is squeezed (log scale, light band, break mark) so the two earlier grid points fit.
 (() => {
-  const $ = (id) => document.getElementById(id);
+  const els = [...document.querySelectorAll('.rhostep')];
+  if (!els.length) return;
   const NS = 'http://www.w3.org/2000/svg';
   const COL = { exact: '#222', ddim: '#0072B2', deis: '#009E73', dpm: '#D55E00' };
-  const STEPS = [2, 3, 4, 5, 6, 8, 10, 15, 20];
-  const ORDER = 3;   // DEIS order shown here
-  const al = (t) => model.sch.alpha(t), sg = (t) => model.sch.sigma(t);
+  const NAME = { ddim: 'DDIM', deis: 'DEIS', dpm: 'DPM-Solver' };
+  const al = (t) => model.sch.alpha(t), sg = (t) => model.sch.sigma(t), rho = (t) => sg(t) / al(t);
   const eps = (x, t) => model.denoise(x, t).eps;
-  const L1 = svLambda(1), L0 = svLambda(T_MIN);
+  const X1 = 0.5, N = 10, K = 3, ORDER = 3;
+  const G = logSnrGrid(N), T = G[K], S = G[K + 1];
+  const RT = rho(T), RS = rho(S), LT = svLambda(T), LS = svLambda(S), H = LS - LT;
 
-  let x1 = 0.5, N = STEPS[+$('demo6-n').value], k = 4, S;
-  let shade = 'ddim';   // the solver whose gap to the exact epshat is shaded (click the legend)
-
-  // ---------------------------------------------------------------- the step, exactly
-  function compute() {
-    const G = logSnrGrid(N), u = model.cdf(x1, 1);
-    const t = G[k - 1], s = G[k], lt = svLambda(t), ls = svLambda(s), h = ls - lt;
-    const at = al(t), as = al(s);
-    const xt = model.quantile(u, t), xsExact = model.quantile(u, s);
-    const exactAt = (l) => { const tt = svTOfLambda(l); return eps(model.quantile(u, tt), tt); };
-    // DDIM: epshat held at its value at (x_t, t).
-    const et = eps(xt, t);
-    const xDdim = (as / at) * xt - sg(s) * Math.expm1(h) * et;
-    // DEIS-3: Lagrange polynomial in lambda through epshat at the current and up to 2 earlier
-    // grid points (exact path), integrated exactly against e^{-lambda}.
-    const nodes = [];
-    for (let j = k - 1; j >= Math.max(0, k - ORDER); j--) nodes.push({ l: svLambda(G[j]), e: eps(model.quantile(u, G[j]), G[j]) });
-    const w = deisWeights(nodes.map((p) => p.l - lt), h);
-    const xDeis = (as / at) * xt - as * Math.exp(-lt) * nodes.reduce((acc, p, i) => acc + w[i] * p.e, 0);
-    const poly = (l) => nodes.reduce((acc, p, i) => {
-      let b = 1;
-      nodes.forEach((q, j) => { if (j !== i) b *= (l - q.l) / (p.l - q.l); });
-      return acc + b * p.e;
-    }, 0);
-    // DPM-Solver-2: a DDIM half step to the lambda-midpoint, then epshat there for the whole step.
-    const lm = lt + h / 2, m = svTOfLambda(lm);
-    const um = (al(m) / at) * xt - sg(m) * Math.expm1(h / 2) * et, em = eps(um, m);
-    const xDpm = (as / at) * xt - sg(s) * Math.expm1(h) * em;
-
-    const lLeft = nodes.at(-1).l, pad = 0.06 * (ls - lLeft);
-    const d0 = lLeft - pad, d1 = ls + pad;
-    const ex = linspace(Math.max(L1, d0), Math.min(L0, d1), 140).map((l) => [l, exactAt(l)]);
-    const inStep = linspace(lt, ls, 60).map((l) => [l, exactAt(l)]);
-    return { t, s, lt, ls, h, lm, xt, xsExact, et, em, nodes, poly, d0, d1, ex, inStep, lLeft,
-      xs: { ddim: xDdim, deis: xDeis, dpm: xDpm } };
+  // ---------------------------------------------------------------- each solver's own run
+  function runTo(kind) {
+    let x = X1;
+    const hist = [];   // DEIS: { l, e, r }, most recent first
+    for (let n = 0; n <= K; n++) {
+      const t = G[n], s = G[n + 1], lt = svLambda(t), h = svLambda(s) - lt;
+      const out = { x };
+      if (kind === 'ddim' || kind === 'exact') {
+        out.e = eps(x, t);
+        out.next = ddimStep(x, t, s);
+      } else if (kind === 'deis') {
+        hist.unshift({ l: lt, e: eps(x, t), r: rho(t) });
+        if (hist.length > ORDER) hist.pop();
+        const w = deisWeights(hist.map((p) => p.l - lt), h);
+        out.hist = hist.map((p) => ({ ...p }));
+        out.next = (al(s) / al(t)) * x - al(s) * Math.exp(-lt) * hist.reduce((a, p, i) => a + w[i] * p.e, 0);
+      } else {
+        const m = svTOfLambda(lt + h / 2), e1 = eps(x, t);
+        const u = (al(m) / al(t)) * x - sg(m) * Math.expm1(h / 2) * e1, e2 = eps(u, m);
+        Object.assign(out, { e1, e2, m, u, next: (al(s) / al(t)) * x - sg(s) * Math.expm1(h) * e2 });
+      }
+      if (n === K) return out;
+      x = kind === 'exact' ? model.quantile(model.cdf(X1, 1), s) : out.next;
+    }
   }
 
-  // ---------------------------------------------------------------- drawing
-  const el = $('demo6-plot');
-  const svg = document.createElementNS(NS, 'svg');
-  svg.style.cssText = 'display: block; font: 12px sans-serif;';
-  el.appendChild(svg);
+  // ---------------------------------------------------------------- axis in rho
+  // linear over [rho_s - pad, rho_b], log-squeezed over [rho_b, rho of G[K - 2] times 1.12]
+  const RB = RT + 0.12 * (RT - RS), RMIN = RS - 0.1 * (RT - RS), RMAX = rho(G[K - 2]) * 1.12;
+  const SQUEEZE = 0.3;   // width fraction of the squeezed part
+
+  function solverData(kind) {
+    const run = runTo(kind), xt = run.x, u = model.cdf(xt, T);
+    const ex = (r) => { const tt = svTOfLambda(-Math.log(r)); return eps(model.quantile(u, tt), tt); };
+    const xsExact = model.quantile(u, S);
+    const d = { kind, xt, ex, errY: (run.next - xsExact) / al(S), dyExact: (xsExact / al(S)) - xt / al(T) };
+    if (kind === 'ddim' || kind === 'exact') { d.guess = () => run.e; d.dots = [[RT, run.e]]; }
+    if (kind === 'deis') {
+      const nodes = run.hist;
+      d.poly = (r) => {
+        const l = -Math.log(r);
+        return nodes.reduce((acc, p, i) => {
+          let b = 1;
+          nodes.forEach((q, j) => { if (j !== i) b *= (l - q.l) / (p.l - q.l); });
+          return acc + b * p.e;
+        }, 0);
+      };
+      d.guess = d.poly; d.dots = nodes.map((p) => [p.r, p.e]); d.rFit = nodes.at(-1).r;
+    }
+    if (kind === 'dpm') { d.guess = () => run.e2; d.dots = [[RT, run.e1], [rho(run.m), run.e2]]; d.rm = rho(run.m); }
+    return d;
+  }
+  const DATA = {};
+  for (const k of ['exact', 'ddim', 'deis', 'dpm']) DATA[k] = solverData(k);
+
+  // Numerical check (console only if it fails): the shaded signed area equals the error in y.
+  (function verifyArea() {
+    const n = 4000, dr = (RS - RT) / n;
+    for (const k of ['ddim', 'deis', 'dpm']) {
+      const d = DATA[k];
+      let a = 0;
+      for (let i = 0; i < n; i++) { const r = RT + (i + 0.5) * dr; a += (d.guess(r) - d.ex(r)) * dr; }
+      if (Math.abs(a - d.errY) > 1e-4) console.warn('demo6: area check failed', k, a, d.errY);
+    }
+  })();
+
+  // ---------------------------------------------------------------- drawing helpers
   const add = (parent, tag, attrs, text) => {
     const e = document.createElementNS(NS, tag);
     for (const a in attrs) e.setAttribute(a, attrs[a]);
@@ -62,150 +106,126 @@
     parent.appendChild(e);
     return e;
   };
-  const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="9">${b}</tspan>`;
-  const EPS = 'ε̂';
-  const niceStep = (span, n) => {
-    const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
-    return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
-  };
-  const fmt = (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
-  // signed, 3 significant digits; scientific below 0.001 so late steps never read 0.0000
-  const fmtS = (v) => {
-    const a = Math.abs(v), m = a >= 1e-3 || a === 0 ? a.toPrecision(3) : a.toExponential(2).replace('e-', 'e−');
-    return (v >= 0 ? '+' : '−') + m;
-  };
+  const sub = (a, b) => `${a}<tspan baseline-shift="sub" font-size="10">${b}</tspan>`;
+  const fmt = (v, dgt = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(dgt);
+  const fmtS = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3);
+  const range = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
 
-  const TOP = 34, PH = 220, LEFT = 46, RIGHT = 16, LANE = 22, LTOP = TOP + PH + 66, H = LTOP + 3 * LANE + 34;
-  const NAMES = [['ddim', 'DDIM'], ['deis', 'DEIS-3'], ['dpm', 'DPM-Solver-2']];
+  // shared vertical range over all solvers, so switching keeps the axes still
+  const YS = [0];
+  for (const k in DATA) {
+    const d = DATA[k];
+    for (const r of range(RMIN, RMAX, 80)) YS.push(d.ex(r));
+    d.dots.forEach((p) => YS.push(p[1]));
+    if (d.poly) for (const r of range(RS, d.rFit, 60)) YS.push(d.poly(r));
+  }
+  let Y0 = Math.min(...YS), Y1 = Math.max(...YS);
+  { const sp = Y1 - Y0; Y0 -= 0.08 * sp; Y1 += 0.1 * sp; }
 
-  function draw() {
-    const W = el.clientWidth;
-    if (W < 300) return;
-    const PW = W - LEFT - RIGHT;
-    svg.setAttribute('width', W);
-    svg.setAttribute('height', H);
-    svg.replaceChildren();
+  function makeInstance(el) {
+    let kind = el.dataset.solver || 'ddim';
+    const pick = kind !== 'exact';
+    let buttons = [];
+    if (pick) {
+      const bar = document.createElement('div');
+      bar.className = 'demo-controls solver-pick';
+      buttons = ['ddim', 'deis', 'dpm'].map((k) => {
+        const b = document.createElement('button');
+        b.textContent = NAME[k];
+        b.addEventListener('click', () => { kind = k; draw(); });
+        bar.appendChild(b);
+        return [k, b];
+      });
+      el.appendChild(bar);
+    }
+    const svg = document.createElementNS(NS, 'svg');
+    svg.style.cssText = 'display: block; font: 12px sans-serif;';
+    el.appendChild(svg);
+    const readout = document.createElement('div');
+    readout.className = 'rhostep-readout';
+    el.appendChild(readout);
 
-    // ---- main panel: epshat against lambda
-    const ys = [...S.ex.map((p) => p[1]), S.et, S.em];
-    for (const l of linspace(S.lLeft, S.ls, 60)) ys.push(S.poly(l));
-    let y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const span = Math.max(y1 - y0, 0.05);
-    y0 -= 0.08 * span; y1 += 0.08 * span;
-    const sx = (l) => LEFT + (l - S.d0) / (S.d1 - S.d0) * PW;
-    const sy = (v) => TOP + PH - (v - y0) / (y1 - y0) * PH;
-    const line = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1)).join('');
+    function draw() {
+      const W = el.clientWidth;
+      if (W < 200) return;
+      const narrow = W < 480;
+      const LEFT = 40, RIGHT = 12, TOP = 30, PH = narrow ? 190 : 230, HGT = TOP + PH + 50;
+      const PW = W - LEFT - RIGHT, XB = LEFT + SQUEEZE * PW;   // pixel of rho_b
+      svg.setAttribute('width', W); svg.setAttribute('height', HGT);
+      svg.replaceChildren();
+      const d = DATA[kind];
+      // noise on the left: large rho left
+      const sx = (r) => r >= RB
+        ? XB - (Math.log(r / RB) / Math.log(RMAX / RB)) * (XB - LEFT)
+        : XB + (RB - r) / (RB - RMIN) * (LEFT + PW - XB);
+      const sy = (v) => TOP + PH - (v - Y0) / (Y1 - Y0) * PH;
+      const line = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1)).join('');
+      // rho samples: dense in the squeezed part in log, linear over the rest
+      const rs = (a, b, n) => (a > RB && b > RB) ? range(Math.log(a), Math.log(b), n).map(Math.exp) : range(a, b, n);
+      const curve = (f, a, b, n = 80) => (a > RB && b < RB)
+        ? [...rs(a, RB, n), ...rs(RB, b, n)].map((r) => [r, f(r)])
+        : rs(a, b, n).map((r) => [r, f(r)]);
 
-    // legend; clicking a solver's entry chooses which gap is shaded (marked by a shaded swatch)
-    let lx = LEFT;
-    for (const [key, name] of [['exact', 'exact'], ...NAMES]) {
-      const g = add(svg, 'g', key === 'exact' ? {} : { style: 'cursor: pointer;' });
-      if (key === shade) add(g, 'rect', { x: lx - 3, y: 2, width: 24, height: 16, fill: COL[key], 'fill-opacity': 0.2 });
-      add(g, 'line', { x1: lx, y1: 10, x2: lx + 18, y2: 10, stroke: COL[key], 'stroke-width': 2.5 });
-      const tx = add(g, 'text', { x: lx + 24, y: 14, fill: '#444' }, name);
-      const w = 24 + tx.getComputedTextLength();
-      if (key !== 'exact') {
-        add(g, 'rect', { x: lx - 3, y: 0, width: w + 6, height: 20, fill: 'transparent' });
-        g.addEventListener('click', () => { shade = key; draw(); });
+      // squeezed band, step band
+      add(svg, 'rect', { x: LEFT, y: TOP, width: XB - LEFT, height: PH, fill: '#fafafa' });
+      add(svg, 'rect', { x: sx(RT), y: TOP, width: sx(RS) - sx(RT), height: PH, fill: '#efefef' });
+      add(svg, 'text', { x: (sx(RT) + sx(RS)) / 2, y: TOP + 14, 'text-anchor': 'middle', fill: '#777' }, 'this step');
+      add(svg, 'text', { x: (LEFT + XB) / 2, y: TOP + 14, 'text-anchor': 'middle', fill: '#999' }, narrow ? 'squeezed' : 'earlier, squeezed');
+      // axes
+      add(svg, 'line', { x1: LEFT, y1: TOP + PH, x2: LEFT + PW, y2: TOP + PH, stroke: '#ccc' });
+      add(svg, 'line', { x1: LEFT, y1: TOP, x2: LEFT, y2: TOP + PH, stroke: '#ccc' });
+      if (Y0 < 0 && Y1 > 0) add(svg, 'line', { x1: LEFT, y1: sy(0), x2: LEFT + PW, y2: sy(0), stroke: '#ddd', 'stroke-dasharray': '3 3' });
+      // break mark at rho_b
+      add(svg, 'path', { d: `M${XB - 6},${TOP + PH + 5} L${XB - 2},${TOP + PH - 5} M${XB + 2},${TOP + PH + 5} L${XB + 6},${TOP + PH - 5}`, stroke: '#999', fill: 'none' });
+      for (const v of [-1, -0.5, 0, 0.5, 1]) {
+        if (v < Y0 || v > Y1) continue;
+        add(svg, 'text', { x: LEFT - 6, y: sy(v) + 4, 'text-anchor': 'end', fill: '#777' }, fmt(v, 1));
       }
-      lx += w + 20;
-    }
+      add(svg, 'text', { x: LEFT + 4, y: TOP - 8, fill: '#444', 'font-style': 'italic', 'font-size': 13 }, 'ε̂');
+      // rho ticks: grid points and the trial midpoint
+      const tick = (r, label, dash) => {
+        add(svg, 'line', { x1: sx(r), y1: TOP, x2: sx(r), y2: TOP + PH, stroke: '#bbb', 'stroke-dasharray': dash || 'none' });
+        add(svg, 'text', { x: sx(r), y: TOP + PH + 15, 'text-anchor': 'middle', fill: '#777', 'font-style': 'italic' }, label);
+      };
+      tick(RT, sub('ρ', 't'));
+      tick(RS, sub('ρ', 's'));
+      tick(rho(G[K - 1]), '', '3 3');
+      tick(rho(G[K - 2]), '', '3 3');
+      add(svg, 'text', { x: LEFT, y: TOP + PH + 38, fill: '#999' }, '← noise');
+      add(svg, 'text', { x: LEFT + PW, y: TOP + PH + 38, 'text-anchor': 'end', fill: '#999' }, 'data →');
+      add(svg, 'text', { x: (LEFT + PW + XB) / 2, y: TOP + PH + 38, 'text-anchor': 'middle', fill: '#444', 'font-style': 'italic' }, 'ρ = σ / α');
 
-    // the step [lambda_t, lambda_s]
-    add(svg, 'rect', { x: sx(S.lt), y: TOP, width: sx(S.ls) - sx(S.lt), height: PH, fill: '#f2f2f2' });
-    // axes
-    add(svg, 'line', { x1: LEFT, y1: TOP + PH, x2: LEFT + PW, y2: TOP + PH, stroke: '#ccc' });
-    add(svg, 'line', { x1: LEFT, y1: TOP, x2: LEFT, y2: TOP + PH, stroke: '#ccc' });
-    const dy = niceStep(y1 - y0, 4);
-    for (let v = Math.ceil(y0 / dy) * dy; v <= y1 + 1e-12; v += dy) {
-      add(svg, 'text', { x: LEFT - 6, y: sy(v) + 4, 'text-anchor': 'end', fill: '#777' }, fmt(v, dy < 0.01 ? 3 : dy < 0.1 ? 2 : 1));
-    }
-    add(svg, 'text', { x: LEFT + 4, y: TOP + 12, fill: '#444', 'font-style': 'italic', 'font-size': 13 }, EPS);
-    add(svg, 'text', { x: LEFT + PW + 4, y: TOP + PH + 16, 'text-anchor': 'end', fill: '#444', 'font-style': 'italic', 'font-size': 13 }, 'λ');
-    // grid points under the axis: lambda_t, lambda_s, the DEIS history, the DPM midpoint
-    const tick = (l, label, dash) => {
-      add(svg, 'line', { x1: sx(l), y1: TOP, x2: sx(l), y2: TOP + PH, stroke: '#bbb', 'stroke-dasharray': dash || 'none' });
-      add(svg, 'text', { x: sx(l), y: TOP + PH + 15, 'text-anchor': 'middle', fill: '#777', 'font-style': 'italic' }, label);
-    };
-    tick(S.lt, sub('λ', 't'));
-    tick(S.ls, sub('λ', 's'));
-    S.nodes.slice(1).forEach((p, i) => tick(p.l, sub('λ', `t−${i + 1}`), '3 3'));
-    add(svg, 'text', { x: sx(S.lm), y: TOP + PH + 15, 'text-anchor': 'middle', fill: '#777', 'font-style': 'italic' }, sub('λ', 'm'));
+      const stepPts = range(RT, RS, 80);
+      if (kind === 'exact') {
+        const top = stepPts.map((r) => [r, d.ex(r)]);
+        add(svg, 'path', { d: line(top) + `L${sx(RS)},${sy(0)}L${sx(RT)},${sy(0)}Z`, fill: '#888', 'fill-opacity': 0.25, stroke: 'none' });
+      } else {
+        const top = stepPts.map((r) => [r, d.guess(r)]), back = stepPts.map((r) => [r, d.ex(r)]).reverse();
+        add(svg, 'path', { d: line(top) + line(back).replace('M', 'L') + 'Z', fill: COL[kind], 'fill-opacity': 0.22, stroke: 'none' });
+      }
+      // exact curve: gray and thinner in the squeezed part, with a small gap at the break, so the
+      // change of scale does not read as a kink of the curve
+      const GAP = 4, rL = RB * Math.exp(GAP * Math.log(RMAX / RB) / (XB - LEFT)), rR = RB - GAP * (RB - RMIN) / (LEFT + PW - XB);
+      add(svg, 'path', { d: line(curve(d.ex, RMAX, rL, 60)), fill: 'none', stroke: '#888', 'stroke-width': 1.6 });
+      add(svg, 'path', { d: line(curve(d.ex, rR, RMIN, 100)), fill: 'none', stroke: COL.exact, 'stroke-width': 2.2 });
+      if (kind !== 'exact') {
+        const c = COL[kind];
+        if (kind === 'deis') add(svg, 'path', { d: line(curve(d.poly, d.rFit, RT, 60)), fill: 'none', stroke: c, 'stroke-width': 1.8, 'stroke-dasharray': '5 4' });
+        add(svg, 'path', { d: line(stepPts.map((r) => [r, d.guess(r)])), fill: 'none', stroke: c, 'stroke-width': 2.6 });
+        if (kind === 'dpm') tick(d.rm, sub('ρ', 'm'), '2 3');
+        d.dots.forEach(([r, v]) => add(svg, 'circle', { cx: sx(r), cy: sy(v), r: 4.5, fill: c, stroke: '#fff', 'stroke-width': 1.2 }));
+      } else {
+        add(svg, 'circle', { cx: sx(RT), cy: sy(d.ex(RT)), r: 4, fill: COL.exact, stroke: '#fff', 'stroke-width': 1.2 });
+      }
 
-    // shading: the chosen solver's approximation against the exact curve over the step
-    const ex = S.inStep;
-    const approx = { ddim: () => S.et, deis: (l) => S.poly(l), dpm: () => S.em };
-    {
-      const top = ex.map(([l]) => [l, approx[shade](l)]), back = [...ex].reverse();
-      add(svg, 'path', { d: line(top) + line(back).replace('M', 'L') + 'Z', fill: COL[shade], 'fill-opacity': 0.18, stroke: 'none' });
+      buttons.forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === kind)));
+      readout.innerHTML = kind === 'exact'
+        ? `Over this step <i>y</i> changes by ${fmtS(d.dyExact)}.`
+        : `${NAME[kind]}. Error in <i>y</i> over this step ${fmtS(d.errY)}.`;
     }
-    // exact curve
-    add(svg, 'path', { d: line(S.ex), fill: 'none', stroke: COL.exact, 'stroke-width': 2.2 });
-    // DDIM first and wider, so it shows as a blue rim where another approximation coincides
-    // with it (DEIS at step 1); DPM-Solver-2 medium; DEIS thinnest, on top
-    add(svg, 'path', { d: line([[S.lt, S.et], [S.ls, S.et]]), fill: 'none', stroke: COL.ddim, 'stroke-width': 4.5 });
-    add(svg, 'path', { d: line([[S.lt, S.em], [S.ls, S.em]]), fill: 'none', stroke: COL.dpm, 'stroke-width': 3 });
-    // DEIS polynomial: dashed over its fit (left of lambda_t), solid over the step
-    if (S.nodes.length > 1) add(svg, 'path', { d: line(linspace(S.lLeft, S.lt, 40).map((l) => [l, S.poly(l)])), fill: 'none', stroke: COL.deis, 'stroke-width': 1.8, 'stroke-dasharray': '5 4' });
-    add(svg, 'path', { d: line(linspace(S.lt, S.ls, 60).map((l) => [l, S.poly(l)])), fill: 'none', stroke: COL.deis, 'stroke-width': 1.8 });
-    // evaluations: DEIS nodes (the first one is also DDIM's), DPM midpoint
-    const dot = (l, v, c) => add(svg, 'circle', { cx: sx(l), cy: sy(v), r: 4.5, fill: c, stroke: '#fff', 'stroke-width': 1.2 });
-    S.nodes.slice(1).forEach((p) => dot(p.l, p.e, COL.deis));
-    dot(S.lt, S.et, COL.ddim);
-    dot(S.lm, S.em, COL.dpm);
-
-    // ---- lower panel: where each lands
-    const errs = NAMES.map(([key]) => S.xs[key] - S.xsExact);
-    const half = Math.max(0.01, 1.25 * Math.max(...errs.map(Math.abs)));
-    const NL = 92, NR = 76, QW = W - NL - NR - RIGHT;
-    const qx = (x) => NL + (x - (S.xsExact - half)) / (2 * half) * QW;
-    add(svg, 'text', { x: LEFT, y: LTOP - 16, fill: '#444', 'font-size': 13 }, `Where each lands: ${sub('x', 's')}, against the exact ${sub('x', 's')} (black)`);
-    NAMES.forEach(([key, name], i) => {
-      const y = LTOP + i * LANE + LANE / 2;
-      add(svg, 'line', { x1: qx(S.xsExact - half), y1: y, x2: qx(S.xsExact + half), y2: y, stroke: '#e3e3e3' });
-      add(svg, 'text', { x: NL - 10, y: y + 4, 'text-anchor': 'end', fill: '#444' }, name);
-      add(svg, 'line', { x1: qx(S.xs[key]), y1: y, x2: qx(S.xsExact), y2: y, stroke: COL[key], 'stroke-width': 2, 'stroke-opacity': 0.5 });
-      add(svg, 'circle', { cx: qx(S.xs[key]), cy: y, r: 5, fill: COL[key], stroke: '#fff', 'stroke-width': 1.2 });
-      add(svg, 'text', { x: W - RIGHT, y: y + 4, 'text-anchor': 'end', fill: '#444', 'font-family': 'monospace' }, fmtS(errs[i]));
-    });
-    const yb = LTOP + 3 * LANE;
-    add(svg, 'line', { x1: qx(S.xsExact), y1: LTOP - 2, x2: qx(S.xsExact), y2: yb + 2, stroke: COL.exact, 'stroke-width': 2 });
-    add(svg, 'line', { x1: qx(S.xsExact - half), y1: yb + 2, x2: qx(S.xsExact + half), y2: yb + 2, stroke: '#ccc' });
-    const dec = half < 0.05 ? 3 : 2;
-    for (const v of [S.xsExact - half, S.xsExact, S.xsExact + half]) {
-      add(svg, 'text', { x: qx(v), y: yb + 17, 'text-anchor': 'middle', fill: '#777' }, fmt(v, dec));
-    }
-    add(svg, 'text', { x: W - RIGHT, y: LTOP - 16, 'text-anchor': 'end', fill: '#444' }, 'error');
-  }
-
-  function update() {
-    S = compute();
-    $('demo6-readout').textContent = `step ${k} of ${N} · λ ${fmt(S.lt)} → ${fmt(S.ls)} · h = ${S.h.toFixed(2)} · t ${S.t.toFixed(3)} → ${S.s.toFixed(3)}`;
     draw();
+    let lastW = 0;
+    new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; draw(); } }).observe(el);
   }
-
-  // ---------------------------------------------------------------- controls
-  const xs = $('demo6-x'), ns = $('demo6-n'), ks = $('demo6-k');
-  const showVals = () => {
-    $('demo6-xval').textContent = x1.toFixed(2);
-    $('demo6-nval').textContent = N;
-    $('demo6-kval').textContent = `${k}/${N}`;
-  };
-  xs.addEventListener('input', () => { x1 = +xs.value; showVals(); update(); });
-  ns.addEventListener('input', () => {
-    // keep the same place along the trajectory (the step's middle, as a fraction of the grid,
-    // which is uniform in lambda); the first and the last step stay first and last
-    const f = (k - 0.5) / N, first = k === 1, last = k === N;
-    N = STEPS[+ns.value];
-    k = first ? 1 : last ? N : Math.min(N, Math.max(1, Math.round(f * N + 0.5)));
-    ks.max = N; ks.value = k;
-    showVals(); update();
-  });
-  ks.addEventListener('input', () => { k = +ks.value; showVals(); update(); });
-  x1 = +xs.value; ks.max = N; k = Math.min(N, +ks.value);
-  showVals();
-  S = compute();
-  update();
-  let lastW = 0;
-  new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; draw(); } }).observe(el);
+  els.forEach(makeInstance);
 })();
