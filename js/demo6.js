@@ -1,4 +1,4 @@
-// demo6.js (section 5, Fig. 13): one solver step in the coordinates y = x / alpha_t and
+// demo6.js (section 5, Fig. 14): one solver step in the coordinates y = x / alpha_t and
 // rho = sigma_t / alpha_t, where the probability-flow ODE reads dy/drho = epshat. Plain SVG; classic
 // script, needs core.js and solvers.js (globals).
 //   #sec5-step: the plane of rho (linear, noise left, data right) and y. Gray: the exact path from

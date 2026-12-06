@@ -5,7 +5,7 @@
 //   Fig. 4 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
 //   10-step grid uniform in lambda (logSnrGrid, used by sections 4-6).
 //   Fig. 5 (#setup-fig5, in section 1): beta_i on this page's grid (solid) and in DDPM (dashed).
-//   Fig. 8 (#setup-c1, in section 3): the DDPM weights c_1 of x0hat (left, log axis) and c_2 of x_i
+//   Fig. 9 (#setup-c1, in section 3): the DDPM weights c_1 of x0hat (left, log axis) and c_2 of x_i
 //   (right, linear axis) per step, for N = 1000, 100, 10, 2, as two plots side by side.
 // Every plot labels both axes (the x label right of the axis end); a corner at (0, 0) is marked O.
 // The plot helper is also exported as the global svgPlot (for other scripts; none uses it now); it
@@ -102,7 +102,7 @@
     add('path', { d: path(ours), fill: 'none', stroke: '#3d4452', 'stroke-width': 2.5 });
   });
 
-  // Fig. 8 (#setup-c1): the two weights of the DDPM step x_{i-1} = c_1 x0hat + c_2 x_i + noise,
+  // Fig. 9 (#setup-c1): the two weights of the DDPM step x_{i-1} = c_1 x0hat + c_2 x_i + noise,
   //   c_1 = sqrt(abar_{i-1}) (1 - a_i) / (1 - abar_i),  c_2 = sqrt(a_i) (1 - abar_{i-1}) / (1 - abar_i),
   // at t = t_i on the uniform grid t_i = i / N. Two plots side by side (stacked below 600px, CSS in
   // index.html): c_1 on a log10 axis (left), c_2 on a linear axis 0..1 (right). Lines for N >= 100,

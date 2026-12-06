@@ -1,6 +1,6 @@
 // demo5.js (section 4, sampling is solving an ODE): one SVG figure.
 // Classic script; needs core.js, solvers.js, setup.js (global svgPlot).
-//   Fig. 11 (#demo5-flow, static, section 4): a schematic, not a data plot. A two-lump cloud p_data
+//   Fig. 12 (#demo5-flow, static, section 4): a schematic, not a data plot. A two-lump cloud p_data
 //   on the left (t = 0) and a round cloud p_1 on the right (t = 1); four straight particle paths,
 //   each from its own x_0 to its own x_1, cross at one point x. At the point, a light vermillion
 //   arrow along each path (that particle's velocity, toward p_1) and one thick vermillion arrow,
@@ -10,7 +10,7 @@
   const $ = (id) => document.getElementById(id);
   const NS = 'http://www.w3.org/2000/svg';
 
-  // ------------------------------------------------------------ Fig. 11
+  // ------------------------------------------------------------ Fig. 12
   {
     const W = 560, H = 330, X = [280, 160];   // viewBox size and the common point x_t
     const svg = document.createElementNS(NS, 'svg');

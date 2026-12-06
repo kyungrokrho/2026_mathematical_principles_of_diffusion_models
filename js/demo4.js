@@ -1,4 +1,4 @@
-// demo4.js (section 3, Fig. 9, why DDPM needs many steps): DDPM with N steps at t_i = i / N
+// demo4.js (section 3, Fig. 10, why DDPM needs many steps): DDPM with N steps at t_i = i / N
 // (core.js ddpmGrid; NFE = N), the sampler of section 1. One control, an N slider (stops labeled
 // underneath), directly above a density histogram of the endpoints of 4000 DDPM samples from
 // x1 ~ p_1 against p_data, on a FIXED y axis [0, 1.2]; bars taller than the axis are cut at the

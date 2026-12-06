@@ -1,4 +1,4 @@
-// inkcup.js: Fig. 10 (section 4), a drop of ink spreading in a cup, seen from above.
+// inkcup.js: Fig. 11 (section 4), a drop of ink spreading in a cup, seen from above.
 // Classic script, no dependencies. Two canvases share one t in [0, 1].
 //   Microscopic: single ink particles, x_t = x_0 + sqrt(2D) W_t (seeded Brownian paths).
 //   Macroscopic: the density p_t of the 2D heat equation, its velocity v = -D grad log p_t as

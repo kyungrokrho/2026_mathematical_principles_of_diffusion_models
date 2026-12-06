@@ -2,7 +2,7 @@
 //   Section 1 (prefix "demo1"): 4 runs of DDPM ancestral sampling from x1 at t = 1 down to t = 0
 //   (drawn at T_MIN), one color per run. Fresh noise enters at every step, so runs from the same
 //   start end at different data points.
-//   Section 4 (prefix "demoode", Fig. 12): 3 such runs plus the exact probability-flow ODE path
+//   Section 4 (prefix "demoode", Fig. 13): 3 such runs plus the exact probability-flow ODE path
 //   from the same x1 (black), x_t = F_t^{-1}(F_1(x1)), on the same grid. New noise redraws only
 //   the DDPM runs.
 // ES module; needs core.js (globals).
