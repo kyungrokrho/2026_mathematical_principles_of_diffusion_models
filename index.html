@@ -651,20 +651,20 @@
       So we may replace <d-math>\dot{x}_t</d-math> by its mean given <d-math>x_t</d-math>.</p>
     <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(x_t)] = \mathbb{E}\big[\varphi'(x_t)\, \dot{x}_t\big] = \mathbb{E}\big[\varphi'(x_t)\, \mathbb{E}[\dot{x}_t \mid x_t]\big]</d-math>
     <d-math block>= \mathbb{E}\big[\varphi'(x_t)\, v(x_t, t)\big]</d-math>
-    <p>Now let <d-math>y_t</d-math> solve <d-math>dy/dt = v(y, t)</d-math> with <d-math>y_1 \sim p_1</d-math>.
-      Its velocity is <d-math>v(y_t, t)</d-math> itself, so the same identity holds.</p>
-    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(y_t)] = \mathbb{E}\big[\varphi'(y_t)\, v(y_t, t)\big]</d-math>
-    <p>Write <d-math>\rho_t</d-math> for the density of <d-math>y_t</d-math>.
+    <p>Now let <d-math>z_t</d-math> solve <d-math>dz/dt = v(z, t)</d-math> with <d-math>z_1 \sim p_1</d-math>.
+      Its velocity is <d-math>v(z_t, t)</d-math> itself, so the same identity holds.</p>
+    <d-math block>\frac{d}{dt}\, \mathbb{E}[\varphi(z_t)] = \mathbb{E}\big[\varphi'(z_t)\, v(z_t, t)\big]</d-math>
+    <p>Write <d-math>q_t</d-math> for the density of <d-math>z_t</d-math>.
       Written as integrals, the first identity becomes the line below.
       The last step integrates by parts.</p>
     <d-math block>\int \varphi\, \partial_t p_t\, dx = \int \varphi'\, v\, p_t\, dx = -\int \varphi\, \partial_x (p_t\, v)\, dx</d-math>
-    <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>\rho_t</d-math>.
-      So <d-math>p_t</d-math> and <d-math>\rho_t</d-math> both solve the continuity equation below.
+    <p>This holds for every <d-math>\varphi</d-math>, and the same holds for <d-math>q_t</d-math>.
+      So <d-math>p_t</d-math> and <d-math>q_t</d-math> both solve the continuity equation below.
       It says that the density changes only through the net flow <d-math>p\, v</d-math>, so <d-math>v</d-math> is the velocity of that flow.</p>
     <d-math block>\partial_t p + \partial_x (p\, v) = 0</d-math>
     <p>Both equal <d-math>p_1</d-math> at <d-math>t = 1</d-math>.
       For our Gaussian mixture and <d-math>t > 0</d-math>, <d-math>v</d-math> is smooth and Lipschitz in <d-math>x</d-math>, so this equation has only one solution from a given <d-math>p_1</d-math>.
-      So <d-math>\rho_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
+      So <d-math>q_t = p_t</d-math> for every <d-math>t</d-math>. ∎</p>
   </details>
 
   <h3>The trained network gives <d-math>v</d-math></h3>
@@ -747,7 +747,7 @@
 
   <h3>A simpler coordinate</h3>
   <p>Section 4 turned sampling into the ODE <d-math>dx/dt = v</d-math>.
-    Outside our 1D example this ODE has no closed form.
+    Outside our 1D example this ODE cannot be solved exactly.
     So a solver moves along it in <d-math>N</d-math> steps on a time grid, from <d-math>t = 1</d-math> down to near 0.
     Each step calls the network at least once, and section 3 counted these calls as NFE.</p>
   <p>At a point <d-math>x</d-math> and time <d-math>t</d-math>, the network gives <d-math>\hat{\varepsilon}</d-math>.
@@ -767,7 +767,7 @@
     <figcaption>Fig. 13. The noise-to-signal ratio <d-math>\rho = \sigma_t / \alpha_t</d-math> of our schedule against <d-math>t</d-math>.</figcaption>
   </figure>
   <p>In these coordinates the <d-math>\hat{x}_0</d-math> terms cancel, and the ODE becomes</p>
-  <d-math block>\frac{dy}{d\rho} = \hat{\varepsilon}.</d-math>
+  <d-math block>\frac{dy}{d\rho} = \hat{\varepsilon}</d-math>
   <details class="proof">
     <summary>Details</summary>
     <p>Differentiate <d-math>y = x / \alpha_t</d-math> in <d-math>t</d-math> along the ODE, so that <d-math>dx/dt = v</d-math>.
@@ -782,25 +782,30 @@
   <p>Dividing <d-math>x = \alpha_t \hat{x}_0 + \sigma_t \hat{\varepsilon}</d-math> by <d-math>\alpha_t</d-math> also gives <d-math>y = \hat{x}_0 + \rho\, \hat{\varepsilon}</d-math>.
     So <d-math>y</d-math> is the predicted clean sample plus <d-math>\rho</d-math> times the predicted noise.</p>
   <p><b>In these coordinates the velocity is just the network output.</b>
-    Take one step from time <d-math>t</d-math> to an earlier time <d-math>s < t</d-math>, and write <d-math>\rho_t</d-math> and <d-math>\rho_s</d-math> for <d-math>\rho</d-math> at these times.
+    Take one step from time <d-math>t</d-math> to a smaller time <d-math>s < t</d-math>, closer to the data.
+    Write <d-math>\rho_t</d-math> and <d-math>\rho_s</d-math> for <d-math>\rho</d-math> at these times.
     Over the step, <d-math>y</d-math> changes by the integral of <d-math>\hat{\varepsilon}</d-math> over <d-math>\rho</d-math>.</p>
   <d-math block>y_s - y_t = \int_{\rho_t}^{\rho_s} \hat{\varepsilon}\, d\rho</d-math>
-  <p>So sampling takes four steps.</p>
+  <p>So sampling is the following recipe.</p>
   <ol>
-    <li>Draw <d-math>x_1</d-math> from the prior <d-math>p_1</d-math>.</li>
+    <li>Draw <d-math>x_1</d-math> from <d-math>p_1</d-math>, the marginal at <d-math>t = 1</d-math>. It is close to the prior <d-math>\mathcal{N}(0, 1)</d-math> of Fig. 1.</li>
     <li>Set <d-math>y = x_1 / \alpha_1</d-math>.</li>
     <li>For each step from <d-math>\rho_t</d-math> to <d-math>\rho_s</d-math>, call the network at <d-math>x = \alpha_t\, y</d-math> to get <d-math>\hat{\varepsilon}</d-math>. Then update <d-math>y</d-math> by a guess of the integral of <d-math>\hat{\varepsilon}</d-math> over the step. Solvers differ only in this guess.</li>
     <li>At <d-math>\rho = 0</d-math> we have <d-math>\alpha = 1</d-math>, so the sample is <d-math>x_0 = y</d-math>. Our grid stops just short of it, at <d-math>t = 0.001</d-math>.</li>
   </ol>
   <p>Fig. 14 shows <d-math>\hat{\varepsilon}</d-math> along the exact path from one start <d-math>x_1</d-math>.
-    <b>Sampling needs this curve, and each network call gives one point of it.</b>
-    Far from the data the curve is nearly flat.
-    Near the data it changes fast.</p>
+    Its <d-math>\rho</d-math> axis is logarithmic.
+    Its dots are the 10-step grid, uniform in <d-math>\lambda</d-math> as in Fig. 4.
+    Since <d-math>\rho = e^{-\lambda}</d-math>, the dots are equally spaced on this axis.
+    <b>Sampling needs this curve, and each network call gives one value near it.</b>
+    From <d-math>\rho = 12.5</d-math> down to about 3 the curve changes little.
+    Below that it changes a lot, over a short stretch of <d-math>\rho</d-math>.
+    The log axis spreads this stretch out.</p>
   <figure class="l-body setup-fig">
     <div id="sec5-eps" class="two-panels"></div>
-    <figcaption>Fig. 14. The prior <d-math>p_1</d-math> with a start <d-math>x_1</d-math>, and <d-math>\hat{\varepsilon}</d-math> along the exact ODE path from <d-math>x_1</d-math>, against <d-math>\rho</d-math>.
-      Drag <d-math>x_1</d-math> along the prior.
-      Dots mark the times of a 10-step grid.</figcaption>
+    <figcaption>Fig. 14. The marginal <d-math>p_1</d-math> with a start <d-math>x_1</d-math>, and <d-math>\hat{\varepsilon}</d-math> along the exact ODE path from <d-math>x_1</d-math>, against <d-math>\rho</d-math> on a log axis.
+      Drag <d-math>x_1</d-math> along <d-math>p_1</d-math>.
+      Dots mark the 10-step grid, uniform in <d-math>\lambda</d-math> as in Fig. 4.</figcaption>
   </figure>
 
   <h3>DDIM, an Euler step</h3>
@@ -814,19 +819,25 @@
     Then it adds the same predicted noise back at the next noise level.
     This is the same step.
     Since <d-math>y = \hat{x}_0 + \rho\, \hat{\varepsilon}</d-math>, the tangent at the current point hits <d-math>\rho = 0</d-math> exactly at <d-math>\hat{x}_0</d-math>.
+    Fig. 15 draws this tangent as a dashed line.
     So following the tangent to <d-math>\rho = 0</d-math> is the prediction.
     Stopping at <d-math>\rho_s</d-math> instead gives <d-math>\hat{x}_0 + \rho_s \hat{\varepsilon}</d-math>, which is the renoised point <d-math>x_s / \alpha_s</d-math>.
     So both readings are the same step.</p>
   <p>The step also follows from the velocity of section 4.
     In <d-math>dx/dt = \alpha_t' \hat{x}_0 + \sigma_t' \hat{\varepsilon}</d-math>, hold <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> fixed over the step and integrate <d-math>\alpha_t'</d-math> and <d-math>\sigma_t'</d-math> exactly.
     This gives <d-math>x_s = \alpha_s \hat{x}_0 + \sigma_s \hat{\varepsilon}</d-math>, the same step.</p>
-  <p>Fig. 15 runs DDIM with <d-math>N</d-math> steps from one start.
-    The slope of the path in Fig. 15 is the height of the curve in Fig. 14.
-    Let <d-math>h = \rho_t - \rho_s</d-math> be the size of a step in <d-math>\rho</d-math>.
-    Far from the data the path is nearly straight, so DDIM is nearly exact there.
-    Near the data the path bends, and the tangent leaves it.
+  <p>Fig. 15 shows one DDIM step near the data, from the start <d-math>x_1 = -1</d-math>.
+    Fig. 14 and Fig. 15 both run from noise on the left to data on the right, so <d-math>\rho</d-math> falls to the right.
+    The slope of the path in Fig. 15 is <d-math>\hat{\varepsilon}</d-math>.
+    So where the curve in Fig. 14 is far from 0, the path is steep, and where that curve changes, the path bends.
+    In Fig. 14, <d-math>\hat{\varepsilon}</d-math> changes little from <d-math>\rho = 12.5</d-math> down to about 3, a long stretch far from the data.
+    So there the path is almost straight, and DDIM is almost exact.
+    Near the data the path bends, and the tangent leaves it.</p>
+  <p>Let <d-math>h = \rho_t - \rho_s</d-math> be the size of a step in <d-math>\rho</d-math>.
     The error of one step is of order <d-math>h^2</d-math>.
-    Over <d-math>N</d-math> steps these errors add up to order <d-math>1/N</d-math>.
+    So the gap in Fig. 15 shrinks fast as the step gets shorter, to about a quarter when <d-math>h</d-math> is halved.
+    On our grid every <d-math>h</d-math> shrinks like <d-math>1/N</d-math>.
+    So over <d-math>N</d-math> steps these errors add up to order <d-math>1/N</d-math>.
     This is what first order means.</p>
   <details class="proof">
     <summary>Details</summary>
@@ -835,10 +846,10 @@
     <d-math block>x_s = \frac{\alpha_s}{\alpha_t}\, x_t + \Big(\sigma_s - \frac{\alpha_s \sigma_t}{\alpha_t}\Big) \hat{\varepsilon} = \alpha_s\, \hat{x}_0 + \sigma_s\, \hat{\varepsilon}</d-math>
     <p>Both predictions are taken at <d-math>(x_t, t)</d-math>.
       Now replace <d-math>\hat{\varepsilon}</d-math> by <d-math>(x_t - \alpha_t \hat{x}_0) / \sigma_t</d-math>.
-      This gives the form <d-math>x_s = c_1 \hat{x}_0 + c_2 x_t</d-math> of section 3 with no noise term.</p>
+      This gives the form <d-math>x_s = c_1 \hat{x}_0 + c_2 x_t</d-math> of the step of section 3, with different weights and no noise term.
+      Here <d-math>t</d-math> plays the role of <d-math>t_i</d-math>, and <d-math>s</d-math> plays the role of <d-math>t_{i-1}</d-math>.</p>
     <d-math block>c_1 = \alpha_s - \frac{\sigma_s\, \alpha_t}{\sigma_t}, \qquad c_2 = \frac{\sigma_s}{\sigma_t}</d-math>
-    <p>It has the form of the step of section 3, with different weights and no fresh noise.
-      On the same step, the <d-math>c_2</d-math> of DDPM is <d-math>e^{\lambda_t - \lambda_s}</d-math> times this <d-math>c_2</d-math>.
+    <p>On the same step, the <d-math>c_2</d-math> of DDPM is <d-math>e^{\lambda_t - \lambda_s}</d-math> times this <d-math>c_2</d-math>.
       The log-SNR falls as <d-math>t</d-math> grows, so <d-math>\lambda_t < \lambda_s</d-math> and the factor is below 1.
       So DDIM keeps more of <d-math>x_t</d-math> than DDPM and adds no noise.</p>
     <p>Holding <d-math>v</d-math> itself fixed gives the plain Euler step <d-math>x_s = x_t + (s - t)\, v</d-math> in <d-math>x</d-math> and <d-math>t</d-math>.
@@ -846,14 +857,14 @@
   </details>
   <figure class="l-body setup-fig">
     <div id="sec5-ddim"></div>
-    <figcaption>Fig. 15. DDIM with <d-math>N</d-math> steps (blue) along the exact path (gray) in the plane of <d-math>\rho</d-math> and <d-math>y</d-math>.
-      The lower panel zooms in near the data.
-      With <d-math>\hat{x}_0</d-math> shown, each step's tangent is extended to <d-math>\rho = 0</d-math>, where it hits <d-math>\hat{x}_0</d-math>.
+    <figcaption>Fig. 15. One DDIM step (blue) from a point on the exact path (gray), in the plane of <d-math>\rho</d-math> and <d-math>y</d-math>.
+      The dashed tangent goes on to <d-math>\rho = 0</d-math>, where it hits <d-math>\hat{x}_0</d-math>.
+      Drag <d-math>\rho_s</d-math> to move the end of the step.
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
-          <li>The grid has <d-math>N</d-math> steps, uniform in <d-math>\lambda</d-math>, as in Fig. 4. So the steps get short near the data.</li>
-          <li>The bracket at the right end is the discretization error, the gap between DDIM's end and the exact end at <d-math>t = 0.001</d-math>.</li>
+          <li>The start is <d-math>x_1 = -1</d-math>, and the step starts at <d-math>\rho_t = 1.6</d-math> on its exact path.</li>
+          <li>The bracket is the discretization error, the gap between DDIM's point and the exact path at <d-math>\rho_s</d-math>.</li>
         </ul>
       </details>
     </figcaption>
@@ -867,7 +878,8 @@
     It still calls the network only once per step.</p>
   <p>Where <d-math>\hat{\varepsilon}</d-math> keeps bending the same way, the parabola follows it and the error shrinks.
     A higher degree extrapolates further and can swing wildly, so low degrees are common.
-    With <d-math>q</d-math> points, the error per step is of order <d-math>h^{q+1}</d-math>.</p>
+    With <d-math>q</d-math> points, the error per step is of order <d-math>h^{q+1}</d-math>.
+    Here <d-math>h</d-math> is the same step size in <d-math>\rho</d-math> as for DDIM.</p>
   <details class="proof">
     <summary>Details</summary>
     <p>Let <d-math>\lambda_0 > \lambda_1 > \lambda_2</d-math> be the log-SNR at the current grid point and the two before it, with values <d-math>\hat{\varepsilon}_0, \hat{\varepsilon}_1, \hat{\varepsilon}_2</d-math>.
