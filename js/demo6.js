@@ -8,9 +8,9 @@
 //     along the exact path against lambda, the three anchors (current and two earlier grid points, on
 //     the exact path), the step as a band, DDIM's constant and DEIS's parabola. Right: the step in the
 //     (rho, y) plane, DDIM faint, DEIS green, exact point.
-//   Fig. 17 (#sec5-why, two panels): epshat along the exact path from x1 = 1 against rho (left) and
+//   Fig. 17 (#sec5-why, two panels): epshat along the exact path from x1 = -1 against rho (left) and
 //     lambda (right), with the points of logSnrGrid(10).
-//   Fig. 18 (#sec5-dpm): one DPM-Solver-2 step, x1 = 1, step 4 of logSnrGrid(10): DDIM half step to
+//   Fig. 18 (#sec5-dpm): one DPM-Solver-2 step, x1 = -1, step 3 of logSnrGrid(10): DDIM half step to
 //     the trial point u (ring), the slope there as a tick, the full step with that slope, DDIM faint.
 // The exact path keeps the quantile of its start: x_t = F_t^{-1}(F_1(x1)) (core.js).
 (() => {
@@ -194,9 +194,10 @@
   }
 
   // ---------------------------------------------------------------- Fig. 17 (why lambda)
+  const X1_DPM = -1;   // the start of Figs. 17 and 18: its epshat against lambda is a smooth S
   const whyEl = document.getElementById('sec5-why');
   if (whyEl) {
-    const xa = exactAt(1), GR = logSnrGrid(10);
+    const xa = exactAt(X1_DPM), GR = logSnrGrid(10);
     const ls = linspace(L1, LMIN, 400), pts = ls.map((l) => { const t = svTOfLambda(l); return { l, r: Math.exp(-l), e: eps(xa(t), t) }; });
     const gp = GR.map((t) => ({ l: svLambda(t), r: rho(t), e: eps(xa(t), t) }));
     const [y0, y1] = range(pts.map((p) => p.e), 0.08);
@@ -218,8 +219,8 @@
   // ---------------------------------------------------------------- Fig. 18 (DPM-Solver-2)
   const dpEl = document.getElementById('sec5-dpm');
   if (dpEl) {
-    const G = logSnrGrid(10), K = 3, q = stepData(1, G[K], G[K + 1]);
-    const RMAX = 1.6, path = pathRho(q.xa, RMAX, RMIN);
+    const G = logSnrGrid(10), K = 2, q = stepData(X1_DPM, G[K], G[K + 1]);
+    const RMAX = 3.2, path = pathRho(q.xa, RMAX, RMIN);
     onResize(dpEl, () => {
       dpEl.replaceChildren();
       const f = stepFrame(dpEl, 330, RMAX, [...path.map((p) => p[1]), q.ddim, q.dpm, q.trial.y]);
@@ -240,11 +241,11 @@
       dot(f, q.rs, q.dpm, COL.dpm, 4);
       dot(f, q.rs, q.exact, DARK);
       label(f, f.sx(q.rt) - 10, f.sy(q.yt) - 10, sub('y', 't'), DARK, 'end').setAttribute('font-style', 'italic');
-      label(f, f.sx(q.trial.r) - 8, f.sy(q.trial.y) + 22, 'trial point', COL.dpm, 'end');
+      label(f, f.sx(q.trial.r) - 10, f.sy(q.trial.y) - 10, 'trial point', COL.dpm, 'end');
       const up = q.ddim > q.dpm;
-      label(f, f.sx(q.rs) + 8, f.sy(q.ddim) + (up ? -2 : 12), 'DDIM', COL.ddim).setAttribute('fill-opacity', 0.7);
-      label(f, f.sx(q.rs) + 8, Math.max(f.sy(q.dpm), f.sy(q.exact)) + 16, 'DPM-Solver-2', COL.dpm);
-      label(f, f.sx(q.rs) + 8, Math.min(f.sy(q.dpm), f.sy(q.exact)) - 8, 'exact', DARK);
+      label(f, f.sx(q.rs) - 8, f.sy(q.ddim) + (up ? -6 : 14), 'DDIM', COL.ddim, 'end').setAttribute('fill-opacity', 0.7);
+      label(f, f.sx(q.rs) + 8, Math.max(f.sy(q.dpm), f.sy(q.exact)) + 23, 'DPM-Solver-2', COL.dpm);
+      label(f, f.sx(q.rs) + 8, f.sy(q.exact) + 7, 'exact', DARK);
     });
   }
 })();
