@@ -9,7 +9,8 @@
 //   DL apart in lambda (in a real run they would come from its own earlier steps); DPM-Solver at the
 //   start and its trial point u (a DDIM half step in lambda, so on the DDIM tangent). DDIM alone also
 //   shows its tangent dashed on to rho = 0, where it meets x0hat. One solver: a bracket from its end to
-//   the exact point at rho_s. All: no brackets, the three errors in the readout.
+//   the exact point at rho_s, labeled beside it. All: no brackets, a plain start dot (no rings there),
+//   the three errors in the readout.
 // The exact path keeps the quantile of its start: x_t = F_t^{-1}(F_1(x1)) (core.js).
 (() => {
   const el = document.getElementById('sec5-step');
@@ -91,7 +92,7 @@
   function draw() {
     const W = el.clientWidth;
     if (W < 200) return;
-    const LEFT = 40, RIGHT = 34, TOP = 20, PH = 300, w = W - LEFT - RIGHT, H = TOP + PH + 42;
+    const LEFT = 40, RIGHT = 90, TOP = 20, PH = 300, w = W - LEFT - RIGHT, H = TOP + PH + 42;
     svg.setAttribute('width', W); svg.setAttribute('height', H);
     svg.replaceChildren();
     const sx = (r) => LEFT + (RZ - r) / RZ * w, sy = (v) => TOP + PH - (v - Y0) / (Y1 - Y0) * PH;
@@ -136,7 +137,7 @@
     for (const k of shown) add(svg, 'line', { x1: sx(RT), y1: sy(yS), x2: sx(rs), y2: sy(q.ys[k]), stroke: COL[k], 'stroke-width': 2.2, 'marker-end': `url(#step-arrow-${k})` });
     // start with the rings of the start call
     add(svg, 'circle', { cx: sx(RT), cy: sy(yS), r: 5, fill: DARK, stroke: '#fff', 'stroke-width': 1.2 });
-    shown.forEach((k, i) => ring(RT, yS, k, 8 + 3 * i));
+    if (mode !== 'all') ring(RT, yS, mode, 8);   // All: the plain start dot only
     add(svg, 'text', { x: sx(RT) - 16, y: sy(yS) - 14, 'text-anchor': 'end', fill: DARK, 'font-style': 'italic', ...halo }, sub('y', 't'));
     // end points
     for (const k of shown) add(svg, 'circle', { cx: sx(rs), cy: sy(q.ys[k]), r: 4, fill: COL[k] });
@@ -148,13 +149,29 @@
     } else {
       const k = mode, yk = q.ys[k], below = yk < q.exact;   // the solver's point below the exact one
       const ya = sy(yk), yb = sy(q.exact);
-      add(svg, 'text', { x: sx(rs) - 8, y: ya + (below ? 26 : -9), 'text-anchor': 'end', fill: COL[k], ...halo }, NAME[k]);
-      add(svg, 'text', { x: sx(rs) - 8, y: yb + (below ? -9 : 16), 'text-anchor': 'end', fill: DARK, ...halo }, 'exact');
-      if (Math.abs(ya - yb) > 5) {
+      // name labels only when the step is long enough to keep them clear of y_t and the rings
+      const gap = Math.abs(ya - yb) > 5, roomy = sx(rs) - sx(RT) > 70, xb = sx(rs) + 9;
+      if (gap && roomy) {
+        add(svg, 'text', { x: sx(rs) - 8, y: ya + (below ? (k === 'dpm' ? 38 : 30) : -9), 'text-anchor': 'end', fill: COL[k], ...halo }, NAME[k]);
+        // "exact": above left of its point when that is the upper one, unless the DPM-Solver trial
+        // ring sits there (long steps); then right of the bracket's top end
+        const ex = sx(rs) - 8, ey = yb - 9, tx = sx(q.trial.r), ty = sy(q.trial.y);
+        const hit = k === 'dpm' && below && tx > ex - 50 && tx < ex + 10 && ty > ey - 22 && ty < ey + 12;
+        if (!below) add(svg, 'text', { x: ex, y: yb + 16, 'text-anchor': 'end', fill: DARK, ...halo }, 'exact');
+        else if (hit) add(svg, 'text', { x: xb + 5, y: yb + 4, fill: DARK, ...halo }, 'exact');
+        else add(svg, 'text', { x: ex, y: ey, 'text-anchor': 'end', fill: DARK, ...halo }, 'exact');
+      }
+      if (gap) {
         const xb = sx(rs) + 9;
         add(svg, 'path', { d: `M${xb - 4},${ya} L${xb},${ya} L${xb},${yb} L${xb - 4},${yb}`, fill: 'none', stroke: '#444', 'stroke-width': 1.2 });
-        // above and left of the upper point: the steps come in from the lower left, so this is clear
-        add(svg, 'text', { x: sx(rs) - 8, y: Math.min(ya, yb) - 26, 'text-anchor': 'end', fill: '#444', ...halo }, 'discretization error');
+        // beside the bracket, just below its lower end: the path and the dashed tangent rise to the
+        // right of the two points, so this corner stays clear. One line if it fits, else two.
+        const lx = xb + 5, ly = Math.max(ya, yb) + 14, room = W - lx - 4;
+        if (room >= 118) add(svg, 'text', { x: lx, y: ly, fill: '#444', ...halo }, 'discretization error');
+        else {
+          add(svg, 'text', { x: lx, y: ly, fill: '#444', ...halo }, 'discretization');
+          add(svg, 'text', { x: lx, y: ly + 14, fill: '#444', ...halo }, 'error');
+        }
       }
       readout.innerHTML = `Step size h = ${h.toFixed(2)}. ${NAME[k]} error ${Math.abs(yk - q.exact).toFixed(3)}.`;
     }
