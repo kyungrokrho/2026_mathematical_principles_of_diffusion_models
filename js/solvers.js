@@ -3,8 +3,9 @@
 //
 // Notation. alpha_t, sigma_t: the schedule; lambda_t = log(alpha_t / sigma_t), which
 // decreases in t. A step goes from t to s < t, so h = lambda_s - lambda_t > 0.
-// Every ODE solver steps on logSnrGrid (uniform in lambda, from t = 1 down to T_MIN) and returns
-// the full path: an array of { t, x } points, first { t: 1, x: x1 }, last { t: T_MIN, ... },
+// Grids run from t = 1 down to T_MIN. As in their papers, DDIM and DEIS step on tGrid (uniform in
+// t) and DPM-Solver-2 steps on logSnrGrid (uniform in lambda); every solver takes its grid as an
+// argument, so other grids can be tried. Each returns the full path: an array of { t, x } points, first { t: 1, x: x1 }, last { t: T_MIN, ... },
 // with the number of denoiser calls in path.nfe.
 //
 // Exponential-integrator form of the probability-flow ODE (dx/dt = alpha' x0hat + sigma' epshat,
@@ -22,6 +23,11 @@ const SV = (typeof module !== 'undefined' && typeof model === 'undefined')
 const svAlpha = (t) => SV.model.sch.alpha(t);
 const svSigma = (t) => SV.model.sch.sigma(t);
 const svLambda = (t) => Math.log(svAlpha(t) / svSigma(t));
+const svRho = (t) => svSigma(t) / svAlpha(t);
+// d rho / dt = (sigma' alpha - sigma alpha') / alpha^2
+const svDRho = (t) => { const a = svAlpha(t); return (SV.model.sch.dsigma(t) * a - svSigma(t) * SV.model.sch.dalpha(t)) / (a * a); };
+// n steps uniform in t, from t = 1 down to T_MIN (the grid of DDIM and DEIS)
+const tGrid = (n) => Array.from({ length: n + 1 }, (_, k) => 1 - k * (1 - SV.T_MIN) / n);
 // t of a given lambda (bisection; lambda decreases in t).
 function svTOfLambda(l) {
   let lo = SV.T_MIN, hi = 1;
@@ -99,8 +105,8 @@ function ddimStep(x, t, s) {
   const d = SV.model.denoise(x, t);
   return svAlpha(s) * d.x0 + svSigma(s) * d.eps;
 }
-function ddim(x1, nfe) {
-  const G = SV.logSnrGrid(nfe), path = [{ t: G[0], x: x1 }];
+function ddim(x1, nfe, grid = tGrid) {
+  const G = grid(nfe), path = [{ t: G[0], x: x1 }];
   let x = x1;
   for (let n = 0; n < nfe; n++) { x = ddimStep(x, G[n], G[n + 1]); path.push({ t: G[n + 1], x }); }
   path.nfe = nfe;
@@ -115,9 +121,9 @@ function ddim(x1, nfe) {
 // grid then has floor(nfe/2) + 1 steps). A single first-order step adds an O(h^2) local error,
 // so the global order stays 2. nfe = 1 is one DDIM step. Each step's point carries
 // mid: { t, x } (the intermediate u).
-function dpmSolver2(x1, nfe) {
+function dpmSolver2(x1, nfe, grid = SV.logSnrGrid) {
   const n2 = Math.floor(nfe / 2), steps = n2 + (nfe % 2);
-  const G = SV.logSnrGrid(steps), path = [{ t: G[0], x: x1 }];
+  const G = grid(steps), path = [{ t: G[0], x: x1 }];
   let x = x1;
   for (let n = 0; n < steps; n++) {
     const t = G[n], s = G[n + 1];
@@ -147,8 +153,10 @@ function svPsi(j, h) {
   return p;
 }
 
-// tAB-DEIS (Zhang & Chen 2022), one denoiser call per step. epshat over the step is the
-// Lagrange polynomial in lambda through the last q values (q = order, fewer while warming up:
+// DEIS (Zhang & Chen 2022), one denoiser call per step. epshat over the step is the
+// Lagrange polynomial through the last q values. fit = 't' (the default, tAB-DEIS of the paper):
+// a polynomial in t, integrated against the known weight, see deisWeightsT below.
+// fit = 'lambda': a polynomial in lambda (q = order, fewer while warming up:
 // step n uses min(order, n + 1) points, so step 0 is DDIM). With tau = lambda - lambda_t and
 // nodes tau_i <= 0 (the current point and earlier ones),
 //   x_s = (alpha_s / alpha_t) x_t - alpha_s e^{-lambda_t} sum_i w_i eps_i,
@@ -170,17 +178,47 @@ function deisWeights(nodes, h) {
     return c.reduce((acc, v, j) => acc + v * Math.pow(h, j + 1) * psi[j], 0) / den;
   });
 }
-function deis(x1, nfe, order = 3) {
-  const G = SV.logSnrGrid(nfe), path = [{ t: G[0], x: x1 }];
-  const hist = [];   // { lambda, eps }, most recent first
+// fit = 't': with rho = sigma / alpha and y = x / alpha the step is
+//   y_s = y_t + Int_{rho_t}^{rho_s} P(t(rho)) drho = y_t + sum_i w_i eps_i,
+//   w_i = Int_t^s L_i(tau) rho'(tau) dtau,
+// computed by composite 8-point Gauss-Legendre quadrature (16 panels, in v = sqrt(tau); checked
+// against 1024 panels and Simpson in scripts/verify.js).
+// With one point w = rho_s - rho_t, which is DDIM.
+const GL8 = [[0.1834346424956498, 0.3626837833783620], [0.5255324099163290, 0.3137066458778873],
+  [0.7966664774136267, 0.2223810344533745], [0.9602898564975363, 0.1012285362903763]];
+// Near t = 0, sigma_t and rho grow like sqrt(t), so rho' is steep there. The quadrature runs in
+// v = sqrt(tau) (tau = v^2, dtau = 2 v dv), where the integrand is smooth.
+function deisWeightsT(nodes, t, s, panels = 16) {
+  const q = nodes.length, w = new Array(q).fill(0), v0 = Math.sqrt(t), d = (Math.sqrt(s) - v0) / panels;
+  const L = (i, tau) => nodes.reduce((f, tj, j) => (j === i ? f : f * (tau - tj) / (nodes[i] - tj)), 1);
+  for (let p = 0; p < panels; p++) {
+    const c = v0 + (p + 0.5) * d;
+    for (const [xg, wg] of GL8) for (const sg of [-1, 1]) {
+      const v = c + sg * xg * d / 2, tau = v * v, f = wg * (d / 2) * svDRho(tau) * 2 * v;
+      for (let i = 0; i < q; i++) w[i] += f * L(i, tau);
+    }
+  }
+  return w;
+}
+// One DEIS update from x_t with the values hist = [{ t, l, e }] (most recent first).
+function deisUpdate(x, t, s, hist, fit) {
+  const at = svAlpha(t), as = svAlpha(s);
+  if (fit === 'lambda') {
+    const lt = svLambda(t), w = deisWeights(hist.map((p) => p.l - lt), svLambda(s) - lt);
+    return (as / at) * x - as * Math.exp(-lt) * hist.reduce((acc, p, i) => acc + w[i] * p.e, 0);
+  }
+  const w = deisWeightsT(hist.map((p) => p.t), t, s);
+  return as * (x / at + hist.reduce((acc, p, i) => acc + w[i] * p.e, 0));
+}
+function deis(x1, nfe, order = 3, { grid = tGrid, fit = 't' } = {}) {
+  const G = grid(nfe), path = [{ t: G[0], x: x1 }];
+  const hist = [];   // { t, l: lambda, e: eps }, most recent first
   let x = x1;
   for (let n = 0; n < nfe; n++) {
-    const t = G[n], s = G[n + 1], lt = svLambda(t), h = svLambda(s) - lt;
-    hist.unshift({ l: lt, e: SV.model.denoise(x, t).eps });
+    const t = G[n], s = G[n + 1];
+    hist.unshift({ t, l: svLambda(t), e: SV.model.denoise(x, t).eps });
     if (hist.length > order) hist.pop();
-    const w = deisWeights(hist.map((p) => p.l - lt), h);
-    const at = svAlpha(t), as = svAlpha(s);
-    x = (as / at) * x - as * Math.exp(-lt) * hist.reduce((acc, p, i) => acc + w[i] * p.e, 0);
+    x = deisUpdate(x, t, s, hist, fit);
     path.push({ t: s, x });
   }
   path.nfe = nfe;
@@ -190,20 +228,20 @@ function deis(x1, nfe, order = 3) {
 // ---------------------------------------------------------------- endpoints of many starts
 // The same three solvers for many starts at once (section 6): the grid, the step
 // coefficients and the DEIS weights are computed once per step instead of once per start.
-// Same arithmetic as ddim / dpmSolver2 / deis above (checked equal in node). Returns a
+// Same grids and arithmetic as ddim / dpmSolver2 / deis above (checked equal in node). Returns a
 // Float64Array of x at T_MIN.
 const svEps = (x, t) => SV.model.denoise(x, t).eps;
-function ddimEndpoints(x1s, nfe) {
-  const G = SV.logSnrGrid(nfe), out = Float64Array.from(x1s);
+function ddimEndpoints(x1s, nfe, grid = tGrid) {
+  const G = grid(nfe), out = Float64Array.from(x1s);
   for (let n = 0; n < nfe; n++) {
     const t = G[n], s = G[n + 1], as = svAlpha(s), ss = svSigma(s);
     for (let i = 0; i < out.length; i++) { const d = SV.model.denoise(out[i], t); out[i] = as * d.x0 + ss * d.eps; }
   }
   return out;
 }
-function dpmSolver2Endpoints(x1s, nfe) {
+function dpmSolver2Endpoints(x1s, nfe, grid = SV.logSnrGrid) {
   const n2 = Math.floor(nfe / 2), steps = n2 + (nfe % 2);
-  const G = SV.logSnrGrid(steps), out = Float64Array.from(x1s);
+  const G = grid(steps), out = Float64Array.from(x1s);
   for (let n = 0; n < steps; n++) {
     const t = G[n], s = G[n + 1];
     if (n >= n2) {
@@ -221,21 +259,24 @@ function dpmSolver2Endpoints(x1s, nfe) {
   }
   return out;
 }
-function deisEndpoints(x1s, nfe, order = 3) {
-  const G = SV.logSnrGrid(nfe), out = Float64Array.from(x1s), M = out.length;
-  const hist = [];   // { l: lambda, e: Float64Array of eps per start }, most recent first
+function deisEndpoints(x1s, nfe, order = 3, { grid = tGrid, fit = 't' } = {}) {
+  const G = grid(nfe), out = Float64Array.from(x1s), M = out.length;
+  const hist = [];   // { t, l: lambda, e: Float64Array of eps per start }, most recent first
   for (let n = 0; n < nfe; n++) {
-    const t = G[n], s = G[n + 1], lt = svLambda(t), h = svLambda(s) - lt;
+    const t = G[n], s = G[n + 1], lt = svLambda(t);
     const e = new Float64Array(M);
     for (let i = 0; i < M; i++) e[i] = svEps(out[i], t);
-    hist.unshift({ l: lt, e });
+    hist.unshift({ t, l: lt, e });
     if (hist.length > order) hist.pop();
-    const w = deisWeights(hist.map((p) => p.l - lt), h);
-    const at = svAlpha(t), as = svAlpha(s), c = as * Math.exp(-lt);
+    const at = svAlpha(t), as = svAlpha(s);
+    // x_s = a x_t - c sum_j w_j eps_j, with a and c from the fit variable
+    let w, a, c;
+    if (fit === 'lambda') { w = deisWeights(hist.map((p) => p.l - lt), svLambda(s) - lt); a = as / at; c = as * Math.exp(-lt); }
+    else { w = deisWeightsT(hist.map((p) => p.t), t, s); a = as / at; c = -as; }
     for (let i = 0; i < M; i++) {
       let acc = 0;
       for (let j = 0; j < hist.length; j++) acc += w[j] * hist[j].e[i];
-      out[i] = (as / at) * out[i] - c * acc;
+      out[i] = a * out[i] - c * acc;
     }
   }
   return out;
@@ -262,6 +303,7 @@ function w1ToData(samples) {
 
 if (typeof module !== 'undefined') {
   module.exports = { exactOde, ddpm, ddpmStep, ddpmEndpoints, ddim, ddimStep, dpmSolver2, deis, deisWeights,
+    deisWeightsT, deisUpdate, tGrid, svRho, svDRho,
     ddimEndpoints, dpmSolver2Endpoints, deisEndpoints,
     w1ToData, svLambda, svTOfLambda, svPsi };
 }

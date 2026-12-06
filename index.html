@@ -63,9 +63,8 @@
   #setup-c1 { display: flex; gap: 8px; }
   #setup-c1 > div { flex: 1 1 0; min-width: 0; }
   @media (max-width: 600px) { #setup-c1 { flex-direction: column; } }
-  .pair { display: flex; gap: 8px; }
-  .pair > div { flex: 1 1 0; min-width: 0; }
-  @media (max-width: 600px) { .pair { flex-direction: column; } }
+  /* One-line error readout under each step figure of section 5. */
+  .s5-readout { text-align: center; font-size: 13px; color: #444; margin: 2px 0 4px; }
   .demo-controls .views button[aria-pressed="true"] { font-weight: bold; }
   .demo-controls button[aria-pressed="true"] { font-weight: bold; }
   .fig-readout { text-align: center; font-size: 14px; color: #444; margin-top: 2px; }
@@ -819,8 +818,9 @@
     So <d-math>\lambda = -\log \rho</d-math>.
     Equal steps in <d-math>\lambda</d-math> multiply <d-math>\rho</d-math> by the same factor each time.
     The dots in Fig. 14 are ten such steps.
-    In <d-math>\rho</d-math> they are long near the noise and short near the data.
-    All three solvers on this page use such a grid.</p>
+    This is the grid DPM-Solver uses.
+    In <d-math>\rho</d-math> its steps are long near the noise and short near the data.
+    DDIM and DEIS step uniformly in <d-math>t</d-math> instead, as in their papers.</p>
   <p>In these coordinates the <d-math>\hat{x}_0</d-math> terms cancel, and the ODE becomes</p>
   <d-math block>\frac{dy}{d\rho} = \hat{\varepsilon}</d-math>
   <details class="proof">
@@ -860,48 +860,48 @@
       Our grid stops just short of it, at <d-math>t = 0.001</d-math>.</p>
   </details>
 
-  <h3>One step, one average slope</h3>
+  <h3>One step, one average</h3>
   <p><b>Solvers differ only in how they make the guess of line 5.</b>
     Some call the network once more for it.
     Let <d-math>\bar{\varepsilon}</d-math> be the average of <d-math>\hat{\varepsilon}</d-math> along the exact path over the step.
     Then the integral of line 5 is <d-math>(\rho_s - \rho_t)</d-math> times <d-math>\bar{\varepsilon}</d-math>.</p>
   <d-math block>\bar{\varepsilon} = \frac{1}{\rho_s - \rho_t} \int_{\rho_t}^{\rho_s} \hat{\varepsilon}\, d\rho, \qquad y_s = y_t + (\rho_s - \rho_t)\, \bar{\varepsilon}</d-math>
-  <p>In the plane of <d-math>\rho</d-math> and <d-math>y</d-math>, the slope of the exact path is <d-math>dy/d\rho = \hat{\varepsilon}</d-math>.
-    So the exact step is the straight line from the start with slope <d-math>\bar{\varepsilon}</d-math>.
-    <b>Each solver guesses <d-math>\bar{\varepsilon}</d-math>, so each draws one straight line from the same start.</b>
-    The figures below draw these lines for one step of each solver.</p>
+  <p>So the exact step needs the average <d-math>\bar{\varepsilon}</d-math>, and each solver guesses it from a few values of <d-math>\hat{\varepsilon}</d-math>.
+    Figs. 15 to 17 show one step of each solver in the plane of <d-math>t</d-math> and <d-math>x</d-math>.
+    All three show the same start and the same step, from <d-math>t</d-math> to <d-math>s</d-math>.
+    The gray curve is the exact path, and the black dot at <d-math>s</d-math> is where it lands.
+    A ring marks each point where the solver uses the network output.
+    The colored curve is the path that the solver's guess implies, and the bracket is its error.</p>
+  <details class="proof">
+    <summary>Details</summary>
+    <p>In the plane of <d-math>\rho</d-math> and <d-math>y</d-math> the slope of the exact path is <d-math>dy/d\rho = \hat{\varepsilon}</d-math>, so there the exact step is a straight line with slope <d-math>\bar{\varepsilon}</d-math>.
+      Each colored curve in Figs. 15 to 17 is <d-math>\alpha_\tau</d-math> times the value of <d-math>y</d-math> that the solver's guess gives at each time <d-math>\tau</d-math> of the step.
+      So it ends at the solver's own update.</p>
+  </details>
 
   <h3>DDIM</h3>
-  <p>DDIM <a class="cite" href="#ref-3">[3]</a> uses the slope at the start for the whole step.
-    So it follows the tangent of the path.</p>
-  <d-math block>y_s = y_t + (\rho_s - \rho_t)\, \hat{\varepsilon}(x_t, t)</d-math>
-  <p>Fig. 15 shows one DDIM step where the path bends.
-    The blue line leaves the path along its tangent, and it ends above the exact point.
-    The gap between the two is the error of this step.</p>
+  <p>DDIM <a class="cite" href="#ref-3">[3]</a> uses the value of <d-math>\hat{\varepsilon}</d-math> at the start for the whole step.
+    This is the original recipe.
+    It predicts <d-math>\hat{x}_0</d-math> and adds the same predicted noise back at the next noise level.</p>
+  <d-math block>x_s = \alpha_s\, \hat{x}_0 + \sigma_s\, \hat{\varepsilon}</d-math>
+  <p>In Fig. 15 the blue curve does this for every time between <d-math>t</d-math> and <d-math>s</d-math>.
+    Its dashed part goes on to <d-math>t = 0</d-math>, where it reaches <d-math>\hat{x}_0</d-math>.
+    DDIM costs one network call per step.</p>
   <figure class="l-body setup-fig">
     <div id="sec5-ddim"></div>
-    <figcaption>Fig. 15. One DDIM step (blue) along the tangent of the exact path (gray), with <d-math>\rho</d-math> across and <d-math>y</d-math> up.
-      The dashed tangent goes on to <d-math>\rho = 0</d-math>, where it meets <d-math>\hat{x}_0</d-math>.
+    <figcaption>Fig. 15. One DDIM step (blue) from <d-math>t</d-math> to <d-math>s</d-math>, next to the exact path (gray).
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
-          <li>The start is <d-math>x_1 = -1</d-math>, and the step goes from <d-math>\rho_t = 1.6</d-math> to <d-math>\rho_s = 0.5</d-math> on its exact path.</li>
-          <li>The bracket is the discretization error, the gap at <d-math>\rho_s</d-math> between DDIM's point and the exact path.</li>
+          <li>The start is <d-math>x_1 = 0.25</d-math>, on a grid of 6 steps uniform in <d-math>t</d-math>. The step is the fifth, from <d-math>t = 0.33</d-math> to <d-math>s = 0.17</d-math>. Figs. 16 and 17 show the same step.</li>
+          <li>The dashed curve keeps <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> of the start fixed and runs on to <d-math>t = 0</d-math>.</li>
         </ul>
       </details>
     </figcaption>
   </figure>
-  <p>The original DDIM was not written as an ODE step.
-    It predicts <d-math>\hat{x}_0</d-math> and adds the same predicted noise back at the next noise level.
-    This is the same step.
-    Since <d-math>y = \hat{x}_0 + \rho\, \hat{\varepsilon}</d-math>, the tangent meets <d-math>\rho = 0</d-math> at <d-math>\hat{x}_0</d-math>, as the dashed line in Fig. 15 shows.
-    So following the tangent to <d-math>\rho = 0</d-math> is the prediction, and stopping at <d-math>\rho_s</d-math> is the renoised point.</p>
-  <p>Far from the data the path is almost straight, so DDIM is almost exact there.
-    Near the data the path bends, and the tangent leaves it.
-    DDIM is first order.</p>
   <details class="proof">
     <summary>Details</summary>
-    <p>Stopping on the tangent at <d-math>\rho_s</d-math> gives <d-math>\hat{x}_0 + \rho_s \hat{\varepsilon}</d-math>, which is the renoised point <d-math>x_s / \alpha_s</d-math>.
+    <p>In <d-math>y</d-math> and <d-math>\rho</d-math> the step reads <d-math>y_s = y_t + (\rho_s - \rho_t)\, \hat{\varepsilon}(x_t, t)</d-math>, the integral of line 5 with <d-math>\hat{\varepsilon}</d-math> held at its start value.
       The step also follows from the velocity of section 4.
       In <d-math>dx/dt = \alpha_t' \hat{x}_0 + \sigma_t' \hat{\varepsilon}</d-math>, hold <d-math>\hat{x}_0</d-math> and <d-math>\hat{\varepsilon}</d-math> fixed over the step and integrate <d-math>\alpha_t'</d-math> and <d-math>\sigma_t'</d-math> exactly.
       This gives <d-math>x_s = \alpha_s \hat{x}_0 + \sigma_s \hat{\varepsilon}</d-math>, the same step.</p>
@@ -919,108 +919,71 @@
     <p>Holding <d-math>v</d-math> itself fixed gives the plain Euler step <d-math>x_s = x_t + (s - t)\, v</d-math> in <d-math>x</d-math> and <d-math>t</d-math>.
       That is a different step, and for our curved schedule it is not DDIM.</p>
     <p>Let <d-math>h = \rho_t - \rho_s > 0</d-math> be the length of one step in <d-math>\rho</d-math>.
-      The error of one step is of order <d-math>h^2</d-math>, so it shrinks fast as the step gets shorter.
-      On our grid every <d-math>h</d-math> shrinks like <d-math>1/N</d-math>.
+      The error of one step is of order <d-math>h^2</d-math>.
+      When <d-math>N</d-math> doubles, the steps get about half as long.
       So over <d-math>N</d-math> steps these errors add up to order <d-math>1/N</d-math>.
-      This is what first order means.</p>
+      This is what first order means, and our runs confirm it.</p>
   </details>
 
   <h3>DEIS</h3>
-  <p>DDIM forgets the past.
-    Every earlier step already called the network and got a value of <d-math>\hat{\varepsilon}</d-math>.
-    DDIM uses only the newest value and throws the others away.</p>
-  <p>DEIS <a class="cite" href="#ref-4">[4]</a> keeps them.
-    The earlier values show how <d-math>\hat{\varepsilon}</d-math> has been changing.
-    DEIS draws the lowest-degree polynomial in <d-math>\lambda</d-math> through the last two or three values, a line through two or a parabola through three.
-    The DPM-Solver part below shows why <d-math>\lambda</d-math>.
-    It extends this polynomial over the next step and uses its average there as the guess of <d-math>\bar{\varepsilon}</d-math>.
-    The left panel of Fig. 16 shows this for one step.
-    The flat dashed line is the guess of DDIM, and it misses the true curve soon after the start.
-    The green parabola through the last three values follows the true curve across most of the step.</p>
+  <p>Earlier steps already called the network and got values of <d-math>\hat{\varepsilon}</d-math>.
+    DDIM throws them away, but DEIS <a class="cite" href="#ref-4">[4]</a> keeps them.
+    It draws a line or a parabola in <d-math>t</d-math> through the new value and one or two earlier ones, extends it over the step and uses its average there.
+    So DDIM assumes that <d-math>\hat{\varepsilon}</d-math> stays the same over the step, while DEIS assumes that it keeps changing the way it has been changing.
+    Fig. 16 uses three values, and the green curve ends much closer to the exact point than DDIM.
+    DEIS still costs one network call per step.</p>
   <figure class="l-body setup-fig">
-    <div id="sec5-deis" class="pair"></div>
-    <figcaption>Fig. 16. One DEIS step. The left panel shows <d-math>\hat{\varepsilon}</d-math> against <d-math>\lambda</d-math> with the guesses of DDIM and DEIS over the step (band). The right panel shows the resulting lines in the plane of <d-math>\rho</d-math> and <d-math>y</d-math>.
+    <div id="sec5-deis"></div>
+    <figcaption>Fig. 16. One DEIS step (green) on the same step, with the two earlier values it reuses.
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
-          <li>The start is <d-math>x_1 = 1.5</d-math>, on a grid of 8 steps uniform in <d-math>\lambda</d-math>. The step is the third, from <d-math>\rho_t = 1.86</d-math> to <d-math>\rho_s = 0.72</d-math>.</li>
-          <li>The three dots are the current grid point and the two before it. Here their values are taken on the exact path. In a real run DEIS uses the values from its own earlier steps. Section 6 runs it that way.</li>
-          <li>Each end point comes from the solver's own update, the one section 6 uses.</li>
+          <li>The earlier rings are at the two grid times before <d-math>t</d-math>, at <d-math>t = 0.50</d-math> and <d-math>0.67</d-math>. Here their values are taken on the exact path. In a real run they come from DEIS's own earlier steps, as in section 6.</li>
         </ul>
       </details>
     </figcaption>
   </figure>
-  <p>A better guess of the slope gives a better end point.
-    In the right panel of Fig. 16 the green DEIS line ends close to the exact point, while the faint blue DDIM line ends far from it.
-    DEIS still calls the network only once per step.
-    The first steps have fewer earlier values, so they use a lower degree.
-    A high-degree polynomial can swing wildly outside its points, so two or three points are common.
-    With <d-math>q</d-math> points the error per step is of order <d-math>h^{q+1}</d-math>.</p>
   <details class="proof">
     <summary>Details</summary>
-    <p>Let <d-math>\lambda_0 > \lambda_1 > \lambda_2</d-math> be the log-SNR at the current grid point and the two before it, with values <d-math>\hat{\varepsilon}_0, \hat{\varepsilon}_1, \hat{\varepsilon}_2</d-math>.
-      So <d-math>\lambda_0 = \lambda_t</d-math> here.
-      DEIS uses the Lagrange polynomial through these points, a line or a parabola.</p>
-    <d-math block>P(\lambda) = \sum_{j} \ell_j(\lambda)\, \hat{\varepsilon}_j, \qquad \ell_j(\lambda) = \prod_{k \ne j} \frac{\lambda - \lambda_k}{\lambda_j - \lambda_k}</d-math>
+    <p>Let <d-math>t_0 < t_1 < t_2</d-math> be the current grid time and the two before it, with values <d-math>\hat{\varepsilon}_0, \hat{\varepsilon}_1, \hat{\varepsilon}_2</d-math>.
+      So <d-math>t_0 = t</d-math> here.
+      DEIS uses the Lagrange polynomial in <d-math>t</d-math> through these points, a line or a parabola.</p>
+    <d-math block>P(\tau) = \sum_{j} \ell_j(\tau)\, \hat{\varepsilon}_j, \qquad \ell_j(\tau) = \prod_{k \ne j} \frac{\tau - t_k}{t_j - t_k}</d-math>
     <p>Each <d-math>\ell_j</d-math> is 1 at its own point and 0 at the others.
-      Since <d-math>\rho = e^{-\lambda}</d-math>, we have <d-math>d\rho = -e^{-\lambda} d\lambda</d-math>, and the step integrates <d-math>P</d-math> exactly.</p>
-    <d-math block>y_s = y_t - \sum_j w_j\, \hat{\varepsilon}_j, \qquad w_j = \int_{\lambda_t}^{\lambda_s} e^{-\lambda}\, \ell_j(\lambda)\, d\lambda</d-math>
-    <p>The weights <d-math>w_j</d-math> depend only on the grid, so they are computed once.
+      The step integrates <d-math>P</d-math> over <d-math>\rho</d-math>, with <d-math>\rho</d-math> written as a function of time.</p>
+    <d-math block>y_s = y_t + \sum_j w_j\, \hat{\varepsilon}_j, \qquad w_j = \int_{t}^{s} \ell_j(\tau)\, \frac{d\rho}{d\tau}\, d\tau</d-math>
+    <p>The weights <d-math>w_j</d-math> depend only on the grid, so they are computed once, here by numerical quadrature.
       With one point <d-math>P</d-math> is constant, and DEIS is DDIM.
-      The original DEIS fits its polynomial in <d-math>t</d-math> <a class="cite" href="#ref-4">[4]</a>.
-      Our DEIS fits it in <d-math>\lambda</d-math>, the time variable of DPM-Solver, so all three solvers use the same time variable.</p>
+      The first steps have fewer earlier values, so they use a lower degree.
+      A polynomial of high degree can swing wildly outside its points, so two or three points are common.
+      With three points each step is third order in theory.
+      Our runs measure about second order, because the first steps use a lower degree and the path is not smooth in <d-math>t</d-math> near <d-math>t = 0</d-math>.
+      This is the tAB-DEIS of <a class="cite" href="#ref-4">[4]</a>.</p>
   </details>
 
   <h3>DPM-Solver</h3>
-  <p>DPM-Solver <a class="cite" href="#ref-5">[5]</a> measures time in <d-math>\lambda</d-math>.
-    Fig. 17 shows why.
-    It draws the same values of <d-math>\hat{\varepsilon}</d-math> along one exact path twice, against <d-math>\rho</d-math> on the left and against <d-math>\lambda</d-math> on the right.
-    Against <d-math>\rho</d-math> the curve is flat over most of the range, and the whole change is crammed into the part near the data.
-    Against <d-math>\lambda</d-math> the same change is a smooth S spread over the whole range, and the grid dots are evenly spaced along it.
-    A smooth curve is easy to follow with a polynomial of low degree, so DPM-Solver works in <d-math>\lambda</d-math>.</p>
-  <figure class="l-body setup-fig">
-    <div id="sec5-why" class="pair"></div>
-    <figcaption>Fig. 17. The values of <d-math>\hat{\varepsilon}</d-math> along one exact path, against <d-math>\rho</d-math> (left) and against <d-math>\lambda</d-math> (right). The dots are the 10-step grid of Fig. 14.
-      <details class="details">
-        <summary class="details-head">Details</summary>
-        <ul>
-          <li>The start is <d-math>x_1 = -1</d-math>, the same path as in Figs. 15 and 18.</li>
-        </ul>
-      </details>
-    </figcaption>
-  </figure>
-  <p>Over one step, DPM-Solver approximates <d-math>\hat{\varepsilon}</d-math> by its value at the start plus its rate of change in <d-math>\lambda</d-math> times the distance in <d-math>\lambda</d-math>.
-    Keeping only the start value gives DDIM, which is DPM-Solver-1.
-    To learn the rate of change, DPM-Solver spends one extra network call inside the step.
+  <p>DPM-Solver <a class="cite" href="#ref-5">[5]</a> measures time in <d-math>\lambda</d-math>, like the grid dots of Fig. 14.
     It takes a DDIM half step in <d-math>\lambda</d-math> to a trial point and calls the network there.
-    If <d-math>\hat{\varepsilon}</d-math> changes linearly in <d-math>\lambda</d-math>, its value at the middle is close to its average over the step.
-    So the update uses the value at the trial point for the whole step.
-    This two-call version is called DPM-Solver-2.</p>
-  <p>Fig. 18 walks through one step.
-    The thin dashed line is the DDIM half step to the trial point.
-    The short tick there is the slope measured at the trial point.
-    The orange line uses this slope from the start, and it ends close to the exact point.
-    The faint blue line is DDIM over the same step, for contrast.</p>
+    It then uses that value of <d-math>\hat{\varepsilon}</d-math> for the whole step.
+    Fig. 17 shows the dashed half step, the trial point and the orange result.
+    With two calls per step this is DPM-Solver-2.
+    With one call it is DDIM.</p>
   <figure class="l-body setup-fig">
     <div id="sec5-dpm"></div>
-    <figcaption>Fig. 18. One DPM-Solver-2 step (orange) in the plane of <d-math>\rho</d-math> and <d-math>y</d-math>, with its trial point (ring) and the DDIM step (faint blue).
+    <figcaption>Fig. 17. One DPM-Solver-2 step (orange) on the same step, with its trial point reached by a DDIM half step (dashed).
       <details class="details">
         <summary class="details-head">Details</summary>
         <ul>
-          <li>The start is <d-math>x_1 = -1</d-math>, on a grid of 10 steps uniform in <d-math>\lambda</d-math>. The step is the third, from <d-math>\rho_t = 2.73</d-math> to <d-math>\rho_s = 1.28</d-math>.</li>
-          <li>The trial point is at the middle of the step in <d-math>\lambda</d-math>, where <d-math>\rho_m = \sqrt{\rho_t \rho_s}</d-math>. It comes from a DDIM half step, so it lies on the DDIM tangent.</li>
+          <li>The trial point is at the middle of the step in <d-math>\lambda</d-math>, at time 0.24.</li>
+          <li>In section 6 DPM-Solver-2 steps on the grid of Fig. 14. Here it takes the step of Figs. 15 and 16, so that the three errors compare.</li>
         </ul>
       </details>
     </figcaption>
   </figure>
-  <p>Each step costs two network calls, and the method is second order.
-    DEIS looks back and gets its extra information for free.
-    DPM-Solver looks ahead and pays one network call for it.</p>
   <details class="proof">
     <summary>Details</summary>
     <p>Here let <d-math>h_\lambda = \lambda_s - \lambda_t > 0</d-math> be the step in <d-math>\lambda</d-math>.
       Let <d-math>m</d-math> be the time with <d-math>\lambda_m = \lambda_t + h_\lambda/2</d-math>, so <d-math>\rho_m = \sqrt{\rho_t \rho_s}</d-math>.
-      Against <d-math>\rho</d-math> the trial point sits a little toward the data side, which still gives second order.
       The trial point <d-math>u</d-math> is one DDIM step from <d-math>t</d-math> to <d-math>m</d-math>.</p>
     <d-math block>u = \frac{\alpha_m}{\alpha_t}\, x_t - \sigma_m \big(e^{h_\lambda/2} - 1\big)\, \hat{\varepsilon}(x_t, t)</d-math>
     <d-math block>x_s = \frac{\alpha_s}{\alpha_t}\, x_t - \sigma_s \big(e^{h_\lambda} - 1\big)\, \hat{\varepsilon}(u, m)</d-math>
@@ -1034,14 +997,18 @@
   </details>
 
   <h3>Three guesses</h3>
-  <p>The table sums up the three guesses of the average slope.</p>
+  <p>The table sums up the three guesses of <d-math>\bar{\varepsilon}</d-math>.
+    DEIS looks back and gets its extra information for free.
+    DPM-Solver-2 looks ahead and pays one network call for it.</p>
   <table class="compare">
     <tr><th>Solver</th><th>Guess of <d-math>\bar{\varepsilon}</d-math></th><th>Network calls per step</th></tr>
-    <tr><td>DDIM</td><td>The slope at the start</td><td>1</td></tr>
-    <tr><td>DEIS</td><td>The trend of the new slope and one or two earlier ones</td><td>1</td></tr>
-    <tr><td>DPM-Solver-2</td><td>The slope at a trial point in the middle</td><td>2</td></tr>
+    <tr><td>DDIM</td><td>The value at the start</td><td>1</td></tr>
+    <tr><td>DEIS</td><td>The trend of the new value and one or two earlier ones</td><td>1</td></tr>
+    <tr><td>DPM-Solver-2</td><td>The value at a trial point in the middle</td><td>2</td></tr>
   </table>
-  <p>The real cost of sampling is the number of network calls, the NFE, not the number of steps.
+  <p>DDIM and DEIS use a grid uniform in <d-math>t</d-math>, as in their papers.
+    DPM-Solver uses a grid uniform in <d-math>\lambda</d-math>, which is part of its idea.
+    The real cost of sampling is the number of network calls, the NFE, not the number of steps.
     Section 6 compares the three solvers at equal NFE.</p>
   <h2 id="comparison">6. Comparison</h2>
   <p>Section 5 gave three guesses of the average slope over one step.
@@ -1077,7 +1044,7 @@
     </div>
     <div id="demo7-err"></div>
     <figcaption>
-      <div class="fig-num">Fig. 19. DDIM, DEIS and DPM-Solver-2 from one start <d-math>x_1</d-math> with the same number of network calls, on the density surface <d-math>p_t</d-math>.</div>
+      <div class="fig-num">Fig. 18. DDIM, DEIS and DPM-Solver-2 from one start <d-math>x_1</d-math> with the same number of network calls, on the density surface <d-math>p_t</d-math>.</div>
       <dl class="key">
         <dt>Surface</dt><dd>The density p<sub>t</sub>(x) over time, as in Fig. 6.</dd>
         <dt>Dark line</dt><dd>The exact ODE path from x<sub>1</sub>. Its end point is the target.</dd>
@@ -1143,18 +1110,18 @@
 
 <!-- Cache busting: bump ?v= on every release, in all the tags below (the demo modules pass
      their own ?v= on to js/surface3d.js). -->
-<script src="js/core.js?v=73" charset="utf-8"></script>
-<script src="js/solvers.js?v=73"></script>
-<script src="js/setup.js?v=73"></script>
-<script type="module" src="js/demo0.js?v=73"></script>
-<script type="module" src="js/demo1.js?v=73"></script>
-<script type="module" src="js/demo2.js?v=73"></script>
-<script type="module" src="js/demo3.js?v=73"></script>
-<script type="module" src="js/demo4.js?v=73"></script>
-<script src="js/inkcup.js?v=73"></script>
-<script src="js/demo5.js?v=73"></script>
-<script src="js/demo6.js?v=73"></script>
-<script type="module" src="js/demo7.js?v=73"></script>
+<script src="js/core.js?v=74" charset="utf-8"></script>
+<script src="js/solvers.js?v=74"></script>
+<script src="js/setup.js?v=74"></script>
+<script type="module" src="js/demo0.js?v=74"></script>
+<script type="module" src="js/demo1.js?v=74"></script>
+<script type="module" src="js/demo2.js?v=74"></script>
+<script type="module" src="js/demo3.js?v=74"></script>
+<script type="module" src="js/demo4.js?v=74"></script>
+<script src="js/inkcup.js?v=74"></script>
+<script src="js/demo5.js?v=74"></script>
+<script src="js/demo6.js?v=74"></script>
+<script type="module" src="js/demo7.js?v=74"></script>
 
 </body>
 </html>

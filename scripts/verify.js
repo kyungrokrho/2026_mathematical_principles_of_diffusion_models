@@ -1,7 +1,8 @@
 // verify.js: numeric checks of the samplers in js/solvers.js, run in node (no dependencies):
 //   node scripts/verify.js
 // Prints (1) sanity checks: exact ODE (quantile map) vs RK4, DEIS weights vs quadrature,
-// path vs batched solvers, W1 of the exact ODE; (2) the error-vs-NFE table of section 6
+// path vs batched solvers, W1 of the exact ODE; (2) the error-vs-NFE table of section 6 (DDIM and
+// DEIS on a grid uniform in t, DPM-Solver-2 on a grid uniform in lambda)
 // (mean |x0_solver - x0_exact| over the 2000 p_1 quantile starts, and W1 to p_data);
 // (3) measured orders of convergence.
 'use strict';
@@ -62,6 +63,26 @@ console.log(`  max |alpha x0hat + sigma epshat - x|            = ${fmt(idErr)}`)
   console.log(`  DEIS weights vs Simpson quadrature, max |diff|  = ${fmt(maxE)}`);
 }
 
+// (c2) DEIS weights in t (Gauss-Legendre) vs composite Simpson of Int_t^s L_i(tau) rho'(tau) dtau, both in v = sqrt(tau)
+{
+  let maxE = 0;
+  for (const n of [4, 10, 40]) {
+    const G = S.tGrid(n);
+    for (let k = 2; k < n; k++) {
+      const nodes = [G[k], G[k - 1], G[k - 2]], t = G[k], s = G[k + 1], w = S.deisWeightsT(nodes, t, s);
+      nodes.forEach((ti, i) => {
+        const L = (tau) => nodes.reduce((p, tj, j) => (j === i ? p : p * (tau - tj) / (ti - tj)), 1);
+        // Simpson in v = sqrt(tau), where the integrand L(v^2) rho'(v^2) 2v is smooth
+        const m = 4000, v0 = Math.sqrt(t), dv = (Math.sqrt(s) - v0) / m;
+        let q = 0;
+        for (let j = 0; j <= m; j++) { const c = j === 0 || j === m ? 1 : j % 2 ? 4 : 2, v = v0 + j * dv; q += c * L(v * v) * S.svDRho(v * v) * 2 * v; }
+        maxE = Math.max(maxE, Math.abs(q * dv / 3 - w[i]));
+      });
+    }
+  }
+  console.log(`  DEIS weights in t vs Simpson, max |diff|       = ${fmt(maxE)}`);
+}
+
 // (d) path solvers and batched endpoint solvers agree
 const M = 2000;
 const X1 = Float64Array.from(quantileSamples(model, M, 1));
@@ -84,7 +105,8 @@ const EX = X1.map((x) => model.quantile(model.cdf(x, 1), T_MIN));
 console.log(`  W1(exact ODE endpoints, p_data)                 = ${fmt(S.w1ToData(EX))}`);
 
 // ---------------------------------------------------------------- error vs NFE
-const NFES = [3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 100];
+// DDIM and DEIS on the grid uniform in t (DEIS fits in t), DPM-Solver-2 on the grid uniform in lambda
+const NFES = [4, 6, 8, 10, 12, 16, 20, 40, 80, 160];
 const SOLVERS = [
   ['DDIM', (x, n) => S.ddimEndpoints(x, n)],
   ['DEIS-2', (x, n) => S.deisEndpoints(x, n, 2)],
@@ -119,5 +141,5 @@ const order = (k, a, b) => {
   return -Math.log(err[k][j] / err[k][i]) / Math.log(b / a);
 };
 for (const [k] of SOLVERS) {
-  console.log(`  ${k.padEnd(13)} 20->50: ${order(k, 20, 50).toFixed(2)}   50->100: ${order(k, 50, 100).toFixed(2)}`);
+  console.log(`  ${k.padEnd(13)} 20->40: ${order(k, 20, 40).toFixed(2)}   40->80: ${order(k, 40, 80).toFixed(2)}   80->160: ${order(k, 80, 160).toFixed(2)}`);
 }

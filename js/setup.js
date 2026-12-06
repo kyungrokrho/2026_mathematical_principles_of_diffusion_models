@@ -3,7 +3,7 @@
 //   Fig. 1 (#setup-fig1): target p_data (solid) and prior N(0,1) (dashed).
 //   Fig. 2 (#setup-fig2): the schedule alpha_t (solid), sigma_t (dashed).
 //   Fig. 4 (#setup-fig3): log-SNR lambda_t = log(alpha_t / sigma_t), with the points of a
-//   10-step grid uniform in lambda (logSnrGrid, used by sections 4-6).
+//   10-step grid uniform in lambda (logSnrGrid, the grid of DPM-Solver-2 in sections 5 and 6).
 //   Fig. 5 (#setup-fig5, in section 1): beta_i on this page's grid (solid) and in DDPM (dashed).
 //   Fig. 9 (#setup-c1, in section 3): the DDPM weights c_1 of x0hat (left, log axis) and c_2 of x_i
 //   (right, linear axis) per step, for N = 1000, 100, 10, 2, as two plots side by side.
