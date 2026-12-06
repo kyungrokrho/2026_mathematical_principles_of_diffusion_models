@@ -116,7 +116,7 @@ function drawHist() {
     add(svg, 'line', { x1: hx(HLO), y1: hy(0), x2: hx(HLO), y2: hy(YMAX), stroke: '#ccc' });
     for (const v of [-4, -2, 0, 2, 4]) add(svg, 'text', { x: hx(v), y: hy(0) + 15, 'text-anchor': 'middle', fill: '#777' }, String(v).replace('-', '−'));
     for (const v of [0, 0.6, 1.2]) add(svg, 'text', { x: hx(HLO) - 5, y: hy(v) + 4, 'text-anchor': 'end', fill: '#777' }, String(v));
-    if (r.out) add(svg, 'text', { x: hx(HHI), y: y0 + 13, 'text-anchor': 'end', fill: '#777', 'font-size': 11 }, `${r.out} of ${M} outside`);
+    if (r.out) add(svg, 'text', { x: hx(HHI), y: hy(YMAX) + 10, 'text-anchor': 'end', fill: '#777', 'font-size': 11 }, `${r.out} of ${M} outside`);
   });
 }
 function setH(i) {
